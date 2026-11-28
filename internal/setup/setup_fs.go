@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"wsquashfs-launcher/internal/download"
 	"wsquashfs-launcher/internal/ui"
@@ -284,9 +285,32 @@ func isExecutable(p string) bool {
 	return err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0
 }
 
-// mkTempDir : dossier temporaire neuf, vide.
+// setupTmpRoot : dossier des téléchargements de --setup, dans le cache du
+// lanceur (WSQUASHFS_CACHE, sinon ~/.cache/wsquashfs) et pas dans /tmp : /tmp
+// est souvent en RAM (tmpfs de CachyOS, Arch), trop petit pour un Proton
+// (~500 Mo d'archive, plus de 1 Go extrait).
+func setupTmpRoot() string {
+	if v := os.Getenv("WSQUASHFS_CACHE"); v != "" {
+		return filepath.Join(v, "setup")
+	}
+	return filepath.Join(os.Getenv("HOME"), ".cache/wsquashfs/setup")
+}
+
+// mkTempDir : dossier temporaire neuf, vide, dans setupTmpRoot (repli : /tmp).
+// Les restes d'un --setup interrompu (plus d'un jour) sont retirés au passage :
+// hors de /tmp, aucun redémarrage ne les efface.
 func mkTempDir() (string, error) {
-	return os.MkdirTemp("", "wsq-setup.")
+	root := setupTmpRoot()
+	if os.MkdirAll(root, 0o755) != nil {
+		return os.MkdirTemp("", "wsq-setup.")
+	}
+	old, _ := filepath.Glob(filepath.Join(root, "wsq-setup.*"))
+	for _, d := range old {
+		if st, err := os.Stat(d); err == nil && time.Since(st.ModTime()) > 24*time.Hour {
+			os.RemoveAll(d)
+		}
+	}
+	return os.MkdirTemp(root, "wsq-setup.")
 }
 
 // execQuiet : exécute la commande, sans afficher sa sortie.

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"wsquashfs-launcher/internal/ui"
 )
@@ -51,5 +52,37 @@ func TestInstallTreeKeepsOldOnFailure(t *testing.T) {
 	}
 	if pathExists(dst+".new") || pathExists(dst+".old") {
 		t.Error("dossiers intermédiaires restés")
+	}
+}
+
+// TestMkTempDirInCache : téléchargements de --setup dans le cache du lanceur,
+// pas dans /tmp (tmpfs) ; restes de plus d'un jour retirés, récents gardés (28/11).
+func TestMkTempDirInCache(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("WSQUASHFS_CACHE", cache)
+	root := filepath.Join(cache, "setup")
+	stale := filepath.Join(root, "wsq-setup.ancien")
+	fresh := filepath.Join(root, "wsq-setup.recent")
+	for _, d := range []string{stale, fresh} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(stale, past, past); err != nil {
+		t.Fatal(err)
+	}
+	d, err := mkTempDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(d) != root {
+		t.Fatalf("dossier temporaire hors du cache : %s", d)
+	}
+	if _, err := os.Stat(stale); err == nil {
+		t.Fatal("reste de plus d'un jour gardé")
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatal("dossier récent retiré (--setup peut-être en cours)")
 	}
 }
