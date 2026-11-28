@@ -316,8 +316,11 @@ func downloadProtonRelease(repo, fallbackTag, size string) bool {
 	return installProtonArchive(repo, tag, file, strings.TrimSuffix(file, ".tar.gz")+".sha512sum", tag, size)
 }
 
-// installProtonArchive : télécharge l'archive file d'une release et sa somme
-// SHA-512 sum, la vérifie et installe son dossier racine dans protonInstallDir.
+// installProtonArchive : télécharge la somme SHA-512 sum d'une release, puis
+// son archive file, la vérifie et installe son dossier racine dans
+// protonInstallDir. La somme (quelques octets) passe d'abord : GitHub
+// injoignable, rien n'est téléchargé pour rien (28/11 : GE-Proton perdu après
+// ses 500 Mo, la somme demandée ensuite n'ayant pas pu l'être).
 func installProtonArchive(repo, tag, file, sum, label, size string) bool {
 	base := "https://github.com/" + repo + "/releases/download/" + tag
 	tmp, err := mkTempDir()
@@ -325,11 +328,15 @@ func installProtonArchive(repo, tag, file, sum, label, size string) bool {
 		return false
 	}
 	defer os.RemoveAll(tmp)
+	if !dryRun && download.File(base+"/"+sum, filepath.Join(tmp, sum)) != nil {
+		setupFail(label+" : somme de contrôle injoignable, archive non téléchargée", base+"/"+sum)
+		return false
+	}
 	if fetch(base+"/"+file, filepath.Join(tmp, file), label+" ("+size+")") == nil && dryRun {
 		setupDone(label + " : " + doneWord())
 		return true
 	}
-	if !isFile(filepath.Join(tmp, file)) || download.File(base+"/"+sum, filepath.Join(tmp, sum)) != nil {
+	if !isFile(filepath.Join(tmp, file)) {
 		setupFail(label + " : téléchargement échoué")
 		return false
 	}

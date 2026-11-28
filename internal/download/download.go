@@ -14,6 +14,15 @@ import (
 	"os/exec"
 )
 
+// curlRetry, wgetRetry : 3 nouvelles tentatives sur une erreur passagère
+// (connexion refusée ou coupée, délai dépassé, HTTP 5xx ou 429). Un 404 échoue
+// tout de suite. Sans elles, une seule connexion refusée à github.com faisait
+// échouer --setup (GE-Proton, 28/11).
+var (
+	curlRetry = []string{"--retry", "3", "--retry-connrefused", "--retry-delay", "2"}
+	wgetRetry = []string{"--tries=4", "--retry-connrefused", "--waitretry=2"}
+)
+
 // downloader : curl, sinon wget, sinon "" (aucun outil).
 func downloader() string {
 	if _, err := exec.LookPath("curl"); err == nil {
@@ -30,9 +39,9 @@ func File(url, dest string) error {
 	var cmd *exec.Cmd
 	switch downloader() {
 	case "curl":
-		cmd = exec.Command("curl", "-fL", "--progress-bar", "-o", dest, url)
+		cmd = exec.Command("curl", append(append([]string{"-fL", "--progress-bar"}, curlRetry...), "-o", dest, url)...)
 	case "wget":
-		cmd = exec.Command("wget", "--show-progress", "-q", "-O", dest, url)
+		cmd = exec.Command("wget", append(append([]string{"--show-progress", "-q"}, wgetRetry...), "-O", dest, url)...)
 	default:
 		return errors.New("curl ou wget requis")
 	}
@@ -45,9 +54,9 @@ func Bytes(url string) ([]byte, error) {
 	var cmd *exec.Cmd
 	switch downloader() {
 	case "curl":
-		cmd = exec.Command("curl", "-fsSL", "-A", "wsquashfs-launcher-installeur", url)
+		cmd = exec.Command("curl", append(append([]string{"-fsSL"}, curlRetry...), "-A", "wsquashfs-launcher-installeur", url)...)
 	case "wget":
-		cmd = exec.Command("wget", "-qO-", "--user-agent=wsquashfs-launcher-installeur", url)
+		cmd = exec.Command("wget", append(append([]string{"-qO-"}, wgetRetry...), "--user-agent=wsquashfs-launcher-installeur", url)...)
 	default:
 		return nil, errors.New("curl ou wget requis")
 	}
@@ -63,9 +72,9 @@ func Bytes(url string) ([]byte, error) {
 func Exists(url string) bool {
 	switch downloader() {
 	case "curl":
-		return exec.Command("curl", "-fsIL", "-o", "/dev/null", url).Run() == nil
+		return exec.Command("curl", append(append([]string{"-fsIL"}, curlRetry...), "-o", "/dev/null", url)...).Run() == nil
 	case "wget":
-		return exec.Command("wget", "-q", "--spider", url).Run() == nil
+		return exec.Command("wget", append(append([]string{"-q", "--spider"}, wgetRetry...), url)...).Run() == nil
 	}
 	return false
 }

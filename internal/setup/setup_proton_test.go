@@ -3,6 +3,7 @@ package setup
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -52,5 +53,34 @@ func TestFindProtonPrefersCachyos(t *testing.T) {
 	cachy := mk("proton-cachyos-11.0-20261015-slr-x86_64_v3")
 	if got := findProton(); got != cachy {
 		t.Fatalf("proton-cachyos attendu en premier, obtenu %q", got)
+	}
+}
+
+// TestInstallProtonArchiveSumFirst : la somme SHA-512 est demandée avant
+// l'archive ; injoignable, l'archive (~500 Mo) n'est pas téléchargée (28/11).
+func TestInstallProtonArchiveSumFirst(t *testing.T) {
+	bin := t.TempDir()
+	log := filepath.Join(bin, "curl.log")
+	script := "#!/bin/sh\necho \"$*\" >> " + log + "\ncase \"$*\" in *.sha512sum*) exit 7;; esac\nexit 0\n"
+	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	old := dryRun
+	dryRun = false
+	t.Cleanup(func() { dryRun = old })
+
+	if installProtonArchive("o/r", "T1", "T1-x86_64.tar.gz", "T1-x86_64.sha512sum", "T1", "1 Mo") {
+		t.Fatal("installation réussie sans somme de contrôle")
+	}
+	data, _ := os.ReadFile(log)
+	if !strings.Contains(string(data), "T1-x86_64.sha512sum") {
+		t.Fatalf("somme non demandée : %q", data)
+	}
+	if strings.Contains(string(data), "T1-x86_64.tar.gz") {
+		t.Fatalf("archive téléchargée malgré la somme injoignable : %q", data)
+	}
+	if !strings.Contains(string(data), "--retry-connrefused") {
+		t.Fatalf("curl sans relance : %q", data)
 	}
 }
