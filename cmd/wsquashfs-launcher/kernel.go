@@ -130,6 +130,8 @@ func bashPrintfB(s string) string {
 
 // runInKernelOverlay : hôte, relance le lanceur dans un namespace. Ne revient
 // pas si le jeu y a été lancé ; revient pour le repli sur fuse-overlayfs.
+// Dossier .pc : fuse-overlayfs d'abord (squash_to_uid, inodes 32 bits), puis
+// mountImage appelle folderInKernelOverlay en repli.
 func runInKernelOverlay() {
 	if launch.action == "mount" || launch.folderOverlay {
 		return
@@ -143,6 +145,35 @@ func runInKernelOverlay() {
 		}
 		return
 	}
+	if reason := kernelOverlayAttempt(); reason != "" {
+		if conf.overlayPref == "kernel" {
+			die("overlay noyau impossible : " + reason)
+		}
+		ui.KVLine("Overlay noyau", "échec, "+reason)
+	}
+}
+
+// folderInKernelOverlay : dossier .pc refusé par fuse-overlayfs (bac à sable
+// bwrap de Moonshine : NoNewPrivs, fusermount3 sans setuid), relancé en
+// overlay noyau, le dossier comme couche basse. Ne revient pas si le jeu y a
+// été lancé ; sinon renvoie la cause.
+func folderInKernelOverlay() string {
+	if conf.overlayPref == "fuse" {
+		return "WSQUASHFS_OVERLAY=fuse"
+	}
+	if reason := kernelOverlayUnavailable(); reason != "" {
+		return reason
+	}
+	// fuse-overlayfs a pu laisser son workdir à moitié créé.
+	resetWorkdir(launch.workPoint)
+	chownToTarget(launch.workPoint)
+	return kernelOverlayAttempt()
+}
+
+// kernelOverlayAttempt : essai à vide du namespace, conversion des
+// sauvegardes, puis relance dans le namespace. Ne revient pas si le jeu y a
+// tourné ; sinon renvoie la cause.
+func kernelOverlayAttempt() string {
 	// Essai à vide : un refus (conteneur, AppArmor) donne sa cause sans message.
 	var reason string
 	if out, err := nsCommand("true").CombinedOutput(); err != nil {
@@ -156,10 +187,7 @@ func runInKernelOverlay() {
 		}
 		reason = failReason
 	}
-	if conf.overlayPref == "kernel" {
-		die("overlay noyau impossible : " + reason)
-	}
-	ui.KVLine("Overlay noyau", "échec, "+reason)
+	return reason
 }
 
 // lastField : dernier élément après « : » d'un message d'erreur, première ligne.
@@ -182,7 +210,11 @@ func stageInNamespace() (int, string, bool) {
 	if err := os.WriteFile(filepath.Join(launch.nsDir, "game"), []byte(launch.gameName+"\n"), 0o644); err != nil {
 		ui.Warn("dossier d'échange non écrit : " + err.Error())
 	}
-	for _, l := range [][2]string{{launch.squashfsPoint, "lower"}, {launch.savePoint, "upper"}, {launch.workPoint, "work"}} {
+	lower := launch.squashfsPoint
+	if launch.folderOverlay {
+		lower = launch.wsquashfsFile // le dossier .pc, jamais l'image
+	}
+	for _, l := range [][2]string{{lower, "lower"}, {launch.savePoint, "upper"}, {launch.workPoint, "work"}} {
 		if err := os.Symlink(l[0], filepath.Join(launch.nsDir, l[1])); err != nil {
 			ui.Warn("lien du dossier d'échange non créé : " + err.Error())
 		}
@@ -253,6 +285,20 @@ func useKernelOverlay() {
 	}
 	if err := os.WriteFile(filepath.Join(launch.nsDir, "pid"), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644); err != nil {
 		ui.Warn("pid non écrit : " + err.Error())
+	}
+	if launch.folderOverlay {
+		// Dossier .pc : couche basse directe, pas d'image à monter.
+		if msg := mountKernelOverlayLayer(); msg != "" {
+			writeStatus("overlay refusé (" + msg + ")")
+			exitNow(1)
+		}
+		writeStatus("ready")
+		launch.mountMode = "overlay"
+		launch.overlayKind = "kernel"
+		mounted.Store(true)
+		detectImagePrefix()
+		ui.KVLine("Mode", "overlay noyau (dossier .pc + overlayfs, namespace utilisateur, dossier non modifié)")
+		return
 	}
 	sq := imageServeCmd(launch.wsquashfsFile, launch.squashfsPoint,
 		"uid", strconv.Itoa(conf.wineUID), "gid", strconv.Itoa(conf.wineGID))

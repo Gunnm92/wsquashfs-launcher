@@ -200,7 +200,7 @@ wsquashfs-launcher --install MonJeu.wsquashfs [dossier]
 wsquashfs-launcher /chemin/MonJeu
 
 # Essayer un jeu avant de l'empaqueter : un dossier .pc est monté en overlay
-# comme le serait son image (fuse-overlayfs requis). Le dossier n'est jamais
+# comme le serait son image (fuse-overlayfs, sinon overlay noyau). Le dossier n'est jamais
 # modifié ; prefix et sauvegardes vont dans saves/MonJeu, repris ensuite par
 # MonJeu.wsquashfs.
 wsquashfs-launcher /chemin/MonJeu.pc
@@ -754,6 +754,15 @@ un système de fichiers sans attributs `user.*` ou sur un overlay, etc.
 impose fuse-overlayfs, `WSQUASHFS_OVERLAY=kernel` interdit le repli.
 `--mount` utilise toujours fuse-overlayfs, parce que le montage doit survivre
 au lanceur.
+
+Un dossier `.pc` fait l'inverse : fuse-overlayfs d'abord (propriétaire ramené
+à l'utilisateur, inodes 32 bits sur shfs), l'overlay noyau seulement en repli,
+avec le dossier lui-même comme couche basse. C'est le cas sous un bac à sable
+qui pose `NoNewPrivs` (bwrap, dont celui de Moonshine pour Steam) :
+`fusermount3` n'y est plus setuid et fuse-overlayfs ne peut plus monter. Les
+fichiers du dossier doivent alors appartenir à l'utilisateur, sinon le noyau
+refuse de les recopier dans les sauvegardes. `WSQUASHFS_OVERLAY=fuse` coupe ce
+repli.
 
 Les deux overlays partagent les mêmes sauvegardes. fuse-overlayfs lit le
 format du noyau, et les marqueurs propres à fuse-overlayfs (dossiers

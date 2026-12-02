@@ -88,10 +88,12 @@ func checkLauncherDeps() {
 			die("--headless demande gamescope (absent)")
 		}
 	}
-	if launch.folderOverlay {
+	// Dossier .pc sans fuse-overlayfs : l'overlay noyau peut le remplacer,
+	// mountImage arrête le lancement si aucun des deux ne monte.
+	if launch.folderOverlay && launch.action == "mount" {
 		if _, err := exec.LookPath("fuse-overlayfs"); err != nil {
-			die("fuse-overlayfs requis pour essayer un dossier de jeu sans le modifier",
-				"  → renommer le dossier en .wine pour le lancer sur place (il sera modifié)")
+			die("fuse-overlayfs requis pour --mount sur un dossier de jeu",
+				"  → renommer le dossier en .wine pour le modifier sur place")
 		}
 	}
 }
@@ -340,12 +342,28 @@ func mountImage() {
 	clearGeneratedSystemDlls()
 	runInKernelOverlay()
 	if launch.folderOverlay {
-		// Jamais de copie : le dossier entier serait recopié.
-		if !tryOverlayMountGated() {
-			die("montage fuse-overlayfs impossible pour "+launch.wsquashfsFile,
-				"  → renommer le dossier en .wine pour le lancer sur place (il sera modifié)")
+		// Jamais de copie : le dossier entier serait recopié. fuse-overlayfs
+		// d'abord, overlay noyau en repli (Steam dans le bac à sable de
+		// Moonshine : NoNewPrivs, fusermount3 n'y est plus setuid).
+		fuseReason := "fuse-overlayfs absent"
+		if _, err := exec.LookPath("fuse-overlayfs"); err == nil {
+			if tryOverlayMountGated() {
+				return
+			}
+			fuseReason = "fuse-overlayfs refusé"
+			if launch.action == "mount" {
+				die("montage fuse-overlayfs impossible pour "+launch.wsquashfsFile,
+					"  → renommer le dossier en .wine pour le lancer sur place (il sera modifié)")
+			}
 		}
-		return
+		kernelReason := "--mount"
+		if launch.action != "mount" {
+			ui.KVLine("Overlay FUSE", fuseReason+", essai de l'overlay noyau")
+			kernelReason = folderInKernelOverlay()
+		}
+		die("montage overlay impossible pour "+launch.wsquashfsFile,
+			"  ("+fuseReason+" ; overlay noyau : "+kernelReason+")",
+			"  → renommer le dossier en .wine pour le lancer sur place (il sera modifié)")
 	}
 	if !tryOverlayMountGated() {
 		useCopyMode()

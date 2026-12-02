@@ -158,10 +158,13 @@ func kernelOverlayUnavailable() string {
 	if v := readTrim("/proc/sys/kernel/unprivileged_userns_clone"); v == "0" || readTrim("/proc/sys/user/max_user_namespaces") == "0" {
 		return "namespaces utilisateur désactivés (sysctl)"
 	}
-	if f, err := os.OpenFile("/dev/fuse", os.O_RDWR, 0); err != nil {
-		return "/dev/fuse inaccessible"
-	} else {
-		f.Close()
+	// /dev/fuse : pour l'image seulement (un dossier .pc se monte sans FUSE).
+	if !launch.folderOverlay {
+		if f, err := os.OpenFile("/dev/fuse", os.O_RDWR, 0); err != nil {
+			return "/dev/fuse inaccessible"
+		} else {
+			f.Close()
+		}
 	}
 	if casefoldCapable(conf.savesDir) {
 		return "sauvegardes sur un système de fichiers à casse ignorée possible (casefold, SteamOS)"
