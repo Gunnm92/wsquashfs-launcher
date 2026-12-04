@@ -256,7 +256,8 @@ func createMimeType() {
 }
 
 // thumbnailerFile : miniatures des .wsquashfs (spécification freedesktop, lue
-// par tumbler sous XFCE, Nautilus, Nemo, Caja ; pas par Dolphin).
+// par tumbler sous XFCE, Nautilus, Nemo, Caja, et Dolphin avec KIO 6.32 ; sur
+// un montage distant ou FUSE, Dolphin exige MaximumRemoteSize > 0).
 func thumbnailerFile() string {
 	return filepath.Join(os.Getenv("HOME"), ".local/share/thumbnailers/wsquashfs.thumbnailer")
 }

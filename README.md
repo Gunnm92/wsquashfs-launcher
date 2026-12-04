@@ -511,9 +511,12 @@ fichiers l'affiche en miniature :
   avec `unsquashfs -cat`, sans monter l'image.
 
 Fonctionne avec Thunar (XFCE, par tumbler ; limite de 2 Gio levée pour tumbler 4.17 et
-plus récent), Nautilus, Nemo et Caja. Dolphin (KDE,
-Steam Deck) ne lit pas les fichiers `.thumbnailer`. Les images sans illustration gardent
-l'icône du type de fichier.
+plus récent), Nautilus, Nemo, Caja et Dolphin quand KIO lit les fichiers `.thumbnailer`
+(vérifié avec KIO 6.32 ; les versions plus anciennes, comme celle du Steam Deck, ne les
+lisent pas). Sous Dolphin, une image placée sur un montage réseau ou FUSE (NFS, SMB, shfs
+d'Unraid…) n'a pas de miniature tant que la limite « fichiers distants » (Configurer
+Dolphin → Généralités → Aperçus, clé `MaximumRemoteSize` de `kdeglobals`) reste à 0, sa
+valeur par défaut. Les images sans illustration gardent l'icône du type de fichier.
 
 ### Sauvegardes (comme Batocera)
 
