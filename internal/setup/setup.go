@@ -264,12 +264,17 @@ func thumbnailerFile() string {
 
 // thumbnailerContent : unsquashfs -cat lit l'illustration sans monter l'image
 // (outils de /usr seulement : le bac à sable de GNOME ne voit pas le lanceur).
+// Exec sans apostrophes (05/12) : KIO 6.32 (Dolphin) découpe la ligne avec
+// QProcess::splitCommand, qui ne connaît que les guillemets doubles — avec
+// sh -c '…', sh recevait « 'unsquashfs » et échouait (aucune miniature).
+// $0 et $1 restent non quotés (des \" seraient gardés tels quels par KIO) :
+// IFS vide et set -f empêchent le découpage et les jokers des chemins.
 // [X-Tumbler Settings] : tumbler (Thunar) ignore sinon les fichiers de plus de
 // 2 Gio ; les autres gestionnaires ignorent ce groupe.
 func thumbnailerContent() string {
 	return "[Thumbnailer Entry]\n" +
 		"TryExec=unsquashfs\n" +
-		"Exec=sh -c 'unsquashfs -cat \"$0\" " + env.CoverPath + " > \"$1\"' %i %o\n" +
+		"Exec=sh -c \"set -f; IFS=; unsquashfs -cat $0 " + env.CoverPath + " >$1\" %i %o\n" +
 		"MimeType=application/x-wsquashfs;\n" +
 		"\n" +
 		"[X-Tumbler Settings]\n" +
