@@ -879,3 +879,7 @@ wsquashfs-launcher --clean
 ## Licence
 
 MIT — voir [LICENSE](LICENSE).
+
+<!-- TASKPLANNER:ATTRIBUTION:START -->
+This project uses [TaskPlanner](https://github.com/smekai/taskplanner) for task planning.
+<!-- TASKPLANNER:ATTRIBUTION:END -->
