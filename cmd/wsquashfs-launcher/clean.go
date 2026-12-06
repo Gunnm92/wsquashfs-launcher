@@ -62,7 +62,6 @@ type cleanResult struct {
 // sauvegardes que les doublons certains (fichiers identiques à l'image, DLL
 // que Proton recopie à chaque lancement). Tout ce que le jeu a écrit reste.
 func cleanSaves(name string) cleanResult {
-	saves := conf.savesDir + "/" + name
 	lock, idle := lockIdleGame(name)
 	if !idle {
 		return cleanResult{skip: skipBusy}
@@ -70,7 +69,12 @@ func cleanSaves(name string) cleanResult {
 	if lock != nil {
 		defer lock.Close()
 	}
-	skip, n, freed := removeDuplicates(name, saves)
+	// Couche haute de l'overlay : game/ (jeu seul), sinon pfx/ (image qui contient le prefix).
+	upper := savesGameDir(name)
+	if !isDirPath(upper) {
+		upper = savesPrefixDir(name)
+	}
+	skip, n, freed := removeDuplicates(name, upper, savesPrefixDir(name))
 	return cleanResult{skip, n, freed}
 }
 
@@ -80,35 +84,33 @@ const (
 	skipNoImage = "image inconnue"
 )
 
-// keepOnlyUsers : ne laisse dans une couche de sauvegardes que drive_c/users.
-// Faux s'il ne reste rien (dossier supprimé).
+// keepOnlyUsers : ne laisse dans les sauvegardes d'un jeu (savesDir/<jeu>)
+// que pfx/drive_c/users. Faux s'il ne reste rien (dossier supprimé).
 func keepOnlyUsers(saves string) bool {
+	users := saves + "/pfx/drive_c/users"
+	kept := saves + "/.users"
+	_ = os.RemoveAll(kept)
+	if isDirPath(users) && os.Rename(users, kept) != nil {
+		return true // sauvegardes impossibles à mettre à l'abri : rien n'est retiré
+	}
 	entries, _ := os.ReadDir(saves)
 	for _, e := range entries {
-		if e.Name() != "drive_c" {
+		if e.Name() != ".users" {
 			_ = os.RemoveAll(saves + "/" + e.Name())
 		}
 	}
-	if isDirPath(saves + "/drive_c") {
-		if isDirPath(saves + "/drive_c/users") {
-			_ = os.RemoveAll(saves + "/.users")
-			if os.Rename(saves+"/drive_c/users", saves+"/.users") != nil {
-				return true
-			}
-		}
-		_ = os.RemoveAll(saves + "/drive_c")
-		if isDirPath(saves + "/.users") {
-			_ = os.MkdirAll(saves+"/drive_c", 0o755)
-			_ = os.Rename(saves+"/.users", saves+"/drive_c/users")
-		}
+	if isDirPath(kept) {
+		_ = os.MkdirAll(saves+"/pfx/drive_c", 0o755)
+		_ = os.Rename(kept, users)
 	}
 	_ = os.Remove(saves)
 	return isDirPath(saves)
 }
 
-// removeDuplicates : retire des sauvegardes les fichiers identiques à l'image
-// du jeu (copiés sans être modifiés), puis les DLL que Proton recopie.
-func removeDuplicates(name, saves string) (skip string, n int, bytesFreed int64) {
+// removeDuplicates : retire de la couche haute (saves) les fichiers identiques
+// à l'image du jeu (copiés sans être modifiés), puis du prefix les DLL que
+// Proton recopie.
+func removeDuplicates(name, saves, prefix string) (skip string, n int, bytesFreed int64) {
 	img := ""
 	if data, err := os.ReadFile(conf.savesDir + "/.images/" + name); err == nil {
 		img = strings.TrimRight(string(data), "\n")
@@ -171,12 +173,12 @@ func removeDuplicates(name, saves string) (skip string, n int, bytesFreed int64)
 		_ = os.Remove(mnt)
 	}
 	// Prefix Proton : DXVK, vkd3d-proton et nvapi recopiés à chaque lancement.
-	if cfg, err := os.ReadFile(saves + "/config_info"); err == nil {
+	if cfg, err := os.ReadFile(prefix + "/config_info"); err == nil {
 		lines := strings.Split(string(cfg), "\n")
 		if len(lines) >= 3 {
 			lib := strings.TrimRight(lines[2], "\r")
 			if lib != "" && isDirPath(lib+"wine") {
-				dirs := []string{saves + "/drive_c/windows/system32", saves + "/drive_c/windows/syswow64"}
+				dirs := []string{prefix + "/drive_c/windows/system32", prefix + "/drive_c/windows/syswow64"}
 				for _, d := range dirs {
 					entries, _ := os.ReadDir(d)
 					for _, e := range entries {
@@ -465,8 +467,8 @@ func eraseSaves(name string, g ui.Games) {
 	stash := copyUsersStash(name)
 	parent, member := "", ""
 	switch {
-	case isDirPath(saves + "/drive_c/users"):
-		parent, member = saves, "drive_c/users"
+	case isDirPath(saves + "/pfx/drive_c/users"):
+		parent, member = saves+"/pfx", "drive_c/users"
 	case isDirPath(stash):
 		parent, member = filepath.Dir(stash), name
 	}
@@ -541,7 +543,7 @@ func cmdErase(args []string) int {
 	ui.Title("Effacement des sauvegardes", ui.Plural(len(targets), "jeu", "jeux"))
 	ui.Note("Chaque jeu repart de son image. drive_c/users est archivé avant dans", backupDir())
 	ui.Note("Restauration :")
-	ui.Code("tar -xf <archive> -C " + conf.savesDir + "/<jeu>/")
+	ui.Code("tar -xf <archive> -C " + conf.savesDir + "/<jeu>/pfx/")
 	if isTerminal() && !confirm("Continuer ?") {
 		ui.StatusLine(ui.Skip, "Abandon : rien n'a été modifié")
 		return 1

@@ -63,10 +63,10 @@ func optiscalerDllName(v string) (name string, ok bool) {
 	return "", false
 }
 
-// optiscalerGameDir : dossier de l'exécutable dans le prefix monté, "" hors
-// du prefix (programme de la machine).
+// optiscalerGameDir : dossier de l'exécutable dans le jeu monté, "" hors
+// du jeu (programme de la machine).
 func optiscalerGameDir() string {
-	if launch.execPath == "" || !strings.HasPrefix(launch.execPath, launch.winePoint+"/") {
+	if launch.execPath == "" || !strings.HasPrefix(launch.execPath, launch.gamePoint+"/") {
 		return ""
 	}
 	return filepath.Dir(launch.execPath)
@@ -95,7 +95,7 @@ func resolveOptiscaler() {
 		ui.Warn("OPTISCALER ignoré : OptiScaler non installé (--setup optiscaler)")
 		return
 	case optiscalerGameDir() == "":
-		ui.Warn("OPTISCALER ignoré : exécutable hors du prefix")
+		ui.Warn("OPTISCALER ignoré : exécutable hors du jeu")
 		return
 	}
 	own := optiscalerGameDir() + "/" + name + ".dll"

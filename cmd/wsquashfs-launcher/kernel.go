@@ -263,7 +263,7 @@ func stageInNamespace() (int, string, bool) {
 // dossier d'échange.
 func mountKernelOverlayLayer() string {
 	cmd := exec.Command("mount", "-t", "overlay", "overlay",
-		"-o", "lowerdir=lower,upperdir=upper,workdir=work,"+kernelOverlayOpts, launch.winePoint)
+		"-o", "lowerdir=lower,upperdir=upper,workdir=work,"+kernelOverlayOpts, launch.gamePoint)
 	cmd.Dir = launch.nsDir
 	out, err := cmd.CombinedOutput()
 	if err == nil {
@@ -296,7 +296,6 @@ func useKernelOverlay() {
 		launch.mountMode = "overlay"
 		launch.overlayKind = "kernel"
 		mounted.Store(true)
-		detectImagePrefix()
 		ui.KVLine("Mode", "overlay noyau (dossier .pc + overlayfs, namespace utilisateur, dossier non modifié)")
 		return
 	}
@@ -321,7 +320,6 @@ func useKernelOverlay() {
 	launch.mountMode = "overlay"
 	launch.overlayKind = "kernel"
 	mounted.Store(true)
-	detectImagePrefix()
 	ui.KVLine("Mode", "overlay noyau (image + overlayfs, namespace utilisateur)")
 }
 

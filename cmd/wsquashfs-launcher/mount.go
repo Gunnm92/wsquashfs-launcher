@@ -80,7 +80,7 @@ func mountOverlay(lower string) bool {
 	if conf.allowOtherOpt != "" {
 		opts += "," + conf.allowOtherOpt
 	}
-	return execQuiet("fuse-overlayfs", "-o", opts, launch.winePoint) == nil
+	return execQuiet("fuse-overlayfs", "-o", opts, launch.gamePoint) == nil
 }
 
 // resetWorkdir : vide le workdir. L'overlay noyau y laisse work/ en mode 000.
@@ -98,15 +98,15 @@ func resetWorkdir(d string) {
 // reloadOverlay : remonte l'overlay, qui garde sa vue des dossiers en mémoire.
 func reloadOverlay(msg string) {
 	if launch.overlayKind == "kernel" {
-		if execQuiet("umount", launch.winePoint) != nil {
-			_ = execQuiet("umount", "-l", launch.winePoint)
+		if execQuiet("umount", launch.gamePoint) != nil {
+			_ = execQuiet("umount", "-l", launch.gamePoint)
 		}
 		if msg := mountKernelOverlayLayer(); msg != "" {
 			die("échec du rechargement de l'overlay " + msg)
 		}
 		return
 	}
-	fuseUmount(launch.winePoint)
+	fuseUmount(launch.gamePoint)
 	resetWorkdir(launch.workPoint)
 	chownToTarget(launch.workPoint)
 	// Dossier essayé en overlay : la couche basse est le dossier lui-même,

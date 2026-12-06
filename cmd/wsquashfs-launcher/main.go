@@ -174,7 +174,7 @@ func cleanup() {
 	if mounted.Load() {
 		stopWineserver()
 		if launch.mountMode == "overlay" {
-			umountRetry(launch.winePoint)
+			umountRetry(launch.gamePoint)
 			umountRetry(launch.squashfsPoint)
 			if st, err := os.Stat(launch.workPoint); err == nil && st.IsDir() {
 				resetWorkdir(launch.workPoint)

@@ -56,8 +56,9 @@ type launchState struct {
 	mountMode       string // overlay | copy | dir
 	overlayKind     string // kernel | fuse
 	squashfsPoint   string // image montée (lowerdir)
-	winePoint       string // prefix vu par Wine
-	savePoint       string // couche de sauvegardes du jeu (upperdir)
+	gamePoint       string // le jeu vu par Wine : image + sa couche (overlay), copie ou dossier installé
+	winePoint       string // prefix (WINEPREFIX) : gamePoint pour une image qui en contient un, sinon savesDir/<jeu>/pfx
+	savePoint       string // couche haute de l'overlay : savesDir/<jeu>/pfx (prefix empaqueté) ou savesDir/<jeu>/game
 	workPoint       string // workdir de l'overlay
 	nsStage         string // "1" : relancé dans le namespace de l'overlay noyau
 	nsDir           string // dossier d'échange hôte/namespace

@@ -406,7 +406,7 @@ func testSyncer(t *testing.T) *Syncer {
 func TestSyncUsersDir(t *testing.T) {
 	s := testSyncer(t)
 	// Overlay : la couche avec des sauvegardes.
-	if got, want := s.UsersDir("Game"), filepath.Join(s.env.SavesDir, "Game", "drive_c", "users"); got != want {
+	if got, want := s.UsersDir("Game"), filepath.Join(s.env.SavesDir, "Game", "pfx", "drive_c", "users"); got != want {
 		t.Errorf("sans rien : %q, attendu %q", got, want)
 	}
 	copyDir := filepath.Join(s.env.CacheDir, "wine", "Game")
@@ -419,8 +419,8 @@ func TestSyncUsersDir(t *testing.T) {
 	if got, want := s.UsersDir("Game"), copyDir+"/drive_c/users"; got != want {
 		t.Errorf("copie marquée : %q, attendu %q", got, want)
 	}
-	syncTestPut(t, filepath.Join(s.env.SavesDir, "Game", "drive_c", "users", "deck", "Documents", "s.sav"), "x", syncTestTime)
-	if got, want := s.UsersDir("Game"), filepath.Join(s.env.SavesDir, "Game", "drive_c", "users"); got != want {
+	syncTestPut(t, filepath.Join(s.env.SavesDir, "Game", "pfx", "drive_c", "users", "deck", "Documents", "s.sav"), "x", syncTestTime)
+	if got, want := s.UsersDir("Game"), filepath.Join(s.env.SavesDir, "Game", "pfx", "drive_c", "users"); got != want {
 		t.Errorf("overlay avec sauvegardes : %q, attendu %q", got, want)
 	}
 }

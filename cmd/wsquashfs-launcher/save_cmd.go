@@ -17,7 +17,6 @@ import (
 // copyGameSaves : copie les sauvegardes de partie de l'overlay dans la
 // ludothèque (saves/<système>/<jeu>/), sens unique.
 func copyGameSaves(name string, g ui.Games) {
-	saves := conf.savesDir + "/" + name
 	img := gameImage(name)
 	if img == "" {
 		g.Line(ui.Skip, name, "image inconnue (aucun lancement enregistré), ignoré")
@@ -34,7 +33,7 @@ func copyGameSaves(name string, g ui.Games) {
 		g.Line(ui.Skip, name, "déjà dans "+dest+" (SAVEDIR/SAVEFILES)")
 		return
 	}
-	users := saves + "/drive_c/users"
+	users := savesPrefixDir(name) + "/drive_c/users"
 	if !isDirPath(users) {
 		g.Line(ui.Skip, name, "aucune sauvegarde de partie dans l'overlay")
 		return
@@ -112,6 +111,6 @@ func copySavesTo(targets []string) int {
 	}
 	ui.Out("")
 	ui.Note("Restauration (jeu arrêté) : recopier <ludothèque>/saves/<système>/<jeu>/drive_c")
-	ui.Code("cp -a <ludothèque>/saves/<système>/<jeu>/drive_c " + conf.savesDir + "/<jeu>/")
+	ui.Code("cp -a <ludothèque>/saves/<système>/<jeu>/drive_c " + conf.savesDir + "/<jeu>/pfx/")
 	return 0
 }

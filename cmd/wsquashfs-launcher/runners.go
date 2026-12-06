@@ -402,7 +402,7 @@ func imageRoot() string {
 	if launch.mountMode == "overlay" && launch.squashfsPoint != "" {
 		return launch.squashfsPoint
 	}
-	return launch.winePoint
+	return launch.gamePoint
 }
 
 // runnerWineOf : binaire wine d'un dossier de runner (Proton ou Wine).
@@ -508,11 +508,9 @@ func chooseProtonDefault() {
 	if launch.prefixProton == "" && !launch.packagedPrefix && launch.forcedWine == "" {
 		if !isFile(launch.winePoint + "/system.reg") {
 			launch.autoProton = true
-		} else if launch.dirMode {
-			ui.Warn("prefix Wine déjà créé dans " + launch.winePoint + ", gardé sous " + runnerName(launch.wineBinary) + " (Proton ne sait pas le convertir)")
 		} else {
-			ui.Warn("prefix Wine déjà créé dans les sauvegardes, gardé sous " + runnerName(launch.wineBinary) +
-				" — supprimer " + launch.savePoint + " (sauvegardes du jeu comprises) pour passer sous Proton")
+			ui.Warn("prefix Wine déjà créé dans " + launch.winePoint + ", gardé sous " + runnerName(launch.wineBinary) +
+				" — " + os.Args[0] + " --clear \"" + launch.gameName + "\" (garde drive_c/users) pour passer sous Proton")
 		}
 	}
 	if launch.protonVersion != "" {

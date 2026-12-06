@@ -562,8 +562,8 @@ step gpu-nvidia-fsr4 env WSQUASHFS_UMU=0 WSQUASHFS_DRM_SYSFS="$ROOT/drm-nvidia" 
 mkdir -p "$WSQUASHFS_SYSROOT/usr/share/fsr4"
 cp "$ROOT/fsr4/amdxcffx64.dll" "$WSQUASHFS_SYSROOT/usr/share/fsr4/"
 step gpu-amd-fsr4-system env WSQUASHFS_UMU=0 WSQUASHFS_DRM_SYSFS="$ROOT/drm-amd" WSQUASHFS_FSR4=1 "$L" "$ROMS/Solo Game.wsquashfs"
-note "lien FSR4 -> $(readlink "$ROOT/saves/Solo Game/drive_c/windows/system32/amdxcffx64.dll" | normalize)"
-rm -f "$ROOT/saves/Solo Game/drive_c/windows/system32/amdxcffx64.dll"
+note "lien FSR4 -> $(readlink "$ROOT/saves/Solo Game/pfx/drive_c/windows/system32/amdxcffx64.dll" | normalize)"
+rm -f "$ROOT/saves/Solo Game/pfx/drive_c/windows/system32/amdxcffx64.dll"
 rm -rf "$WSQUASHFS_SYSROOT/usr/share/fsr4"
 
 # PRE= (avant le jeu) et ATTACH= (pendant le jeu, GAME_PID = PID de hook.exe)
@@ -729,9 +729,9 @@ rm -rf "$HOME/.local/share/wsquashfs/wine/wine-classic"
 mv "${ROOT}/i386-unix.bak" "$TKG/lib/wine/i386-unix"
 
 # --clean avec un vrai doublon (copie identique d'un fichier de l'image)
-mkdir -p "$ROOT/saves/Arcade Game/drive_c/Game Dir/Bin"
-cp "$P/drive_c/Game Dir/Bin/Config.exe" "$ROOT/saves/Arcade Game/drive_c/Game Dir/Bin/Config.exe"
-echo modified > "$ROOT/saves/Arcade Game/drive_c/Game Dir/Bin/Game.EXE"
+mkdir -p "$ROOT/saves/Arcade Game/pfx/drive_c/Game Dir/Bin"
+cp "$P/drive_c/Game Dir/Bin/Config.exe" "$ROOT/saves/Arcade Game/pfx/drive_c/Game Dir/Bin/Config.exe"
+echo modified > "$ROOT/saves/Arcade Game/pfx/drive_c/Game Dir/Bin/Game.EXE"
 step clean-dup     "$L" --clean
 snapshot after-clean-dup
 
@@ -780,7 +780,7 @@ step headless      env WSQUASHFS_UMU=0 PATH="$ROOT/gs:$PATH" "$L" --headless "$L
 
 # --save / --saves : sauvegardes de partie de l'overlay copiées dans
 # userdata/saves/<système>/<jeu>, caches et fichiers supprimés exclus
-U="$ROOT/saves/Layer Game/drive_c/users/wsqtest"
+U="$ROOT/saves/Layer Game/pfx/drive_c/users/wsqtest"
 mkdir -p "$U/Documents/My Game" "$U/AppData/Roaming/Studio" "$U/AppData/Local/Temp" \
          "$U/AppData/Local/NVIDIA/DXCache" "$U/AppData/Local/Studio"
 echo slot1 > "$U/Documents/My Game/slot1.sav"
@@ -802,8 +802,8 @@ rm -rf "$ROOT/saves/Layer Game" "$ROOT/saves/.images/Layer Game" "$ROOT/saves/.w
        "$ROOT/userdata/saves/layers" "$LR" "$ROOT/src/Layer Game" "$ROOT/gs"
 
 # --erase : drive_c/users archivé, puis toutes les sauvegardes supprimées
-mkdir -p "$ROOT/saves/Arcade Game/drive_c/users/steamuser/Documents"
-echo partie > "$ROOT/saves/Arcade Game/drive_c/users/steamuser/Documents/slot1.sav"
+mkdir -p "$ROOT/saves/Arcade Game/pfx/drive_c/users/steamuser/Documents"
+echo partie > "$ROOT/saves/Arcade Game/pfx/drive_c/users/steamuser/Documents/slot1.sav"
 step erase-one     "$L" --erase "Arcade Game"
 note "contenu de l'archive : $(tar -tf "$BACKUPS"/Arcade\ Game-*.tar.zst 2>&1 | grep -v '/$' | sort | paste -sd ' ')"
 step erase-none    "$L" --erase "Unknown"
@@ -866,8 +866,8 @@ note "agent B : état, rc=$?"
 sed -e 's/pid [0-9]*/pid N/' "$ROOT/status.out" | normalize | sed 's/^/## /' >> "$OUT"
 
 sync_step sync-self    B --sync "$CODE"            # une machine ne s'associe pas elle-même
-mkdir -p "$ROOT/syncA/saves/Sync Game/drive_c/users/steamuser/Documents"
-echo partie-A > "$ROOT/syncA/saves/Sync Game/drive_c/users/steamuser/Documents/x.sav"
+mkdir -p "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents"
+echo partie-A > "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/x.sav"
 sync_step sync-status  A --sync status             # rien ne change
 note "A avant synchro : $(sync_files A)"
 note "B avant synchro : $(sync_files B)"
@@ -878,20 +878,20 @@ note "B après envoi : $(sync_files B)"
 sync_step sync-again   A --sync                    # rien ne change
 sync_step sync-unknown A --sync "Inconnu"
 # B joue de son côté : A reçoit
-echo partie-B > "$ROOT/syncB/saves/Sync Game/drive_c/users/steamuser/Documents/y.sav"
+echo partie-B > "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav"
 sync_step sync-receive A --sync "Sync Game"
 note "A après réception : $(sync_files A)"
 note "archives de conflit : $(names_in "$ROOT/syncA/backups" | wc -l)"
 # Les deux jouent sans synchro : la version la plus LOURDE gagne, même plus ancienne. B réécrit
 # y.sav en 4 Ko daté de 2026-01-01 ; A réécrit x.sav (10 octets, maintenant) : B gagne, A archive
 # sa version (sur A) et reçoit celle de B. Sur B, rien n'est archivé.
-yes partie-B2 | head -c 4096 > "$ROOT/syncB/saves/Sync Game/drive_c/users/steamuser/Documents/y.sav"
-touch -d '2026-01-01 12:00' "$ROOT/syncB/saves/Sync Game/drive_c/users/steamuser/Documents/y.sav"
-echo partie-A2 > "$ROOT/syncA/saves/Sync Game/drive_c/users/steamuser/Documents/x.sav"
+yes partie-B2 | head -c 4096 > "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav"
+touch -d '2026-01-01 12:00' "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav"
+echo partie-A2 > "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/x.sav"
 sync_step sync-conflict A --sync
-note "A après conflit (B doit gagner) : y.sav = $(wc -c < "$ROOT/syncA/saves/Sync Game/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncA/saves/Sync Game/drive_c/users/steamuser/Documents/x.sav")"
+note "A après conflit (B doit gagner) : y.sav = $(wc -c < "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/x.sav")"
 note "archives sur A après conflit : $(names_in "$ROOT/syncA/backups" | normalize | paste -sd ' ')"
-note "B après conflit : y.sav = $(wc -c < "$ROOT/syncB/saves/Sync Game/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncB/saves/Sync Game/drive_c/users/steamuser/Documents/x.sav")"
+note "B après conflit : y.sav = $(wc -c < "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/x.sav")"
 note "archives sur B : $(names_in "$ROOT/syncB/backups" | normalize | paste -sd ' ')"
 sync_step sync-forget  A --sync forget "$SYNC_NAME"
 sync_step sync-none    A --sync
@@ -936,7 +936,7 @@ KERNEL_SKIP=$(kernel_skip_reason)
 if [[ -z "$KERNEL_SKIP" ]]; then
     OUT="${ROOT}/actual-kernel.out"
     : > "$OUT"
-    A="$ROOT/saves/Arcade Game"
+    A="$ROOT/saves/Arcade Game/pfx"
     LS_ARCADE="drive_c/Game+Dir/Bin regs"
 
     # Conversion des marqueurs de fuse-overlayfs : dossiers opaques (fichier

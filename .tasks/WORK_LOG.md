@@ -13,6 +13,19 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-003 — 2026-12-06
+**What:** Prefix Wine séparé du dossier du jeu, sur le modèle de Steam : `saves/<jeu>/pfx` (prefix) et `saves/<jeu>/game` (couche d'un jeu seul) ; S:\ ne voit plus que le jeu.
+**Decisions:** Aucun code de compatibilité ; migration faite une fois à la main (--clear de l'ancien lanceur, puis drive_c → pfx/).
+**Outcome:** Tests unitaires et run-tests.sh (SteamBox, 171 + 9) OK ; Tempest Rising validé avec OptiScaler. Manager adapté (sa TASK-003).
+
+---
+
+## TASK-002 — 2026-12-06
+**What:** Plantage d'OptiScaler (e06d7363) sur Tempest Rising expliqué : sa recherche de nvngx_dlssd.dll parcourait la racine du jeu, qui était celle du prefix (`pfx -> .`, `z: -> /`).
+**Outcome:** Corrigé par TASK-003, OPTISCALER=1 remis ; bug amont (liens suivis, exception dans DllMain) à signaler à OptiScaler.
+
+---
+
 ## TASK-001 — 2026-12-06
 **What:** Fin de partie : restes de Wine (umu.exe, services) arrêtés 30 s après la sortie du jeu (`EXIT_GRACE`), `--stop` et « Quitter : <jeu> » dans le tray.
 **Decisions:** Pas de règle CPU ni de délai sur le jeu lui-même : on n'agit qu'une fois tous les .exe hors `C:\windows` terminés ; `--stop` plutôt que `--umount` pour garder la fin normale (synchro des sauvegardes).

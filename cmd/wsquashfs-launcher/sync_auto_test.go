@@ -269,7 +269,7 @@ func TestAutoSyncAfterGame(t *testing.T) {
 	syncGlobalsSaved(t)
 	out, _ := capteUI(t)
 	const game = "Game"
-	users := filepath.Join(conf.savesDir, game, "drive_c", "users")
+	users := filepath.Join(conf.savesDir, game, "pfx", "drive_c", "users")
 	syncTestPopulate(t, users, "steamuser")
 	target := syncer().GameTarget(game, users)
 	m, peer := newAutoManager(t)

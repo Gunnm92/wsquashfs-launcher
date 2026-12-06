@@ -32,7 +32,7 @@ func TestListFindsImagesNotRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, g := range []string{"Dispatch", "Moved", "Chase H.Q. 2"} {
-		writeTree(t, filepath.Join(conf.savesDir, g, "drive_c", "users", "steamuser", "Documents"), map[string]string{"s.sav": g})
+		writeTree(t, filepath.Join(conf.savesDir, g, "pfx", "drive_c", "users", "steamuser", "Documents"), map[string]string{"s.sav": g})
 	}
 	shellOnly(t, "After Dark") // sauvegardes supprimées : marqueurs d'overlay seulement
 	record := func(game, path string) {
@@ -73,7 +73,7 @@ func TestListFindsImagesNotRecorded(t *testing.T) {
 // shellOnly : sauvegardes réduites à des marqueurs d'overlay (comme après « Supprimer… » du manager).
 func shellOnly(t *testing.T, game string) {
 	t.Helper()
-	users := filepath.Join(conf.savesDir, game, "drive_c", "users", "arcade")
+	users := filepath.Join(conf.savesDir, game, "pfx", "drive_c", "users", "arcade")
 	writeTree(t, users, map[string]string{
 		".wh..wh..opq":           "",
 		"AppData/.wh..wh..opq":   "",
@@ -104,10 +104,10 @@ func TestCleanPrunesOrphanSaves(t *testing.T) {
 	record("After Dark", filepath.Join(roms, "unis", "After Dark.wsquashfs"))
 	shellOnly(t, "Present")
 	record("Present", filepath.Join(roms, "win", "Present.wsquashfs"))
-	writeTree(t, filepath.Join(conf.savesDir, "Gardé", "drive_c", "users", "arcade", "Documents"), map[string]string{"slot.sav": "x"})
+	writeTree(t, filepath.Join(conf.savesDir, "Gardé", "pfx", "drive_c", "users", "arcade", "Documents"), map[string]string{"slot.sav": "x"})
 	record("Gardé", filepath.Join(roms, "win", "Gardé.wsquashfs"))
 	// Fichiers dans le profil Public : hors du périmètre des sauvegardes (comme --save et --sync)
-	writeTree(t, filepath.Join(conf.savesDir, "Public", "drive_c", "users", "Public", "Documents", "EMPRESS"), map[string]string{"dbdata.bin": "x"})
+	writeTree(t, filepath.Join(conf.savesDir, "Public", "pfx", "drive_c", "users", "Public", "Documents", "EMPRESS"), map[string]string{"dbdata.bin": "x"})
 	record("Public", filepath.Join(roms, "win", "Public.wsquashfs"))
 	// Prefix seul (pas de sauvegarde) et fichier temporaire du profil : retiré
 	writeTree(t, filepath.Join(conf.savesDir, "Prefix seul"), map[string]string{
@@ -135,7 +135,7 @@ func TestEraseForgetsTheGame(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	isolateSaves(t)
-	writeTree(t, filepath.Join(conf.savesDir, "After Dark", "drive_c", "users", "arcade"), map[string]string{".wh..wh..opq": ""})
+	writeTree(t, filepath.Join(conf.savesDir, "After Dark", "pfx", "drive_c", "users", "arcade"), map[string]string{".wh..wh..opq": ""})
 	writeTree(t, filepath.Join(conf.savesDir, ".images"), map[string]string{"After Dark": "/roms/unis/After Dark.wsquashfs\n"})
 	capteUI(t)
 	eraseSaves("After Dark", ui.NewGames([]string{"After Dark"}))

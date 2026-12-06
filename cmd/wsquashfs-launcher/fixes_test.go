@@ -196,24 +196,26 @@ func TestIsMountPointPlainDirs(t *testing.T) {
 
 func TestKeepOnlyUsers(t *testing.T) {
 	saves := filepath.Join(t.TempDir(), "Jeu")
-	for _, f := range []string{"system.reg", "drive_c/windows/system32/a.dll", "drive_c/Game/score.dat", "drive_c/users/u/Documents/slot.sav"} {
+	for _, f := range []string{"pfx/system.reg", "pfx/drive_c/windows/system32/a.dll", "pfx/drive_c/Game/score.dat",
+		"pfx/drive_c/users/u/Documents/slot.sav", "game/Binaries/OptiScaler.ini"} {
 		_ = os.MkdirAll(filepath.Dir(saves+"/"+f), 0o755)
 		_ = os.WriteFile(saves+"/"+f, []byte(f), 0o644)
 	}
 	if !keepOnlyUsers(saves) {
 		t.Fatal("dossier supprimé alors que drive_c/users existe")
 	}
-	if data, _ := os.ReadFile(saves + "/drive_c/users/u/Documents/slot.sav"); len(data) == 0 {
+	if data, _ := os.ReadFile(saves + "/pfx/drive_c/users/u/Documents/slot.sav"); len(data) == 0 {
 		t.Error("sauvegarde de partie perdue")
 	}
-	for _, gone := range []string{"system.reg", "drive_c/windows", "drive_c/Game", ".users"} {
+	for _, gone := range []string{"pfx/system.reg", "pfx/drive_c/windows", "pfx/drive_c/Game", "game", ".users"} {
 		if pathExists(saves + "/" + gone) {
 			t.Errorf("%s gardé", gone)
 		}
 	}
 	// Rien dans users : le dossier du jeu disparaît.
 	empty := filepath.Join(t.TempDir(), "Vide")
-	_ = os.MkdirAll(empty+"/drive_c/windows", 0o755)
+	_ = os.MkdirAll(empty+"/pfx/drive_c/windows", 0o755)
+	_ = os.MkdirAll(empty+"/game/Binaries", 0o755)
 	if keepOnlyUsers(empty) || pathExists(empty) {
 		t.Error("couche sans drive_c/users gardée")
 	}
@@ -258,10 +260,10 @@ func TestEraseSavesArchivesThenRemoves(t *testing.T) {
 	backups := filepath.Join(dir, "backups")
 	t.Setenv("WSQUASHFS_BACKUP_DIR", backups)
 	launch.lockedGame = ""
-	save := conf.savesDir + "/Jeu/drive_c/users/u/Documents/slot.sav"
+	save := conf.savesDir + "/Jeu/pfx/drive_c/users/u/Documents/slot.sav"
 	_ = os.MkdirAll(filepath.Dir(save), 0o755)
 	_ = os.WriteFile(save, []byte("PARTIE"), 0o644)
-	_ = os.WriteFile(conf.savesDir+"/Jeu/system.reg", []byte("reg"), 0o644)
+	_ = os.WriteFile(conf.savesDir+"/Jeu/pfx/system.reg", []byte("reg"), 0o644)
 	eraseSaves("Jeu", ui.NewGames([]string{"Jeu"}))
 
 	if pathExists(conf.savesDir + "/Jeu") {
@@ -271,7 +273,7 @@ func TestEraseSavesArchivesThenRemoves(t *testing.T) {
 	if len(archives) != 1 {
 		t.Fatalf("archives : %v", archives)
 	}
-	// Restauration documentée : tar -xf <archive> -C saves/<jeu>/
+	// Restauration documentée : tar -xf <archive> -C saves/<jeu>/pfx/
 	restore := filepath.Join(dir, "restore")
 	_ = os.MkdirAll(restore, 0o755)
 	if err := execQuiet("tar", "-xf", archives[0], "-C", restore); err != nil {
@@ -297,7 +299,7 @@ func TestEraseSavesKeepsSavesWhenArchiveFails(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(blocked, 0o755) })
 	t.Setenv("WSQUASHFS_BACKUP_DIR", filepath.Join(blocked, "backups"))
 	launch.lockedGame = ""
-	save := conf.savesDir + "/Jeu/drive_c/users/u/slot.sav"
+	save := conf.savesDir + "/Jeu/pfx/drive_c/users/u/slot.sav"
 	_ = os.MkdirAll(filepath.Dir(save), 0o755)
 	_ = os.WriteFile(save, []byte("PARTIE"), 0o644)
 	eraseSaves("Jeu", ui.NewGames([]string{"Jeu"}))
@@ -312,6 +314,7 @@ func TestCopyUsersStashAndRestore(t *testing.T) {
 	conf.cacheDir = filepath.Join(dir, "cache")
 	launch.gameName = "Jeu"
 	launch.winePoint = filepath.Join(conf.cacheDir, "wine", "Jeu")
+	launch.gamePoint = launch.winePoint
 	save := launch.winePoint + "/drive_c/users/u/Documents/slot.sav"
 	_ = os.MkdirAll(filepath.Dir(save), 0o755)
 	_ = os.WriteFile(save, []byte("PARTIE"), 0o644)

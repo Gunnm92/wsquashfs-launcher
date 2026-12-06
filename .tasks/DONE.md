@@ -1,5 +1,61 @@
 # Done
 
+## TASK-002: OptiScaler : dxgi.dll plante à l'initialisation de Tempest Rising (code 99)
+**Priority:** P2 | **Tags:** optiscaler, wine
+**Updated:** 2026-12-06 13:31
+
+Constaté le 06/12/2026 : avec OPTISCALER=1 (réglage du dossier `roms/win/_defaults.autorun`), Tempest Rising s'arrête dès le démarrage :
+
+```
+→ OptiScaler v0.9.5 : dxgi.dll (menu : Inser) ; fichiers du jeu gardés : amd_fidelityfx_dx12.dll
+017c:err:module:loader_init "dxgi.dll" failed to initialize, aborting
+017c:err:module:loader_init Initializing dlls for L"S:\\Tempest\\Binaries\\Win64\\Tempest-Win64-Shipping.exe" failed, status e06d7363
+✗ Jeu terminé (code : 99)
+```
+
+Sans OptiScaler, le jeu démarre. Le jeu tournait avec OptiScaler le 06/12 vers 01 h. Rien n'a changé depuis dans la configuration : `_defaults.autorun` date du 24/11, le binaire OptiScaler du 16/11, l'`OptiScaler.ini` du jeu (couche de sauvegardes) du 05/12 13:54, et le lanceur du 05/12 11:14. Proton est proton-cachyos-11.0-20261015-slr dans les deux cas. SteamBox a été redémarré entre-temps : piste du pilote NVIDIA ou de l'image.
+
+e06d7363 = exception C++ levée pendant le DllMain d'OptiScaler. Pistes :
+- relancer avec `LogToFile=true` / `LogLevel=0` dans l'`OptiScaler.ini` du jeu (`~/.local/share/wsquashfs/saves/Tempest Rising/Tempest/Binaries/Win64/`) pour avoir OptiScaler.log ;
+- comparer avec un autre jeu sous OptiScaler, pour savoir si tout est touché ou seulement Tempest Rising ;
+- vérifier le nvngx.dll / _nvngx.dll recopiés dans system32 au démarrage (13:14:21) et le `FSR4=1` ignoré (pas de carte AMD).
+
+### Plan
+
+Fait (06/12) :
+- Cause : OptiScaler 0.9.5 cherche nvngx_dlssd.dll (absente de Tempest) jusqu'à la racine du jeu (repli Unreal de Util::FindFilePath) ; S:\ était aussi la racine du prefix (`pfx -> .`, `dosdevices\z: -> /`) : exception non rattrapée dans DllMain (e06d7363).
+- Confirmé en posant les trois DLL à côté de dxgi.dll (le jeu démarre).
+- Corrigé par TASK-003 (prefix hors du dossier du jeu) ; OPTISCALER=1 remis dans _defaults.autorun. Ticket amont à poster par l'utilisateur (parcours qui suit les liens, exception dans DllMain).
+
+---
+## TASK-003: Préfixe Wine séparé du dossier du jeu (structure standard)
+**Priority:** P1 | **Tags:** prefixe, montage, standard
+**Updated:** 2026-12-06 13:31
+
+## Constat (06/12, TASK-002)
+Pour une image « jeu seul » (jeu à la racine, pas de system.reg) ou un dossier .pc, le lanceur superpose le jeu et le préfixe Wine dans un même dossier (`wine/<jeu>`). Proton crée S:\ sur ce dossier : la racine du jeu est aussi la racine du préfixe (`pfx -> .`, `dosdevices\z: -> /`, `system.reg`…). Steam/Proton, Lutris, Heroic et Batocera (.pc → bouteille à part ; .wsquashfs = préfixe, jeu sous drive_c) ne font jamais ça.
+Conséquence vue : OptiScaler 0.9.5 parcourt la racine du jeu pour trouver nvngx_dlssd.dll, tombe dans la boucle `pfx` / `z:` et plante au chargement (e06d7363). Tout outil qui fouille le dossier du jeu peut en faire autant.
+
+Concerné : 131 images « jeu seul » sur 194 et 11 dossiers .pc. Les 63 préfixes empaquetés (format Batocera) sont déjà standard.
+
+## Cible (modèle Proton)
+- Jeu : image + couche des fichiers modifiés du jeu, montés seuls (S:\ = le jeu, rien d'autre).
+- Préfixe : à part, WINEPREFIX dessus ; `saves/<jeu>/drive_c/users` garde son chemin.
+- Pas de migration : l'utilisateur fait un --clear, le préfixe se reconstruit (décision du 06/12).
+
+## À vérifier
+savesync, --clean/--clear/--erase, mode copy, mode dossier, --mount, OptiScaler (liens dans le dossier de l'exe), endwatch/prefixInUse, controllers (system.reg), tests/expected.out, README/QUICKSTART/--help.
+
+### Plan
+
+Fait (06/12) :
+- `saves/<jeu>` sur le modèle du compatdata de Steam : `pfx/` (prefix, ou couche haute d'une image qui en contient un) et `game/` (couche haute d'un jeu seul / .pc). Le jeu est monté seul (`launch.gamePoint`), WINEPREFIX à part (`launch.winePoint`) : S:\ de Proton ne voit que le jeu.
+- Suivent : --clean/--clear/--erase/--save, synchro (`pfx/drive_c/users`), gameInUse/--umount, --exec dans le prefix, README. Aucun code de compatibilité.
+- Tests : unitaires OK ; run-tests.sh dans SteamBox (FUSE) : 171 + 9 scénarios, sorties attendues régénérées.
+- Réel : Tempest Rising avec OPTISCALER=1 démarre (OptiScaler chargé), fin de partie propre, synchro OK. 99 autres jeux migrés à la main (--clear de l'ancien lanceur puis drive_c → pfx/, nombres de fichiers identiques) ; Tempest effacé par erreur pendant la migration, récupéré par --sync (128 fichiers).
+- wsquashfs-manager : TASK-003 de son dépôt (couche pfx/ ou game/).
+
+---
 ## TASK-001: Fin de partie : arrêt automatique des processus Wine restants après la sortie du jeu
 **Priority:** P1 | **Tags:** wine, fin-de-partie
 **Updated:** 2026-12-06 12:47

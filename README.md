@@ -12,8 +12,14 @@ Le script détecte automatiquement les capacités de l'environnement et choisit 
 
 | Mode | Conditions | Sauvegardes |
 |---|---|---|
-| **overlay** | overlay du noyau dans un namespace utilisateur si l'environnement le permet, sinon fuse-overlayfs ; image montée par le lanceur lui-même | Isolées dans `SAVES_DIR` (upperdir) |
-| **copy** | image montée par le lanceur, ou unsquashfs sans FUSE | Intégrées dans le cache de travail |
+| **overlay** | overlay du noyau dans un namespace utilisateur si l'environnement le permet, sinon fuse-overlayfs ; image montée par le lanceur lui-même | Isolées dans `SAVES_DIR/<jeu>` (prefix et couche du jeu) |
+| **copy** | image montée par le lanceur, ou unsquashfs sans FUSE | Prefix dans `SAVES_DIR/<jeu>/pfx` ; dans la copie de travail si l'image contient le prefix |
+
+Le prefix Wine n'est jamais dans le dossier du jeu, comme sous Steam : une
+image (ou un dossier) qui ne contient que le jeu a son prefix à part, dans
+`SAVES_DIR/<jeu>/pfx`, et le jeu est monté seul (le lecteur S:\ de Proton ne
+voit que lui). Une image qui contient un prefix (format Batocera, jeu sous
+`drive_c`) reste un prefix : sa couche haute est `SAVES_DIR/<jeu>/pfx`.
 
 En mode **copy**, le résultat de l'extraction est mis en cache — les relances suivantes sont instantanées tant que le fichier `.wsquashfs` n'a pas changé.
 
@@ -206,8 +212,8 @@ wsquashfs-launcher /chemin/MonJeu
 
 # Essayer un jeu avant de l'empaqueter : un dossier .pc est monté en overlay
 # comme le serait son image (fuse-overlayfs, sinon overlay noyau). Le dossier n'est jamais
-# modifié ; prefix et sauvegardes vont dans saves/MonJeu, repris ensuite par
-# MonJeu.wsquashfs.
+# modifié ; prefix et fichiers modifiés vont dans saves/MonJeu (pfx/ et
+# game/), repris ensuite par MonJeu.wsquashfs.
 wsquashfs-launcher /chemin/MonJeu.pc
 
 # Version du jeu (GAME_VERSION= de l'autorun.cmd), type de prefix, commande
@@ -262,7 +268,7 @@ wsquashfs-launcher --clear ["Nom du jeu"]
 # ~/.local/share/wsquashfs/backups (<jeu>-AAAAMMJJ-HHMMSS.tar.zst), puis
 # toutes les sauvegardes du jeu sont supprimées ; il repart de son image, et
 # --list ne le montre plus.
-# Restauration : tar -xf <archive> -C ~/.local/share/wsquashfs/saves/<jeu>/
+# Restauration : tar -xf <archive> -C ~/.local/share/wsquashfs/saves/<jeu>/pfx/
 wsquashfs-launcher --erase ["Nom du jeu"]
 
 # Copier les sauvegardes de partie d'un jeu dans la ludothèque,
@@ -270,7 +276,7 @@ wsquashfs-launcher --erase ["Nom du jeu"]
 # AppData (caches exclus). Sens unique, rien n'est supprimé ; pour les
 # retrouver ailleurs (Batocera, autre machine). Inutile pour un jeu à
 # SAVEDIR=/SAVEFILES=. Restauration, jeu arrêté :
-#   cp -a <racine>/saves/<système>/<jeu>/drive_c ~/.local/share/wsquashfs/saves/<jeu>/
+#   cp -a <racine>/saves/<système>/<jeu>/drive_c ~/.local/share/wsquashfs/saves/<jeu>/pfx/
 wsquashfs-launcher --save "Nom du jeu"
 
 # Même copie pour tous les jeux.
@@ -295,7 +301,8 @@ wsquashfs-launcher --help
 
 Un dossier de jeu brut (par exemple un jeu GOG copié tel quel, `Jeu/` sans
 suffixe `.pc`) se lance comme un dossier `.pc` : monté en overlay, jamais
-modifié, prefix et sauvegardes dans `saves/Jeu` et `saves/.images/Jeu`. Le
+modifié, prefix et fichiers modifiés dans `saves/Jeu` (`pfx/`, `game/`) et
+`saves/.images/Jeu`. Le
 lanceur cherche l'exécutable parmi les `.exe` du dossier, en ignorant
 désinstalleurs, redistribuables et rapporteurs de plantage.
 
@@ -472,7 +479,8 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
   (d3dx9, msvcp, xaudio… ~190 Mo par jeu) y sont des liens vers Proton
   (`PROTON_DLL_COPY` vide) ; `ENV=PROTON_DLL_COPY=<motifs>` dans l'autorun.cmd
   pour un jeu qui doit les remplacer.
-- **Image sans prefix** (jeu PC emballé seul) : prefix créé par Proton via umu
+- **Image sans prefix** (jeu PC emballé seul) : prefix créé à part
+  (`saves/<jeu>/pfx`) par Proton via umu
   (proton-cachyos, sinon l'UMU-Proton le plus récent, sinon GE-Proton).
   proton-cachyos et UMU-Proton d'abord : leur SDL gère la DualSense en manette
   XInput, vibration comprise ; GE-Proton la force en hidraw, sans vibration en
@@ -480,8 +488,8 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
   Docker sur Unraid) : sans quoi proton-cachyos ne démarre pas, et les jeux
   32 bits sous wine-tkg manquent de mémoire. `WINE=tkg` dans l'autorun.cmd
   pour garder wine-tkg. Un prefix Wine déjà présent dans les sauvegardes est
-  gardé sous Wine (Proton ne sait pas le convertir) : supprimer le dossier de
-  sauvegardes du jeu pour passer sous Proton.
+  gardé sous Wine (Proton ne sait pas le convertir) : `--clear "<jeu>"` (garde
+  `drive_c/users`) pour passer sous Proton.
 - **Autres prefixes** (jeux arcade Batocera) : wine-tkg, puis wine-ge/lutris, puis
   wine-proton, puis le Wine du système — les chemins Batocera (`/usr/wine/...`)
   sont pris en charge. Certains jeux 32 bits échouent sous wine-tkg (non WoW64)
@@ -707,12 +715,14 @@ Voir [autorun.cmd.example](autorun.cmd.example) pour plus d'exemples.
 $HOME/
 ├── .local/share/wsquashfs/
 │   └── saves/
-│       ├── game1/          # Mode overlay : upperdir (diff uniquement)
+│       ├── game1/          # Comme le compatdata de Steam :
+│       │   ├── pfx/        #   prefix (WINEPREFIX), ou upperdir d'une image qui en contient un
+│       │   └── game/       #   upperdir d'une image qui ne contient que le jeu
 │       ├── game2/
 │       └── .work/          # Workdir overlay, même disque que les sauvegardes
 └── .cache/wsquashfs/
     ├── mnt/                # Image montée (lecture seule, mode overlay)
-    ├── wine/               # Overlay ou copie de travail persistante (mode copy)
+    ├── wine/               # Le jeu vu par Wine : overlay, ou copie de travail (mode copy)
     │   └── game1/
     │       └── .wsquashfs_cache   # Empreinte source pour détection de changement
     └── ns/                 # Échange avec le lanceur en namespace, le temps d'une partie
@@ -786,7 +796,8 @@ chaque montage noyau.
 1. le lanceur monte le `.wsquashfs` en lecture seule (`mnt/`)
 2. `fuse-overlayfs` crée une vue lecture/écriture (`wine/`) combinant :
    - lowerdir : le squashfs monté (RO)
-   - upperdir : `saves/<jeu>/` (RW — seules les modifications)
+   - upperdir : `saves/<jeu>/game/` pour un jeu seul, `saves/<jeu>/pfx/` pour
+     une image qui contient le prefix (RW — seules les modifications)
    - workdir : métadonnées overlay, dans `saves/.work/<jeu>/` — toujours sur
      le même système de fichiers que les sauvegardes (NAS, autre disque,
      volume Docker), sans quoi Wine ne peut rien y écrire
@@ -798,7 +809,8 @@ chaque montage noyau.
 1. le contenu de l'image montée (ou `unsquashfs` sans FUSE) est copié dans `wine/<jeu>/`
 2. Un fichier `.wsquashfs_cache` (taille + mtime de la source) marque le cache comme valide
 3. Wine exécute le jeu depuis `wine/<jeu>/`
-4. Les sauvegardes sont dans `wine/<jeu>/` (persistantes entre sessions)
+4. Le prefix est dans `saves/<jeu>/pfx/` ; dans `wine/<jeu>/` si l'image le
+   contient (persistant entre sessions)
 5. `--clean` supprime les copies de travail (libère l'espace) ; `drive_c/users` est
    mis de côté et repris à l'extraction suivante, comme lors d'un changement d'image
 

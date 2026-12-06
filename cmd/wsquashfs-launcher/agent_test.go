@@ -162,7 +162,7 @@ func startServedAgent(t *testing.T) (*savesync.Client, string, func(), <-chan in
 		t.Fatal(err)
 	}
 	peer := savesync.Peer{Name: "agent", URL: fmt.Sprintf("https://127.0.0.1:%d", cfg.Port), Token: "secret-token", Fingerprint: fp}
-	users := filepath.Join(conf.savesDir, syncRigGame, "drive_c", "users")
+	users := filepath.Join(conf.savesDir, syncRigGame, "pfx", "drive_c", "users")
 	syncTestPopulate(t, users, "steamuser")
 	return syncer().NewClient(peer, "client-machine-01"), users, *hook, done
 }

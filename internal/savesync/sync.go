@@ -826,14 +826,14 @@ func (a syncAction) String() string {
 	return "?"
 }
 
-// UsersDir : users/ effectif d'un jeu sur cette machine. En overlay, ce sont les sauvegardes de
-// la couche (savesDir/<jeu>) quand elles existent. En mode copy, la copie de travail
+// UsersDir : users/ effectif d'un jeu sur cette machine. En overlay, ce sont celles du prefix du
+// jeu (savesDir/<jeu>/pfx) quand elles existent. En mode copy, la copie de travail
 // (cacheDir/wine/<jeu>) si elle est marquée .wsquashfs_cache, sinon la mise de côté de
 // restoreCopyUsers. Le mode en vigueur n'est pas enregistré : l'overlay l'emporte quand il a des
 // sauvegardes, car il n'existe que lorsque le mode copy est le repli d'un overlay en échec.
 // Le jeu doit être arrêté (la couche et la copie sont alors à jour).
 func (s *Syncer) UsersDir(name string) string {
-	overlay := filepath.Join(s.env.SavesDir, name, "drive_c", "users")
+	overlay := filepath.Join(s.env.SavesDir, name, "pfx", "drive_c", "users")
 	if isDirPath(overlay) {
 		return overlay
 	}

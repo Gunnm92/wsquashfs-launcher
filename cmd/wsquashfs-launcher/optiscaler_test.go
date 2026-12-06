@@ -47,7 +47,7 @@ func optiscalerFixture(t *testing.T) (gameDir string) {
 	_ = os.WriteFile(filepath.Join(gameDir, "libxess.dll"), []byte("du jeu"), 0o644)
 	saved := launch
 	t.Cleanup(func() { launch = saved })
-	launch.winePoint = prefix
+	launch.gamePoint = prefix
 	launch.execPath = filepath.Join(gameDir, "Game.exe")
 	launch.hasNvidia = "1"
 	return gameDir

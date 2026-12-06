@@ -19,7 +19,18 @@ import (
 
 // ── 9.2 En-tête et chemins ─────────────────────────────────────────────
 
-// initGamePaths : nom du jeu et chemins de ses montages et sauvegardes.
+// Sauvegardes d'un jeu (savesDir/<jeu>), sur le modèle du compatdata de
+// Proton : pfx/ le prefix, game/ les fichiers du jeu qu'il a modifiés.
+
+// savesPrefixDir : prefix du jeu (ou couche haute d'une image qui en contient un).
+func savesPrefixDir(name string) string { return filepath.Join(conf.savesDir, name, "pfx") }
+
+// savesGameDir : couche haute d'une image ou d'un dossier qui ne contient que le jeu.
+func savesGameDir(name string) string { return filepath.Join(conf.savesDir, name, "game") }
+
+// initGamePaths : nom du jeu et chemins de ses montages et sauvegardes. Le
+// prefix n'est jamais dans le dossier du jeu : une image qui ne contient que
+// le jeu a son prefix à part (savesDir/<jeu>/pfx), comme sous Steam.
 func initGamePaths() {
 	launch.gameName = savesync.GameNameOf(launch.wsquashfsFile)
 	launch.autorunOverride = strings.TrimSuffix(launch.wsquashfsFile, "/") + ".autorun"
@@ -27,10 +38,33 @@ func initGamePaths() {
 		launch.autorunOverride = ""
 	}
 	launch.squashfsPoint = filepath.Join(conf.cacheDir, "mnt", launch.gameName)
-	launch.winePoint = filepath.Join(conf.cacheDir, "wine", launch.gameName)
-	launch.savePoint = filepath.Join(conf.savesDir, launch.gameName)
+	launch.gamePoint = filepath.Join(conf.cacheDir, "wine", launch.gameName)
 	// workdir sur le même système de fichiers que l'upperdir (13/10)
 	launch.workPoint = filepath.Join(conf.savesDir, ".work", launch.gameName)
+	if launch.dirMode {
+		launch.gamePoint = launch.wsquashfsFile
+		launch.squashfsPoint, launch.workPoint = "", ""
+	}
+	detectImagePrefix()
+	if launch.packagedPrefix {
+		launch.winePoint = launch.gamePoint
+		launch.savePoint = savesPrefixDir(launch.gameName)
+	} else {
+		launch.winePoint = savesPrefixDir(launch.gameName)
+		launch.savePoint = savesGameDir(launch.gameName)
+	}
+	if launch.dirMode {
+		launch.savePoint = ""
+	}
+}
+
+// prefixLayer : dossier où s'écrivent les fichiers du prefix : la couche
+// haute quand le prefix vient de l'image montée en overlay, sinon le prefix.
+func prefixLayer() string {
+	if launch.packagedPrefix && launch.mountMode == "overlay" {
+		return launch.savePoint
+	}
+	return launch.winePoint
 }
 
 // resolveGamePath : GAME_ARG en wsquashfsFile (image ou dossier) ; sortie avec
@@ -100,20 +134,15 @@ func checkLauncherDeps() {
 
 // ── 9.3 Montage ────────────────────────────────────────────────────────
 
-// useInstalledDir : jeu installé, le dossier est lui-même le prefix.
+// useInstalledDir : jeu installé, lancé sur place ; le dossier est le prefix
+// s'il en contient un, sinon le prefix est à part (savesDir/<jeu>/pfx).
 func useInstalledDir() {
-	launch.winePoint = launch.wsquashfsFile
-	launch.squashfsPoint, launch.savePoint, launch.workPoint = "", "", ""
 	if prefixInUse(regexEscape(launch.winePoint)) {
 		die(launch.gameName + " est déjà lancé")
 	}
 	unmountAllStale()
-	if isFile(launch.winePoint + "/system.reg") {
-		launch.packagedPrefix = true
-	}
-	if isFile(launch.winePoint + "/config_info") {
-		launch.protonPrefix = true
-	}
+	_ = os.MkdirAll(launch.winePoint, 0o755)
+	chownToTarget(launch.winePoint)
 	_ = os.Remove(launch.winePoint + "/.wineserver-lock")
 	matches, _ := filepath.Glob(launch.winePoint + "/reg*.tmp")
 	for _, m := range matches {
@@ -125,7 +154,7 @@ func useInstalledDir() {
 
 // prepareMountDirs : dossiers de montage vides et au bon propriétaire.
 func prepareMountDirs() {
-	for _, d := range []string{launch.squashfsPoint, launch.savePoint, launch.winePoint, filepath.Join(conf.savesDir, ".images")} {
+	for _, d := range []string{launch.squashfsPoint, launch.savePoint, launch.gamePoint, launch.winePoint, filepath.Join(conf.savesDir, ".images")} {
 		_ = os.MkdirAll(d, 0o755)
 	}
 	// Image d'origine des sauvegardes, pour --clean (fichiers identiques).
@@ -135,21 +164,28 @@ func prepareMountDirs() {
 	}
 	chownToTarget(imgDir)
 	resetWorkdir(launch.workPoint)
-	for _, p := range []string{launch.squashfsPoint, launch.savePoint, launch.winePoint, launch.workPoint} {
+	chownToTarget(filepath.Join(conf.savesDir, launch.gameName))
+	for _, p := range []string{launch.squashfsPoint, launch.savePoint, launch.gamePoint, launch.winePoint, launch.workPoint} {
 		chownToTarget(p)
 	}
-	_ = os.Remove(launch.savePoint + "/wineserver")
-	_ = os.Remove(launch.savePoint + "/.wineserver-lock")
-	matches, _ := filepath.Glob(launch.savePoint + "/reg*.tmp")
+	// Restes d'un Wine interrompu, dans les fichiers du prefix (pas sur le montage).
+	store := launch.winePoint
+	if launch.packagedPrefix {
+		store = launch.savePoint
+	}
+	_ = os.Remove(store + "/wineserver")
+	_ = os.Remove(store + "/.wineserver-lock")
+	matches, _ := filepath.Glob(store + "/reg*.tmp")
 	for _, m := range matches {
 		_ = os.Remove(m)
 	}
 }
 
 // detectImagePrefix : l'image est un prefix packagé (system.reg) ou un prefix
-// créé par Proton (config_info), lu directement dans l'image.
+// créé par Proton (config_info), lu directement dans l'image ou le dossier.
 func detectImagePrefix() {
-	if launch.folderOverlay {
+	launch.packagedPrefix, launch.protonPrefix = false, false
+	if launch.folderOverlay || launch.dirMode {
 		if isFile(launch.wsquashfsFile + "/system.reg") {
 			launch.packagedPrefix = true
 		}
@@ -223,21 +259,21 @@ func imageSignature() string {
 	return fmt.Sprintf("%s:%d:%d", launch.wsquashfsFile, st.Size(), st.ModTime().Unix())
 }
 
-// extractImage : mode copy, extraction dans winePoint (image montée, puis
+// extractImage : mode copy, extraction dans gamePoint (image montée, puis
 // unsquashfs sans FUSE).
 func extractImage() {
 	if mountSquashfs(launch.wsquashfsFile, launch.squashfsPoint) {
 		ui.KVLine("Mode", "copy (image montée)")
 		removeCopy()
-		_ = os.MkdirAll(launch.winePoint, 0o755)
-		if err := runCmd("cp", "-a", launch.squashfsPoint+"/.", launch.winePoint+"/"); err != nil {
+		_ = os.MkdirAll(launch.gamePoint, 0o755)
+		if err := runCmd("cp", "-a", launch.squashfsPoint+"/.", launch.gamePoint+"/"); err != nil {
 			die("échec de la copie depuis l'image montée")
 		}
 		fuseUmount(launch.squashfsPoint)
 	} else if _, err := exec.LookPath("unsquashfs"); err == nil {
 		ui.KVLine("Mode", "copy (unsquashfs)")
 		removeCopy()
-		if err := runCmd("unsquashfs", "-d", launch.winePoint, launch.wsquashfsFile); err != nil {
+		if err := runCmd("unsquashfs", "-d", launch.gamePoint, launch.wsquashfsFile); err != nil {
 			die("échec de l'extraction unsquashfs")
 		}
 	} else {
@@ -246,10 +282,10 @@ func extractImage() {
 			"  → Ou installer squashfs-tools : apt-get install squashfs-tools")
 	}
 	restoreCopyUsers()
-	if err := os.WriteFile(launch.winePoint+"/.wsquashfs_cache", []byte(imageSignature()), 0o644); err != nil {
+	if err := os.WriteFile(launch.gamePoint+"/.wsquashfs_cache", []byte(imageSignature()), 0o644); err != nil {
 		ui.Warn("signature de l'image non écrite : " + err.Error())
 	}
-	chownToTarget(launch.winePoint)
+	chownToTarget(launch.gamePoint)
 }
 
 // copyUsersStash : drive_c/users d'une copie de travail (mode copy), mis de
@@ -288,7 +324,7 @@ func restoreCopyUsers() {
 	if !isDirPath(stash) {
 		return
 	}
-	users := launch.winePoint + "/drive_c/users"
+	users := launch.gamePoint + "/drive_c/users"
 	if os.MkdirAll(filepath.Dir(users), 0o755) != nil || os.RemoveAll(users) != nil || os.Rename(stash, users) != nil {
 		ui.Warn("sauvegardes de la copie non remises en place, gardées dans " + stash)
 		return
@@ -301,25 +337,25 @@ func restoreCopyUsers() {
 // montage resté en place (démontage raté) : la suppression atteindrait
 // l'image ou, en overlay, les sauvegardes.
 func removeCopy() {
-	if isMountPoint(launch.winePoint) {
-		fuseUmount(launch.winePoint)
-		if isMountPoint(launch.winePoint) {
-			die(launch.winePoint+" est encore monté (démontage impossible) : copie annulée",
+	if isMountPoint(launch.gamePoint) {
+		fuseUmount(launch.gamePoint)
+		if isMountPoint(launch.gamePoint) {
+			die(launch.gamePoint+" est encore monté (démontage impossible) : copie annulée",
 				"  → "+os.Args[0]+" --umount \""+launch.wsquashfsFile+"\"")
 		}
 	}
-	if !stashCopyUsers(launch.winePoint, launch.gameName) {
+	if !stashCopyUsers(launch.gamePoint, launch.gameName) {
 		die("sauvegardes de la copie de travail impossibles à mettre de côté : copie gardée",
-			"  ("+launch.winePoint+"/drive_c/users → "+copyUsersStash(launch.gameName)+")")
+			"  ("+launch.gamePoint+"/drive_c/users → "+copyUsersStash(launch.gameName)+")")
 	}
-	_ = os.RemoveAll(launch.winePoint)
+	_ = os.RemoveAll(launch.gamePoint)
 }
 
 // useCopyMode : copie de travail en cache, réextraite si l'image a changé.
 func useCopyMode() {
-	cacheInfo := launch.winePoint + "/.wsquashfs_cache"
+	cacheInfo := launch.gamePoint + "/.wsquashfs_cache"
 	if data, err := os.ReadFile(cacheInfo); err == nil && string(data) == imageSignature() {
-		if st, err := os.Stat(launch.winePoint); err == nil && st.IsDir() {
+		if st, err := os.Stat(launch.gamePoint); err == nil && st.IsDir() {
 			ui.KVLine("Mode", "copy (cache valide, extraction ignorée)")
 			launch.mountMode = "copy"
 			mounted.Store(true)
@@ -338,7 +374,6 @@ func mountImage() {
 	}
 	unmountAllStale()
 	prepareMountDirs()
-	detectImagePrefix()
 	clearGeneratedSystemDlls()
 	runInKernelOverlay()
 	if launch.folderOverlay {
@@ -383,7 +418,7 @@ func tryOverlayMountGated() bool {
 func reportMountAndExit() {
 	mounted.Store(false)
 	ui.Section("Montage")
-	pairs := []ui.Pair{{"Monté dans", launch.winePoint}}
+	pairs := []ui.Pair{{"Monté dans", launch.gamePoint}}
 	if launch.mountMode == "overlay" {
 		kind := "le .wsquashfs"
 		if launch.folderOverlay {
@@ -433,9 +468,25 @@ func gamesPrefixRegex() string {
 	return "(" + raw + "|" + regexEscape(real) + "|.*/wsquashfs)/wine"
 }
 
-// gameInUse : le prefix de ce jeu est utilisé par un processus.
+// gameInUse : le prefix de ce jeu (dans l'image montée, ou à part dans ses
+// sauvegardes) est utilisé par un processus.
 func gameInUse(name string) bool {
-	return prefixInUse(gamesPrefixRegex() + "/" + regexEscape(name))
+	pfx := savesPrefixDir(name)
+	alts := gamesPrefixRegex() + "/" + regexEscape(name) + "|" + regexEscape(pfx)
+	// umu exporte le chemin résolu (liens suivis).
+	if real, err := filepath.EvalSymlinks(pfx); err == nil && real != pfx {
+		alts += "|" + regexEscape(real)
+	}
+	return prefixInUse("(" + alts + ")")
+}
+
+// gamePrefix : prefix d'un jeu arrêté ou en cours, d'après son nom : celui de
+// l'image montée s'il y en a un, sinon celui de ses sauvegardes.
+func gamePrefix(name string) string {
+	if p := filepath.Join(conf.cacheDir, "wine", name); isFile(p + "/system.reg") {
+		return p
+	}
+	return savesPrefixDir(name)
 }
 
 // gameRunning : le jeu tourne, ou un autre lancement le prépare (verrou tenu).
@@ -549,12 +600,12 @@ func umountGame(name string) {
 		ui.Warn(fmt.Sprintf("%s toujours en cours après 15 s (lanceur %d), non démonté", name, pid))
 		exitNow(1)
 	}
-	prefix := filepath.Join(conf.cacheDir, "wine", name)
-	if st, err := os.Stat(prefix); err != nil || !st.IsDir() {
+	game := filepath.Join(conf.cacheDir, "wine", name)
+	if st, err := os.Stat(game); err != nil || !st.IsDir() {
 		return
 	}
-	runWineserver(prefix, "-k")
-	umountRetry(prefix)
+	runWineserver(gamePrefix(name), "-k")
+	umountRetry(game)
 	umountRetry(filepath.Join(conf.cacheDir, "mnt", name))
 	ui.StatusLine(ui.OK, "Démonté : "+name)
 }

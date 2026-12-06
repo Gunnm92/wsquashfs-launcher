@@ -81,7 +81,7 @@ func TestContractSavesRoutes(t *testing.T) {
 	t.Setenv("WSQUASHFS_EDEN_DIR", "")
 	t.Setenv("XDG_DATA_HOME", filepath.Join(os.Getenv("HOME"), "data"))
 	t.Setenv("WSQUASHFS_BACKUP_DIR", t.TempDir())
-	users := filepath.Join(conf.savesDir, syncRigGame, "drive_c", "users")
+	users := filepath.Join(conf.savesDir, syncRigGame, "pfx", "drive_c", "users")
 	syncTestPopulate(t, users, "steamuser")
 
 	ok := contractHandler(t, c, base, true)

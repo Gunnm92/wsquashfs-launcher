@@ -386,10 +386,10 @@ func TestCopyGameSavesNewerSource(t *testing.T) {
 	img := filepath.Join(t.TempDir(), game+".wsquashfs")
 	writeGameImage(t, game, img, "")
 
-	src := filepath.Join(conf.savesDir, game, "drive_c", "users", "steamuser", "Documents", "Game", "a.sav")
+	src := filepath.Join(conf.savesDir, game, "pfx", "drive_c", "users", "steamuser", "Documents", "Game", "a.sav")
 	base := syncTestTime
 	syncTestPut(t, src, "partie", base)
-	syncTestPut(t, filepath.Join(conf.savesDir, game, "drive_c", "users", "steamuser", "Temp", "x"), "temp", base)
+	syncTestPut(t, filepath.Join(conf.savesDir, game, "pfx", "drive_c", "users", "steamuser", "Temp", "x"), "temp", base)
 	target := filepath.Join(dest, game, "drive_c", "users", "steamuser", "Documents", "Game", "a.sav")
 
 	out, _ := capteUI(t)

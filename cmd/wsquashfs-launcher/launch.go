@@ -21,9 +21,9 @@ import (
 
 // ── 9.4 autorun.cmd ────────────────────────────────────────────────────
 
-// readAutorun : lit l'autorun.cmd du prefix et fixe les réglages du jeu.
+// readAutorun : lit l'autorun.cmd du jeu et fixe ses réglages.
 func readAutorun() {
-	data, err := os.ReadFile(launch.winePoint + "/autorun.cmd")
+	data, err := os.ReadFile(launch.gamePoint + "/autorun.cmd")
 	// Dossier sans autorun.cmd : CMD vient des couches (ensureFolderCmd).
 	if err != nil && launch.action != "exec" && !launch.folderOverlay {
 		die("autorun.cmd introuvable dans le wsquashfs")
@@ -83,23 +83,27 @@ var cmdQuotedRe = regexp.MustCompile(`^"([^"]+)"(.*)$`)
 func resolveExecutable() {
 	launch.dir = strings.ReplaceAll(launch.dir, `\`, "/")
 	if launch.dir != "" {
-		if resolved, ok := resolveCI(launch.winePoint, launch.dir); ok {
-			launch.dir = strings.TrimPrefix(resolved, launch.winePoint+"/")
+		if resolved, ok := resolveCI(launch.gamePoint, launch.dir); ok {
+			launch.dir = strings.TrimPrefix(resolved, launch.gamePoint+"/")
 		}
 	}
 	if launch.action == "exec" {
 		prog := strings.ReplaceAll(launch.execCmd[0], `\`, "/")
 		launch.execArgsArr = launch.execCmd[1:]
 		launch.execArgs = strings.Join(launch.execArgsArr, " ")
-		if p, ok := resolveCI(launch.winePoint, prog); ok && isFile(p) {
+		if p, ok := resolveCI(launch.gamePoint, prog); ok && isFile(p) {
 			launch.execPath = p
-			launch.dir = filepath.Dir(strings.TrimPrefix(p, launch.winePoint+"/"))
+			launch.dir = filepath.Dir(strings.TrimPrefix(p, launch.gamePoint+"/"))
 			if launch.dir == "." {
 				launch.dir = ""
 			}
-		} else if p, ok := resolveCI(launch.winePoint, launch.dir+"/"+prog); launch.dir != "" && ok && isFile(p) {
+		} else if p, ok := resolveCI(launch.gamePoint, launch.dir+"/"+prog); launch.dir != "" && ok && isFile(p) {
 			launch.execPath = p
-			launch.dir = filepath.Dir(strings.TrimPrefix(p, launch.winePoint+"/"))
+			launch.dir = filepath.Dir(strings.TrimPrefix(p, launch.gamePoint+"/"))
+		} else if p, ok := resolveCI(launch.winePoint, prog); launch.winePoint != launch.gamePoint && ok && isFile(p) {
+			// Programme du prefix (drive_c/…) d'un jeu dont le prefix est à part.
+			launch.execPath = p
+			launch.dir = ""
 		} else {
 			launch.execPath = launch.execCmd[0]
 			launch.dir = ""
@@ -122,10 +126,10 @@ func resolveExecutable() {
 		if launch.dir != "" {
 			rel = launch.dir + "/" + execName
 		}
-		if p, ok := resolveCI(launch.winePoint, rel); ok {
+		if p, ok := resolveCI(launch.gamePoint, rel); ok {
 			launch.execPath = p
 		} else {
-			launch.execPath = launch.winePoint + "/" + rel
+			launch.execPath = launch.gamePoint + "/" + rel
 		}
 		if !isFile(launch.execPath) {
 			die("exécutable introuvable : "+launch.execPath,
@@ -289,12 +293,8 @@ func initPrefixIfNeeded() {
 	_ = os.Remove(launch.winePoint + "/.update-timestamp")
 	_ = runWineboot(os.Getenv("WINEDEBUG"))
 	_ = runWineserver(launch.winePoint, "-w")
-	// Overlay : jamais de chown sur WINEPOINT (le montage), l'upperdir suffit.
-	if launch.mountMode == "overlay" {
-		chownToTarget(launch.savePoint)
-	} else {
-		chownToTarget(launch.winePoint)
-	}
+	// Jamais de chown sur un montage : la couche haute suffit.
+	chownToTarget(prefixLayer())
 }
 
 // installPrefixDlls : DLL du runner, DXVK, VKD3D, d7vk et NVAPI (sans umu).
@@ -302,7 +302,7 @@ func installPrefixDlls() {
 	if launch.umuRun != "" {
 		return
 	}
-	if launch.mountMode == "overlay" && launch.overlayKind == "fuse" {
+	if launch.packagedPrefix && launch.mountMode == "overlay" && launch.overlayKind == "fuse" {
 		linkRuntimeDlls(launch.savePoint)
 		chownToTarget(launch.savePoint)
 		reloadOverlay("après sync DLLs")
@@ -312,9 +312,9 @@ func installPrefixDlls() {
 	chownToTarget(launch.winePoint)
 }
 
-// importRegistryFiles : regs/*.reg importés à chaque lancement.
+// importRegistryFiles : regs/*.reg du jeu importés à chaque lancement.
 func importRegistryFiles() {
-	regs := launch.winePoint + "/regs"
+	regs := launch.gamePoint + "/regs"
 	if st, err := os.Stat(regs); err != nil || !st.IsDir() {
 		return
 	}
@@ -367,7 +367,7 @@ func printSummary() {
 			pairs = append(pairs, ui.Pair{"Version Wine", v})
 		}
 	}
-	pairs = append(pairs, ui.Pair{"Préfixe", os.Getenv("WINEPREFIX")})
+	pairs = append(pairs, ui.Pair{"Jeu", launch.gamePoint}, ui.Pair{"Préfixe", os.Getenv("WINEPREFIX")})
 	if u := os.Getenv("WINEUSERNAME"); u != "" {
 		pairs = append(pairs, ui.Pair{"Utilisateur", u + " (adapté au prefix)"})
 	}
@@ -378,8 +378,8 @@ func printSummary() {
 			ui.Warn("lancé en root sans SUDO_USER — l'affichage risque d'échouer (pas de cookie X11)")
 		}
 	}
-	if launch.mountMode == "overlay" {
-		pairs = append(pairs, ui.Pair{"Sauvegardes", launch.savePoint})
+	if launch.mountMode == "overlay" || launch.winePoint != launch.gamePoint {
+		pairs = append(pairs, ui.Pair{"Sauvegardes", filepath.Join(conf.savesDir, launch.gameName)})
 	}
 	pairs = append(pairs, ui.Pair{"Manettes", launch.hidrawMsg})
 	if launch.dxvk == "1" {
@@ -633,7 +633,7 @@ func stopAttachCommand() {
 
 // runGame : le jeu, puis attente de tous les processus du prefix.
 func runGame() {
-	os.Chdir(launch.winePoint + ifNotEmpty(launch.dir))
+	os.Chdir(launch.gamePoint + ifNotEmpty(launch.dir))
 	buildRunCommand()
 	if launch.action != "exec" {
 		runPreCommand()
