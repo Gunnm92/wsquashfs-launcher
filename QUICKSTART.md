@@ -109,6 +109,10 @@ de Proton. Sauvegardes et cache sont dans des volumes Docker.
   fusermount3 et fuse-overlayfs. Sans FUSE (certains conteneurs), le lanceur
   passe en mode copy (unsquashfs).
 - **Un jeu reste monté** : `wsquashfs-launcher --umount` (tous les jeux).
+- **Le jeu est fermé mais reste « en cours »** (Wine ne se ferme pas) : le
+  lanceur arrête seul les restes de Wine 30 s après la fin du jeu
+  (`EXIT_GRACE`). Jeu figé : `wsquashfs-launcher --stop`, ou « Quitter :
+  <jeu> » dans l'icône du tray.
 - **Repartir de zéro pour un jeu** : `wsquashfs-launcher --clear "MonJeu"` ne
   garde que `drive_c/users` ; `--erase "MonJeu"` supprime tout, après avoir
   archivé `drive_c/users`.

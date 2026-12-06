@@ -73,6 +73,11 @@ func parseArgs(args []string) (*options, error) {
 		case "--update":
 			o.action = "update"
 			return o, nil
+		case "--stop":
+			// Arrêt du jeu en cours (tray) : le lanceur du jeu fait l'arrêt puis sa fin normale.
+			o.action = "stop"
+			o.cmdArgs = args[i+1:]
+			return o, nil
 		case "--clean", "--clear", "--erase", "--umount", "--pack", "--install", "--info",
 			"--show", "--list", "--doctor":
 			o.action = strings.TrimPrefix(a, "--")

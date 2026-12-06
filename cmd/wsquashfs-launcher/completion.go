@@ -38,7 +38,7 @@ fi
 var completionCommands = []string{
 	"--agent", "--clean", "--clear", "--doctor", "--erase", "--exec", "--headless", "--help", "--info",
 	"--install", "--list", "--mount", "--pack", "--pair", "--prepare", "--save", "--saves", "--set",
-	"--setup", "--show", "--sync", "--trial", "--tray", "--umount", "--update", "--wine",
+	"--setup", "--show", "--stop", "--sync", "--trial", "--tray", "--umount", "--update", "--wine",
 }
 
 // compBreaks : séparateurs de mots de bash pour la complétion (COMP_WORDBREAKS sans les blancs).
@@ -158,6 +158,10 @@ func completeWords(args []string, cur string) []string {
 	case "--doctor":
 		if len(rest) == 0 {
 			return []string{"json"}
+		}
+	case "--stop":
+		if len(rest) == 0 {
+			return runningStopGames()
 		}
 	case "--tray":
 		if len(rest) == 0 {

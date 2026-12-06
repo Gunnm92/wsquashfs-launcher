@@ -12,3 +12,10 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 ```
+
+## TASK-001 — 2026-12-06
+**What:** Fin de partie : restes de Wine (umu.exe, services) arrêtés 30 s après la sortie du jeu (`EXIT_GRACE`), `--stop` et « Quitter : <jeu> » dans le tray.
+**Decisions:** Pas de règle CPU ni de délai sur le jeu lui-même : on n'agit qu'une fois tous les .exe hors `C:\windows` terminés ; `--stop` plutôt que `--umount` pour garder la fin normale (synchro des sauvegardes).
+**Outcome:** Validé sur Tempest Rising : tray (arrêt et démontage en 2 s) et arrêt automatique réel (umu.exe bloqué par sa fenêtre de rapport de bug, arrêté 30 s après la fin du jeu). Suite possible : option B (jeu figé sans fenêtre).
+
+---

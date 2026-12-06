@@ -11,6 +11,10 @@ Jeux :
         Réglages finaux du jeu et la couche d'où vient chacun.
   wsquashfs-launcher --mount <jeu>  |  --umount [<jeu>]
         Monte le jeu pour le modifier à la main ; le démonte.
+  wsquashfs-launcher --stop [<jeu>]
+        Quitte le jeu en cours (figé, ou Wine qui ne se ferme pas) : Wine est
+        arrêté, puis la partie finit normalement (sauvegardes synchronisées).
+        Sans jeu : le seul en cours. Aussi dans le tray.
   wsquashfs-launcher --pack <Jeu.wine | Jeu.pc> [sortie.wsquashfs] [cover FICHIER]
         Crée une image .wsquashfs. cover FICHIER : illustration (miniature du
         gestionnaire de fichiers), gardée telle quelle.

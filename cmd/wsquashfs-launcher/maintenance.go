@@ -64,6 +64,8 @@ func maintenanceMain() int {
 		return cmdTrialMain(launch.cmdArgs)
 	case "update":
 		return cmdUpdate()
+	case "stop":
+		return stopMain(launch.cmdArgs)
 	}
 	return 0
 }

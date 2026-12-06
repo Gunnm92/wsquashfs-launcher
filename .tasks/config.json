@@ -2,7 +2,7 @@
   "version": 4,
   "taskplannerVersion": "3.1.0",
   "idPrefix": "TASK",
-  "nextId": 1,
+  "nextId": 3,
   "states": [
     {
       "name": "Backlog",

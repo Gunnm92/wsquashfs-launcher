@@ -188,6 +188,11 @@ mangohud wsquashfs-launcher game.wsquashfs
 wsquashfs-launcher --mount game.wsquashfs
 wsquashfs-launcher --umount game.wsquashfs     # ou --umount seul : tous les jeux
 
+# Quitter le jeu en cours quand il est figé, ou quand Wine ne se ferme pas
+# après lui : Wine est arrêté, puis la partie finit normalement (démontage,
+# synchro des sauvegardes). Sans jeu : le seul en cours. Aussi dans le tray.
+wsquashfs-launcher --stop [game.wsquashfs]
+
 # Installer un jeu (l'inverse de --pack) : extrait l'image dans un dossier,
 # pour jouer sans FUSE. Défaut : à côté de l'image (MonJeu.wsquashfs →
 # MonJeu/). L'image est conservée ; ses sauvegardes ne sont pas reprises ;
@@ -344,6 +349,8 @@ export WSQUASHFS_FSR4=1        # FSR4 (carte AMD, amdxcffx64.dll copiée par --s
 export WSQUASHFS_OPTISCALER=1  # OptiScaler (--setup optiscaler) relié dans le dossier
                                # de l'exe (défaut 0 ; par jeu : OPTISCALER=, voir plus bas)
 export WSQUASHFS_DXVK=0        # désactive DXVK (activé par défaut)
+export WSQUASHFS_EXIT_GRACE=60 # fin de partie : délai avant d'arrêter les restes
+                               # de Wine (défaut 30 s, 0 = jamais ; par jeu : EXIT_GRACE=)
 export WSQUASHFS_HIDRAW=1      # manettes Sony par hidraw ("DisableHidraw"=0)
                                # si lisibles ; défaut XInput (Xbox), comme
                                # Batocera — jeux gérant la DualSense seulement.
@@ -395,6 +402,7 @@ Le fichier `autorun.cmd` à la racine du `.wsquashfs` configure l'exécution. Ut
 | `GAME_VERSION` | — | Version du jeu packagé (`1.04`, `v2.1.0 GOG`…), affichée au lancement, par `--info`, `--pack` et `--install`. Ignorée par Batocera, qui ne lit que les clés qu'il connaît : l'image reste compatible |
 | `PRE` | — | Commande lancée une fois **avant** le jeu, dans son dossier (DIR), avec l'utilisateur et l'environnement du jeu (`WINEPREFIX`…). Un échec arrête le lancement. Sert à préparer des fichiers que l'image ne peut pas contenir tels quels. Ligne de commande comme `CMD` : ses guillemets sont gardés | `sh pre.sh` |
 | `ATTACH` | — | Commande lancée **pendant** le jeu, une fois son processus trouvé dans le prefix du jeu (sans délai maximal) ; `GAME_PID` contient son PID. Elle accompagne le jeu jusqu'à la fin de tous ses processus Wine (lanceur intermédiaire compris), a ensuite 5 s pour finir seule, puis est arrêtée avec tout ce qu'elle a lancé | `sh attach.sh` |
+| `EXIT_GRACE` | `30` | Fin de partie : une fois tous les programmes du jeu terminés (tout `.exe` hors de `C:\windows` et des outils de Proton), délai en secondes avant d'arrêter ce qui reste de Wine dans le prefix (`umu.exe`, services, wineserver), puis la chaîne umu/Proton si elle ne rend pas la main. Sans cela, un `umu.exe` qui ne se termine pas laisse le jeu « en cours » et l'image montée indéfiniment. Rien n'est fait tant qu'un programme du jeu tourne, ni avant d'en avoir vu un. `0` : jamais (seul `--stop` arrête) | `60`, `0` |
 | `ATTACH_PROCESS` | — | Nom du processus attendu par `ATTACH` (15 caractères au plus, comme le noyau). Défaut : l'exécutable de `CMD` ; à renseigner quand `CMD` est un lanceur qui démarre le vrai jeu | `Jeu.exe` |
 
 `PRE` et `ATTACH` exécutent des commandes Linux sur la machine, hors de Wine :
@@ -485,7 +493,7 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
 `wsquashfs-launcher --tray` affiche une icône dans la zone de notification (KDE, XFCE,
 Cinnamon… ; sous GNOME, l'extension AppIndicator). Son menu montre si l'agent tourne, le
 démarre ou l'arrête, lance une synchro, ouvre le manager (si celui-ci a donné l'adresse de son interface), associe une machine (le code
-`wsq://…` part dans le presse-papiers), lance un jeu (les derniers lancés d'abord), copie ses sauvegardes, fait le
+`wsq://…` part dans le presse-papiers), quitte un jeu en cours (« Quitter : <jeu> », visible seulement pendant une partie, comme `--stop`), lance un jeu (les derniers lancés d'abord), copie ses sauvegardes, fait le
 diagnostic, le ménage et la mise à jour. Les résultats arrivent en notifications. À son lancement, l'icône démarre l'agent s'il ne tourne pas : avec `--tray on`, l'agent est donc lancé à chaque ouverture de session.
 
 ```bash
@@ -626,7 +634,7 @@ Chaque clé vient de la couche la plus forte qui la définit (même format
 |---|---|---|---|
 | 1 | défauts du lanceur | — | |
 | 2 | machine | `~/.config/wsquashfs/defaults.autorun` | facultatif |
-| 3 | machine | variables `WSQUASHFS_*` (DXVK, D7VK, NVAPI, VKREFLEX, FSR, FSR4, OPTISCALER, HIDRAW, VIRTUAL_DESKTOP) | |
+| 3 | machine | variables `WSQUASHFS_*` (DXVK, D7VK, NVAPI, VKREFLEX, FSR, FSR4, OPTISCALER, HIDRAW, VIRTUAL_DESKTOP, EXIT_GRACE) | |
 | 4 | dossier | `<dossier du jeu>/_defaults.autorun` : tous les jeux du dossier | facultatif |
 | 5 | image | `autorun.cmd` | |
 | 6 | surcharge | `<jeu>.wsquashfs.autorun`, à côté de l'image | facultatif |
@@ -748,7 +756,8 @@ lancé sans les capacités du namespace.
 - Les montages sont invisibles hors du namespace et disparaissent avec lui :
   rien d'orphelin après un plantage.
 - `--umount` arrête la partie (SIGTERM au lanceur du jeu), `--list` la voit
-  « en cours ».
+  « en cours ». `--stop` l'arrête aussi, en laissant la partie finir
+  normalement (synchro des sauvegardes).
 
 Ce mode est essayé à chaque lancement. Tout échec retombe sur fuse-overlayfs :
 namespaces refusés, sauvegardes sur

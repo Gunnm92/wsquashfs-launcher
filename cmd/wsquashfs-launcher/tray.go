@@ -45,6 +45,7 @@ const trayUsage = "wsquashfs-launcher --tray  |  --tray stop  |  --tray on | off
 const (
 	trayMaxGames    = 40 // jeux proposés dans le menu (emplacements créés d'avance)
 	trayMaxMachines = 16 // machines proposées par « Oublier »
+	trayMaxRunning  = 4  // jeux en cours proposés par « Quitter » (emplacements créés d'avance)
 	trayRefresh     = 10 * time.Second
 )
 
@@ -151,6 +152,8 @@ type trayApp struct {
 
 	machines  []string
 	games     []string
+	running   []string            // jeux en cours (lanceur vivant), lignes « Quitter »
+	stopOne   []*systray.MenuItem // « Quitter : <jeu> », cachées sans jeu en cours
 	status    *systray.MenuItem
 	agent     *systray.MenuItem
 	syncItem  *systray.MenuItem
@@ -214,6 +217,13 @@ func onClick(item *systray.MenuItem, fn func()) {
 func (a *trayApp) build() {
 	a.status = systray.AddMenuItem("", "")
 	a.status.Disable()
+	// Jeu en cours (figé, ou Wine qui ne se ferme pas) : visible seulement pendant une partie.
+	for i := 0; i < trayMaxRunning; i++ {
+		item := systray.AddMenuItem("", "Arrête Wine, puis la partie finit normalement (wsquashfs-launcher --stop)")
+		item.Hide()
+		a.stopOne = append(a.stopOne, item)
+		onClick(item, func() { a.stopGame(i) })
+	}
 
 	a.agent = systray.AddMenuItem("", "wsquashfs-launcher --agent")
 	onClick(a.agent, a.toggleAgent)
@@ -345,6 +355,17 @@ func (a *trayApp) refresh() {
 		a.gamesMore.Hide()
 	}
 
+	a.running = runningStopGames()
+	a.running = a.running[:min(len(a.running), trayMaxRunning)]
+	for i, item := range a.stopOne {
+		if i < len(a.running) {
+			item.SetTitle("Quitter : " + a.running[i])
+			item.Show()
+		} else {
+			item.Hide()
+		}
+	}
+
 	a.setLong(a.doctor, "Diagnostic")
 	a.setLong(a.clean, "Ménage")
 	a.setLong(a.update, "Mettre à jour")
@@ -384,6 +405,23 @@ func (a *trayApp) machineAt(i int) string {
 		return a.machines[i]
 	}
 	return ""
+}
+
+// stopGame : --stop du jeu en cours de la ligne i. Pas une action longue : possible
+// pendant une autre action (le lanceur du jeu fait l'arrêt de son côté).
+func (a *trayApp) stopGame(i int) {
+	a.mu.Lock()
+	name := ""
+	if i < len(a.running) {
+		name = a.running[i]
+	}
+	a.mu.Unlock()
+	if name == "" {
+		return
+	}
+	out, err := launcherRun("--stop", name)
+	notify("Quitter "+name+resultSuffix(err), summarize(out))
+	a.refresh()
 }
 
 func (a *trayApp) gameAt(i int) string {

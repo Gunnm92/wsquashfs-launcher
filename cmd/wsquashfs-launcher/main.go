@@ -110,7 +110,7 @@ func launcherMain() int {
 
 	switch launch.action {
 	case "clean", "clear", "erase", "umount", "pack", "install", "info", "show", "save", "saves",
-		"list", "doctor", "agent", "pair", "sync", "tray", "trial", "update":
+		"list", "doctor", "agent", "pair", "sync", "tray", "trial", "update", "stop":
 		return maintenanceMain()
 	}
 	launchGame()
@@ -162,6 +162,9 @@ func installSignals() {
 // un appel imbriqué bloquerait la sortie.
 func cleanup() {
 	_ = os.Chdir("/")
+	if launch.gameName != "" {
+		removeStopPid(launch.gameName)
+	}
 	stopAttachCommand()
 	// --clean interrompu pendant la recherche de doublons : image démontée, dossier retiré.
 	if p := purgeMount.Load(); p != nil {

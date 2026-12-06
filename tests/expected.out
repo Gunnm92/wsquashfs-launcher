@@ -14,6 +14,10 @@ Jeux :
         Réglages finaux du jeu et la couche d'où vient chacun.
   wsquashfs-launcher --mount <jeu>  |  --umount [<jeu>]
         Monte le jeu pour le modifier à la main ; le démonte.
+  wsquashfs-launcher --stop [<jeu>]
+        Quitte le jeu en cours (figé, ou Wine qui ne se ferme pas) : Wine est
+        arrêté, puis la partie finit normalement (sauvegardes synchronisées).
+        Sans jeu : le seul en cours. Aussi dans le tray.
   wsquashfs-launcher --pack <Jeu.wine | Jeu.pc> [sortie.wsquashfs] [cover FICHIER]
         Crée une image .wsquashfs. cover FICHIER : illustration (miniature du
         gestionnaire de fichiers), gardée telle quelle.
@@ -1845,6 +1849,7 @@ WINESERVER -k
 │ FSYNC           │ 0                       │ défaut │
 │ HIDRAW          │ 0                       │ défaut │
 │ VIRTUAL_DESKTOP │ 1280x720                │ image  │
+│ EXIT_GRACE      │ 30                      │ défaut │
 ╰─────────────────┴─────────────────────────┴────────╯
 
 ▍Sauvegardes
@@ -9411,6 +9416,7 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 │ ESYNC      │ 0             │ défaut │
 │ FSYNC      │ 0             │ défaut │
 │ HIDRAW     │ 0             │ défaut │
+│ EXIT_GRACE │ 30            │ défaut │
 ╰────────────┴───────────────┴────────╯
 
 ▍ENV
@@ -9453,6 +9459,7 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 │ ESYNC      │ 0             │ défaut │
 │ FSYNC      │ 0             │ défaut │
 │ HIDRAW     │ 0             │ défaut │
+│ EXIT_GRACE │ 30            │ défaut │
 ╰────────────┴───────────────┴────────╯
 
 ▍ENV
@@ -9595,6 +9602,7 @@ WINESERVER -w
 │ FSYNC           │ 0             │ défaut                   │
 │ HIDRAW          │ 0             │ défaut                   │
 │ VIRTUAL_DESKTOP │ 800x600       │ machine                  │
+│ EXIT_GRACE      │ 30            │ défaut                   │
 ╰─────────────────┴───────────────┴──────────────────────────╯
 
 ▍ENV
@@ -9811,6 +9819,7 @@ WINESERVER -w
 │ FSYNC           │ 0             │ défaut                    │
 │ HIDRAW          │ 0             │ défaut                    │
 │ VIRTUAL_DESKTOP │ 800x600       │ machine                   │
+│ EXIT_GRACE      │ 30            │ défaut                    │
 ╰─────────────────┴───────────────┴───────────────────────────╯
 
 ▍ENV

@@ -470,8 +470,9 @@ func runAsTargetUser(args ...string) *exec.Cmd {
 	return exec.Command("sudo", append([]string{"-u", conf.targetUser, "env"}, append(env, args...)...)...)
 }
 
-// playGame : le jeu lui-même, avec l'utilisateur de la partie.
-func playGame() int {
+// playGame : le jeu lui-même, avec l'utilisateur de la partie. started reçoit
+// le PID de la commande du jeu dès son démarrage (surveillance de fin de partie).
+func playGame(started func(pid int)) int {
 	var cmd *exec.Cmd
 	if dropsToTargetUser() {
 		cmd = runAsTargetUser(launch.runCmdArgs...)
@@ -484,7 +485,13 @@ func playGame() int {
 	if launch.lockFile != nil {
 		cmd.ExtraFiles = []*os.File{launch.lockFile}
 	}
-	err := cmd.Run()
+	err := cmd.Start()
+	if err == nil {
+		if started != nil {
+			started(cmd.Process.Pid)
+		}
+		err = cmd.Wait()
+	}
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
 		return ee.ExitCode()
@@ -639,11 +646,23 @@ func runGame() {
 		writeSession(launch.gameName, started)
 		notifyGameStart(launch.gameName, started)
 	}
-	code := playGame()
+	// Fin de partie : restes de Wine arrêtés après EXIT_GRACE, --stop (SIGUSR1).
+	grace := time.Duration(exitGraceSeconds()) * time.Second
+	writeStopPid(launch.gameName)
+	done := make(chan struct{})
+	var watcher *endWatcher
+	code := playGame(func(pid int) {
+		watcher = startEndWatcher(launch.winePoint, grace, pid, done)
+	})
+	close(done)
 	if signalExiting.Load() {
 		select {} // sortie sur signal en cours : cleanup puis os.Exit
 	}
 	_ = runWineserver(launch.winePoint, "-w")
+	if watcher != nil {
+		watcher.finish()
+	}
+	removeStopPid(launch.gameName)
 	stopAttachCommand()
 	if tracked {
 		removeSession(launch.gameName)
