@@ -568,7 +568,7 @@ func checkAMD() {
 		return
 	}
 	ui.Note("Carte AMD détectée. FSR4 n'est activé que sur demande (FSR4=1 dans autorun.cmd)",
-		"et seulement sur une carte RDNA 4. DLL trouvée : "+src)
+		"et seulement sur une carte RDNA 3 ou plus récente. DLL trouvée : "+src)
 	if !askYesNo("Copier amdxcffx64.dll dans "+fsr4Dir+" ?", false) {
 		setupSkip("Ignoré : FSR4 non copié")
 		return
