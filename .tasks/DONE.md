@@ -1,5 +1,16 @@
 # Done
 
+## TASK-004: Agent : matériel détaillé dans /v1/config (GPU, machine, fsync, composants)
+**Priority:** P2 | **Tags:** agent, contrat
+**Updated:** 2026-12-08 12:08
+
+Le manager ne reçoit que gpu {nvidia, amd} : impossible de reconnaître un Steam Deck, la génération du GPU (FSR4 = RDNA4, DLSS = RTX), Intel, un portable hybride ou le support fsync. Ajouter `hardware` à GET /v1/config (agent 13), lu dans /sys.
+
+### Plan
+
+Fait : `hardware` dans GET /v1/config (internal/agent/hardware.go) : GPU (fournisseur, ID PCI, intégrée par eDP/LVDS ou Intel, dédoublonnées), machine DMI, fsync (noyau ≥ 5.16), composants dxvk-nvapi et Reflex (mêmes chemins que prefix.go). Agent 13, contrat et docs/agent.md à jour, tests sur faux sysfs (Deck, RX 9070, GTX 1080, hybride, Intel).
+
+---
 ## TASK-002: OptiScaler : dxgi.dll plante à l'initialisation de Tempest Rising (code 99)
 **Priority:** P2 | **Tags:** optiscaler, wine
 **Updated:** 2026-12-06 13:31

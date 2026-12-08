@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "12"
+  version: "13"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -10,7 +10,7 @@ info:
     `backend/tests/test_contract.py`). Il décrit ce que fait le serveur réel, pas ce qu'on aimerait
     qu'il fasse. Un écart connu entre les deux côtés est dit dans la description de la route.
 
-    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (12).
+    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (13).
     Elle est montée à chaque évolution du protocole. L'extension `x-since-agent: N` d'une route
     donne la première version de l'agent qui la sert. Un client qui reçoit un 404 en texte brut
     (`404 page not found`, sans `detail`) sait que la route manque : agent plus ancien.
@@ -1332,6 +1332,41 @@ components:
           description: "Variables WSQUASHFS_* de l'agent (sans TOKEN, SECRET, KEY ni PASS dans le nom)."
           propertyNames: {pattern: "^WSQUASHFS_"}
           additionalProperties: {type: string}
+        hardware:
+          type: object
+          description: "Depuis l'agent 13. Matériel de la machine de jeu, pour le manager ; ignoré par les managers plus anciens."
+          additionalProperties: false
+          required: [gpus, machine, fsync, components]
+          properties:
+            gpus:
+              type: array
+              description: "Une entrée par carte DRM `card<N>` ayant un fournisseur, triées par numéro, sans doublon d'adresse PCI."
+              items:
+                type: object
+                additionalProperties: false
+                required: [vendor, device, name, integrated]
+                properties:
+                  vendor: {type: string, enum: [amd, nvidia, intel, other]}
+                  device: {type: string, description: "ID PCI du modèle (`0x7550`), `\"\"` si illisible."}
+                  name: {type: string, description: "product_name du pilote, `\"\"` si absent."}
+                  integrated: {type: boolean, description: "Panneau interne (eDP, LVDS) ou Intel."}
+            machine:
+              type: object
+              additionalProperties: false
+              required: [vendor, product]
+              properties:
+                vendor: {type: string, description: "DMI sys_vendor, `\"\"` si illisible."}
+                product: {type: string, description: "DMI product_name, `\"\"` si illisible."}
+            fsync:
+              type: boolean
+              description: "Noyau 5.16 ou plus (futex_waitv). `false` si la version est illisible."
+            components:
+              type: object
+              additionalProperties: false
+              required: [dxvk_nvapi, vkreflex]
+              properties:
+                dxvk_nvapi: {type: boolean, description: "dxvk-nvapi présent là où le lanceur le cherche."}
+                vkreflex: {type: boolean, description: "Couche Reflex de dxvk-nvapi présente."}
     ConfigWrite:
       type: object
       description: Les champs inconnus sont ignorés par l'agent.

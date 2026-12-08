@@ -158,7 +158,8 @@ func (s *service) configGet(w http.ResponseWriter, r *http.Request) {
 			"template":  template,
 			"overrides": map[string]any{"path": optiscalerIniFichier().path, "text": ovTexte, "sha": nullable(ovSha)},
 		},
-		"env": environnementWsquashfs(),
+		"env":      environnementWsquashfs(),
+		"hardware": materielLire(),
 	})
 }
 
