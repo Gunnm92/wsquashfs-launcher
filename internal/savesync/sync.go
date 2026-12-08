@@ -45,6 +45,12 @@ func IsSystemProfile(name string) bool {
 	return false
 }
 
+// SharedProfile : profil Windows commun (C:\Users\Public). Compte système, mais des jeux y écrivent
+// leurs sauvegardes (émulateurs Steam : Public/Documents/Steam/<émulateur>/<appid>). Il est dans le
+// périmètre sous son propre nom : jamais remplacé par syncProfileToken, jamais compté comme profil
+// d'utilisateur (profil unique, profil qui reçoit le token).
+const SharedProfile = "Public"
+
 // userProfiles : profils (dossiers) de users/ hors comptes système, triés.
 // Un lien vers un dossier n'est pas un profil.
 func userProfiles(users string) []string {
@@ -82,7 +88,11 @@ func splitRel(rel string) (profile, rest string) {
 // Les liens ne sont jamais suivis (Lstat, Walk ne descend pas dans les liens).
 func CollectSaveFiles(users string) []File {
 	var out []File
-	for _, p := range userProfiles(users) {
+	profiles := userProfiles(users)
+	if st, err := os.Lstat(filepath.Join(users, SharedProfile)); err == nil && st.IsDir() {
+		profiles = append(profiles, SharedProfile)
+	}
+	for _, p := range profiles {
 		for _, sub := range saveProfileDirs {
 			src := filepath.Join(users, p, filepath.FromSlash(sub))
 			if st, err := os.Lstat(src); err != nil || !st.IsDir() {
@@ -115,13 +125,14 @@ func CollectSaveFiles(users string) []File {
 	return out
 }
 
-// fileProfiles : profils réels ayant au moins un fichier dans files, triés. Un profil vide n'y figure pas.
+// fileProfiles : profils réels d'utilisateur ayant au moins un fichier dans files, triés. Un profil
+// vide n'y figure pas, SharedProfile non plus (il garde son nom partout).
 func fileProfiles(files []File) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, f := range files {
 		p, _ := splitRel(f.Rel)
-		if !seen[p] {
+		if p != SharedProfile && !seen[p] {
 			seen[p] = true
 			out = append(out, p)
 		}
@@ -142,8 +153,7 @@ func saveFingerprint(users string, files []File) string {
 	for _, f := range files {
 		rel := f.Rel
 		if single {
-			_, rest := splitRel(rel)
-			rel = syncProfileToken + "/" + rest
+			rel = tokenRel(rel)
 		}
 		lines = append(lines, fmt.Sprintf("%s\x00%d\x00%d\n", rel, f.Size, f.MTime))
 	}
@@ -211,8 +221,7 @@ func contentFingerprint(root string, files []File, game bool) string {
 		}
 		rel := f.Rel
 		if single {
-			_, rest := splitRel(rel)
-			rel = syncProfileToken + "/" + rest
+			rel = tokenRel(rel)
 		}
 		lines = append(lines, rel+"\x00"+sum+"\n")
 	}
@@ -249,12 +258,22 @@ func SaveSize(files []File) int64 {
 	return total
 }
 
-// archiveEntryName : nom d'une entrée d'archive ; le profil devient le token s'il est seul.
-func archiveEntryName(rel string, single bool) string {
-	if !single {
+// tokenRel : rel avec son profil remplacé par syncProfileToken (sauf SharedProfile, qui garde son nom).
+func tokenRel(rel string) string {
+	profile, rest := splitRel(rel)
+	if profile == SharedProfile {
 		return rel
 	}
-	_, rest := splitRel(rel)
+	return syncProfileToken + "/" + rest
+}
+
+// archiveEntryName : nom d'une entrée d'archive ; le profil devient le token s'il est seul
+// (SharedProfile garde son nom).
+func archiveEntryName(rel string, single bool) string {
+	profile, rest := splitRel(rel)
+	if !single || profile == SharedProfile {
+		return rel
+	}
 	if rest == "" {
 		return syncProfileToken
 	}
@@ -347,7 +366,7 @@ type syncEntry struct {
 }
 
 // checkSyncEntry : refuse ce que l'archive ne peut pas contenir (chemins absolus ou "..", liens,
-// types spéciaux, profil système, hors d'un sous-dossier saveProfileDirs, caches, .wh.).
+// types spéciaux, profil système sauf SharedProfile, hors d'un sous-dossier saveProfileDirs, caches, .wh.).
 func checkSyncEntry(hdr *tar.Header) (syncEntry, error) {
 	refuse := func(why string) (syncEntry, error) {
 		return syncEntry{}, fmt.Errorf("entrée refusée (%s) : %q", why, hdr.Name)
@@ -374,7 +393,7 @@ func checkSyncEntry(hdr *tar.Header) (syncEntry, error) {
 		}
 	}
 	e.profile = parts[0]
-	if e.profile != syncProfileToken && IsSystemProfile(e.profile) {
+	if e.profile != syncProfileToken && e.profile != SharedProfile && IsSystemProfile(e.profile) {
 		return refuse("profil système")
 	}
 	if len(parts) == 1 {

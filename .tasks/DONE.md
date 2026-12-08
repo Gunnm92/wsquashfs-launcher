@@ -1,5 +1,16 @@
 # Done
 
+## TASK-007: Sauvegardes du profil Public et dossiers .pc listés par l'agent (agent 14)
+**Priority:** P1 | **Tags:** sync, agent
+**Updated:** 2026-12-08 20:34
+
+007 First Light sauve dans users/Public/Documents/Steam/RUNE : Public était exclu du périmètre (comptes système), donc ni synchronisé ni compté, et --clean pouvait effacer un jeu dont seules les sauvegardes sont dans Public. GET /v1/games/list ne listait pas les dossiers .pc : le manager ne pouvait pas les montrer présents sur un client.
+
+### Plan
+
+Fait : savesync.SharedProfile (« Public ») dans CollectSaveFiles, sous son nom (jamais le token, pas compté dans fileProfiles), accepté par checkSyncEntry ; --clean garde un jeu dont les sauvegardes sont dans Public. GET /v1/games/list : champ folders (dossiers *.pc, nom et date), agent et contrat 14. Tests : TestSyncPublicProfile, TestGamesListFolders, contrat. Les agents < 14 refusent une archive contenant Public : mettre à jour tous les clients.
+
+---
 ## TASK-006: Tray : mettre à jour Proton et umu en un clic
 **Priority:** P2 | **Tags:** tray
 **Updated:** 2026-12-08 19:53

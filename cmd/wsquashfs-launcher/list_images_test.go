@@ -86,8 +86,8 @@ func shellOnly(t *testing.T, game string) {
 }
 
 // TestCleanPrunesOrphanSaves : --clean retire un jeu sans image et sans sauvegarde (overlay réduit à
-// des marqueurs, prefix seul, fichiers du seul profil Public, ou seul le chemin mémorisé) ; il garde un
-// jeu dont l'image existe, même vide, et un jeu sans image qui a encore des sauvegardes.
+// des marqueurs, prefix seul, ou seul le chemin mémorisé) ; il garde un jeu dont l'image existe, même
+// vide, et un jeu sans image qui a encore des sauvegardes, y compris dans le seul profil Public.
 func TestCleanPrunesOrphanSaves(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -106,7 +106,7 @@ func TestCleanPrunesOrphanSaves(t *testing.T) {
 	record("Present", filepath.Join(roms, "win", "Present.wsquashfs"))
 	writeTree(t, filepath.Join(conf.savesDir, "Gardé", "pfx", "drive_c", "users", "arcade", "Documents"), map[string]string{"slot.sav": "x"})
 	record("Gardé", filepath.Join(roms, "win", "Gardé.wsquashfs"))
-	// Fichiers dans le profil Public : hors du périmètre des sauvegardes (comme --save et --sync)
+	// Fichiers dans le profil Public (émulateur Steam) : des sauvegardes, gardées
 	writeTree(t, filepath.Join(conf.savesDir, "Public", "pfx", "drive_c", "users", "Public", "Documents", "EMPRESS"), map[string]string{"dbdata.bin": "x"})
 	record("Public", filepath.Join(roms, "win", "Public.wsquashfs"))
 	// Prefix seul (pas de sauvegarde) et fichier temporaire du profil : retiré
@@ -116,15 +116,15 @@ func TestCleanPrunesOrphanSaves(t *testing.T) {
 	record("Prefix seul", filepath.Join(roms, "win", "Prefix seul.wsquashfs"))
 	record("Chemin seul", filepath.Join(roms, "type-x", "Chemin seul.wsquashfs"))
 
-	if got := strings.Join(pruneOrphanSaves(), ","); got != "After Dark,Chemin seul,Prefix seul,Public" {
+	if got := strings.Join(pruneOrphanSaves(), ","); got != "After Dark,Chemin seul,Prefix seul" {
 		t.Errorf("retirés : %q", got)
 	}
-	for _, g := range []string{"After Dark", "Chemin seul", "Prefix seul", "Public"} {
+	for _, g := range []string{"After Dark", "Chemin seul", "Prefix seul"} {
 		if pathExists(filepath.Join(conf.savesDir, g)) || pathExists(filepath.Join(conf.savesDir, ".images", g)) {
 			t.Errorf("%s : restes encore là", g)
 		}
 	}
-	if strings.Join(knownGames(), ",") != "Gardé,Present" {
+	if strings.Join(knownGames(), ",") != "Gardé,Present,Public" {
 		t.Errorf("jeux restants : %v", knownGames())
 	}
 }

@@ -5,6 +5,12 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 **Entry template** (insert after this header, before existing entries):
 
 ```markdown
+## TASK-007 — 2026-12-08
+**What:** Sauvegardes du profil Public synchronisées ; dossiers .pc listés par l'agent (agent 14).
+**Decisions:** Public garde son nom dans les archives (jamais le profil neutre) ; les agents < 14 refusent ces archives, d'où la mise à jour de tous les clients.
+
+---
+
 ## TASK-006 — 2026-12-08
 **What:** Tray : sous-menu « Mettre à jour » avec « Proton et umu » (--setup umu, puis CachyOS et GE s'ils sont installés).
 **Decisions:** Rien n'est installé d'office ; refusé pendant une partie (le ménage des anciennes versions pourrait retirer le Proton en usage).

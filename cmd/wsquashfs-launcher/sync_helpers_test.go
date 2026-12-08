@@ -29,7 +29,7 @@ func syncTestPut(t *testing.T, path, content string, mtime time.Time) {
 }
 
 // syncTestPopulate : users/ d'une machine avec le profil donné, les sauvegardes du périmètre et
-// des fichiers hors périmètre (cache, Public, .wh., dossier non sauvegarde, lien).
+// des fichiers hors périmètre (cache, compte système All Users, .wh., dossier non sauvegarde, lien).
 func syncTestPopulate(t *testing.T, users, profile string) {
 	t.Helper()
 	p := filepath.Join(users, profile)
@@ -40,7 +40,7 @@ func syncTestPopulate(t *testing.T, users, profile string) {
 	syncTestPut(t, filepath.Join(p, "Documents", "shadercache_x", "s.bin"), "shader", syncTestTime)
 	syncTestPut(t, filepath.Join(p, "Documents", ".wh.x"), "wh", syncTestTime)
 	syncTestPut(t, filepath.Join(p, "Pictures", "p.png"), "png", syncTestTime)
-	syncTestPut(t, filepath.Join(users, "Public", "Documents", "pub.sav"), "public", syncTestTime)
+	syncTestPut(t, filepath.Join(users, "All Users", "Documents", "pub.sav"), "systeme", syncTestTime)
 	if err := os.Symlink(filepath.Join(p, "Pictures", "p.png"), filepath.Join(p, "Documents", "lien.sav")); err != nil {
 		t.Fatal(err)
 	}

@@ -241,6 +241,9 @@ func TestContractGames(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(dir, "Dossier.pc"), 0o755); err != nil { // champ folders validé
+		t.Fatal(err)
+	}
 	r.want(r.call(true, "POST", "/v1/games/dir", nil, jsonBody(map[string]string{"dir": dir})), 200)
 	r.want(r.call(false, "POST", "/v1/games/dir", nil, jsonBody(map[string]string{"dir": "/usr"})), 400)
 	r.want(r.call(true, "GET", "/v1/games/list", nil, nil), 200)

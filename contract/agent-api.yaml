@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "13"
+  version: "14"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -10,7 +10,7 @@ info:
     `backend/tests/test_contract.py`). Il décrit ce que fait le serveur réel, pas ce qu'on aimerait
     qu'il fasse. Un écart connu entre les deux côtés est dit dans la description de la route.
 
-    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (13).
+    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (14).
     Elle est montée à chaque évolution du protocole. L'extension `x-since-agent: N` d'une route
     donne la première version de l'agent qui la sert. Un client qui reçoit un 404 en texte brut
     (`404 page not found`, sans `detail`) sait que la route manque : agent plus ancien.
@@ -1448,6 +1448,16 @@ components:
             properties:
               name: {type: string}
               size: {type: integer, minimum: 0}
+        folders:
+          type: array
+          description: "Depuis l'agent 14. Dossiers de jeu `*.pc` du dossier des jeux (nom et date, contenu non parcouru) ; absent avant."
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, mtime]
+            properties:
+              name: {type: string}
+              mtime: {type: integer, description: "Secondes Unix."}
     GamesDirRequest:
       type: object
       description: Les champs inconnus sont ignorés par l'agent.

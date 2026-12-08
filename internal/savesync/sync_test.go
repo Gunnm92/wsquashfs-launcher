@@ -30,7 +30,7 @@ func syncTestPut(t *testing.T, path, content string, mtime time.Time) {
 }
 
 // syncTestPopulate : users/ d'une machine avec le profil donné, les sauvegardes du périmètre et
-// des fichiers hors périmètre (cache, Public, .wh., dossier non sauvegarde, lien).
+// des fichiers hors périmètre (cache, .wh., dossier non sauvegarde, lien) ; une sauvegarde du profil Public.
 func syncTestPopulate(t *testing.T, users, profile string) {
 	t.Helper()
 	p := filepath.Join(users, profile)
@@ -104,12 +104,12 @@ func TestSyncCollectPerimeter(t *testing.T) {
 	for _, f := range files {
 		got = append(got, f.Rel)
 	}
-	want := []string{"deck/AppData/Local/Game/cfg.ini", "deck/Documents/Game/save1.sav"}
+	want := []string{"Public/Documents/pub.sav", "deck/AppData/Local/Game/cfg.ini", "deck/Documents/Game/save1.sav"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("périmètre = %v, attendu %v", got, want)
 	}
-	if files[1].Size != int64(len("sauvegarde")) || files[1].MTime != syncTestTime.Unix() {
-		t.Errorf("taille ou date inattendues : %+v", files[1])
+	if files[2].Size != int64(len("sauvegarde")) || files[2].MTime != syncTestTime.Unix() {
+		t.Errorf("taille ou date inattendues : %+v", files[2])
 	}
 	if CollectSaveFiles(filepath.Join(t.TempDir(), "absent")) != nil {
 		t.Error("dossier absent : attendu nil")
@@ -169,7 +169,7 @@ func TestSyncRoundTrip(t *testing.T) {
 	if profile != "deck" {
 		t.Errorf("profil de l'archive = %q, attendu deck", profile)
 	}
-	// Le profil seul devient le token dans l'archive.
+	// Le profil seul devient le token dans l'archive ; Public garde son nom.
 	gz, _ := gzip.NewReader(bytes.NewReader(buf.Bytes()))
 	tr := tar.NewReader(gz)
 	for {
@@ -177,8 +177,8 @@ func TestSyncRoundTrip(t *testing.T) {
 		if err != nil {
 			break
 		}
-		if !strings.HasPrefix(h.Name, syncProfileToken+"/") {
-			t.Errorf("entrée %q : attendue sous le token", h.Name)
+		if !strings.HasPrefix(h.Name, syncProfileToken+"/") && !strings.HasPrefix(h.Name, SharedProfile+"/") {
+			t.Errorf("entrée %q : attendue sous le token ou Public", h.Name)
 		}
 	}
 
@@ -265,7 +265,7 @@ func TestSyncApplyRefusesMalicious(t *testing.T) {
 		"lien symbolique":         {Typeflag: tar.TypeSymlink, Name: "_profil_/Documents/lien.sav", Linkname: "/etc/passwd"},
 		"hors saveProfileDirs":    fileHdr("_profil_/Pictures/p.png"),
 		"fichier hors profil":     fileHdr("x.sav"),
-		"profil système":          fileHdr("Public/Documents/x.sav"),
+		"profil système":          fileHdr("All Users/Documents/x.sav"),
 		"cache":                   fileHdr("_profil_/Documents/Temp/x"),
 		"dossier hors sauvegarde": dirHdr("_profil_/Pictures"),
 	}
@@ -514,3 +514,42 @@ func TestSyncRefusesSymlinkDest(t *testing.T) {
 //   - sans le contrôle des ".." dans checkSyncEntry : TestSyncApplyRefusesMalicious échoue ;
 //   - token ignoré à la lecture d'archive (localSyncProfile non utilisé) : TestSyncRoundTrip échoue ;
 //   - saveFingerprint sans remplacement du profil : TestSyncFingerprint échoue.
+
+// TestSyncPublicProfile : les sauvegardes du profil Public (émulateurs Steam) sont synchronisées sous ce
+// nom, sans compter comme profil d'utilisateur : le profil réel reste remplacé par le token.
+func TestSyncPublicProfile(t *testing.T) {
+	root := t.TempDir()
+	usersA := filepath.Join(root, "A", "users")
+	syncTestPut(t, filepath.Join(usersA, "steamuser", "Documents", "Game", "s.sav"), "s", syncTestTime)
+	syncTestPut(t, filepath.Join(usersA, "Public", "Documents", "Steam", "RUNE", "1", "remote", "data.save"), "rune", syncTestTime)
+	files := CollectSaveFiles(usersA)
+	if got := fileProfiles(files); len(got) != 1 || got[0] != "steamuser" {
+		t.Fatalf("profils = %v, attendu [steamuser]", got)
+	}
+	var buf bytes.Buffer
+	if _, err := writeSaveArchive(&buf, usersA, files); err != nil {
+		t.Fatal(err)
+	}
+	// B : profil arcade, sans Public
+	usersB := filepath.Join(root, "B", "users")
+	if err := os.MkdirAll(filepath.Join(usersB, "arcade"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := applySaveArchive(bytes.NewReader(buf.Bytes()), usersB, "steamuser"); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"arcade/Documents/Game/s.sav", "Public/Documents/Steam/RUNE/1/remote/data.save"} {
+		if _, err := os.Stat(filepath.Join(usersB, filepath.FromSlash(rel))); err != nil {
+			t.Errorf("%s attendu sur B : %v", rel, err)
+		}
+	}
+	if saveFingerprint(usersA, files) != saveFingerprint(usersB, CollectSaveFiles(usersB)) {
+		t.Error("empreintes différentes après synchro")
+	}
+	// Public seul : pas de profil d'utilisateur, noms gardés tels quels
+	usersC := filepath.Join(root, "C", "users")
+	syncTestPut(t, filepath.Join(usersC, "Public", "Documents", "x.sav"), "x", syncTestTime)
+	if got := CollectSaveFiles(usersC); len(got) != 1 || got[0].Rel != "Public/Documents/x.sav" || len(fileProfiles(got)) != 0 {
+		t.Errorf("Public seul : %+v", got)
+	}
+}

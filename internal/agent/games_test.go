@@ -462,3 +462,30 @@ func TestGamesInfoVersion(t *testing.T) {
 		t.Errorf("/v1/info : %v", info)
 	}
 }
+
+// TestGamesListFolders : les dossiers de jeu `*.pc` du dossier des jeux sont listés (nom et date) ;
+// un dossier caché, un fichier `.pc` ou un autre dossier ne le sont pas.
+func TestGamesListFolders(t *testing.T) {
+	g := newGamesRig(t)
+	win := filepath.Join(g.home, "roms", "win")
+	for _, d := range []string{"Jeu Dossier.pc", "Autre.PC", ".cache.pc", "Travail.wine"} {
+		if err := os.MkdirAll(filepath.Join(win, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(win, "Faux.pc"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list := decodeGames(t, g.req("GET", "/v1/games/list", nil, nil))
+	var names []string
+	for _, f := range list["folders"].([]any) {
+		entry := f.(map[string]any)
+		if _, ok := entry["mtime"].(float64); !ok {
+			t.Errorf("mtime absent : %v", entry)
+		}
+		names = append(names, entry["name"].(string))
+	}
+	if strings.Join(names, "|") != "Autre.PC|Jeu Dossier.pc" {
+		t.Errorf("dossiers = %v", names)
+	}
+}

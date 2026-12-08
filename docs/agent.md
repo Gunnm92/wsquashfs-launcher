@@ -159,7 +159,7 @@ au premier envoi.
 
 | Route | Rôle |
 |---|---|
-| `GET /v1/games/list` | `{dir, set, free, games: [{name, size, mtime}], parts: [{name, size}]}` : images installées et envois en cours (`.wsquashfs.part`) ; `free` en octets (dossier absent : espace du premier parent existant, listes vides) |
+| `GET /v1/games/list` | `{dir, set, free, games: [{name, size, mtime}], parts: [{name, size}], folders: [{name, mtime}]}` : images installées, envois en cours (`.wsquashfs.part`) et, depuis l'agent 14, dossiers de jeu `*.pc` (nom et date, contenu non parcouru) ; `free` en octets (dossier absent : espace du premier parent existant, listes vides) |
 | `POST /v1/games/dir` `{dir}` | choisit le dossier (absolu, existant, sous HOME : 400 sinon) ; `{"dir": ""}` revient à la détection. Réponse `{dir, set}` |
 | `GET /v1/games/part?name=` | `{part_size, installed, size}` : taille de l'envoi en cours (0 sans envoi), image installée ou non et sa taille |
 | `PUT /v1/games/file?name=&offset=` | en-tête `X-Wsq-Total-Size` (taille totale de l'image). Ajoute le corps au `<nom>.part`. Réponse `{part_size}`. 409 `{detail: "décalage", part_size}` si `offset` n'est pas la taille reçue (reprendre là) ; 409 `déjà installé` ; 409 `envoi en cours` (un envoi à la fois par nom) ; 507 `{detail: "espace insuffisant", free}` si l'espace ne couvre pas le reste plus 1 Gio ; 413 si le corps dépasse le total |
@@ -198,7 +198,7 @@ Ces routes servent la synchro manuelle des sauvegardes entre machines (commande
 `--sync` dans `internal/savesync/sync_cmd.go` ; cœur dans `sync.go`, client dans `sync_http.go`, même dossier). Elles exigent l'en-tête `X-Wsq-Machine` (identifiant
 aléatoire de la machine cliente, 400 sinon, et celui de la machine du jeton, 401 sinon) : l'état de synchro est tenu par
 machine, dans `savesDir/.sync/<identifiant>/<jeu>.json`. Le périmètre est celui de
-`--save` / `--saves` (sous users/, sans caches ni comptes système). La liste des jeux
+`--save` / `--saves` (sous users/, sans caches ni comptes système ; le profil commun `Public` en fait partie depuis l'agent 14, sous son nom). La liste des jeux
 (`GET /v1/saves/list`) est celle de `--sync` (`Syncer.Names`, `internal/savesync/sync_extra.go`) : jeux (overlay, copie de
 travail et mise de côté du mode copy), plus les **dossiers déclarés** (`dossier:<nom>`) et les **jeux
 Switch d'Eden** (`switch:<TitleID>`). Ces deux-là sont des dossiers simples, copiés tels quels (pas de

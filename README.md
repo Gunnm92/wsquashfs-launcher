@@ -599,7 +599,10 @@ voit simplement pas la machine (pastille « auto », envois vers elle), ce que
   partie des jeux) ; il les compte en une ligne. `--sync "Nom du jeu"` le copie
   sur l'autre machine.
 - Ce qui est synchronisé : Documents, Saved Games et AppData des profils
-  Windows du prefix, comme `--save`. Les caches sont exclus.
+  Windows du prefix, comme `--save`, y compris le profil commun `Public`
+  (émulateurs Steam : `Public/Documents/Steam/RUNE/<appid>`…). Les caches sont exclus.
+  Agents plus anciens que la version 14 : ils refusent une archive qui contient
+  `Public`, mettre à jour tous les clients.
 - **Conflit** (les deux machines ont changé depuis la dernière synchro) : la
   plus lourde gagne (à moins de 10 % d'écart, la plus récente) ; l'autre version est
   archivée dans le dossier

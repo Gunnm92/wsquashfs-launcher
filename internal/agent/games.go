@@ -30,6 +30,7 @@ const (
 	gamesFreeMargin = 1 << 30 // espace libre gardé après l'image : 1 Gio
 	gamesExt        = ".wsquashfs"
 	gamesPartExt    = ".wsquashfs.part"
+	gamesFolderExt  = ".pc"            // dossier de jeu (GET /v1/games/list, champ folders, agent 14)
 	gamesPutTimeout = 10 * time.Minute // délai de lecture d'un envoi (ReadTimeout de l'agent : 60 s)
 )
 
@@ -272,9 +273,21 @@ func (s *service) gamesList(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 		Size int64  `json:"size"`
 	}
-	games, parts := []gameFile{}, []partFile{}
+	type folderEntry struct {
+		Name  string `json:"name"`
+		MTime int64  `json:"mtime"`
+	}
+	games, parts, folders := []gameFile{}, []partFile{}, []folderEntry{}
 	if entries, err := os.ReadDir(dir); err == nil {
 		for _, e := range entries {
+			// Dossier de jeu `Jeu.pc` (lancé tel quel, sans image) : nom et date seulement, sans
+			// parcourir son contenu. Un lien n'est pas suivi.
+			if e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), gamesFolderExt) && !strings.HasPrefix(e.Name(), ".") {
+				if info, err := e.Info(); err == nil {
+					folders = append(folders, folderEntry{Name: e.Name(), MTime: info.ModTime().Unix()})
+				}
+				continue
+			}
 			if !e.Type().IsRegular() {
 				continue
 			}
@@ -291,7 +304,7 @@ func (s *service) gamesList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"dir": dir, "set": set, "free": gamesFree(dir), "games": games, "parts": parts,
+		"dir": dir, "set": set, "free": gamesFree(dir), "games": games, "parts": parts, "folders": folders,
 	})
 }
 
