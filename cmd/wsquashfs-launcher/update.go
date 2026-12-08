@@ -131,6 +131,9 @@ func cmdUpdate() int {
 	}
 	ui.StatusLine(ui.OK, "Lanceur mis à jour : "+self+" (version "+shortBuild(want)+")")
 	agentSrv().RemoveUnits() // démarrage automatique par systemd des anciennes versions
+	if code := agentSrv().RestartRunning(); code != 0 {
+		ui.Note("L'agent tourne encore sur l'ancienne version : wsquashfs-launcher --agent stop, puis --agent")
+	}
 	ui.KV(0, ui.Pair{"Vérification", os.Args[0] + " --help"})
 	return 0
 }

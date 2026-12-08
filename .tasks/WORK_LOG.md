@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-005 — 2026-12-08
+**What:** `--update` relance l'agent en marche sur le nouveau binaire.
+**Decisions:** Pas de relance quand l'appelant est l'agent (POST /v1/update se relance déjà par exec).
+**Outcome:** Constaté sur la SteamBox : agent resté sur l'ancien fichier supprimé après un `--update` en terminal.
+
+---
+
 ## TASK-004 — 2026-12-08
 **What:** GET /v1/config renvoie `hardware` (GPU avec ID PCI et intégrée/dédiée, modèle DMI, fsync, dxvk-nvapi/Reflex) ; agent 13.
 **Decisions:** tout lu dans /sys, aucune lecture ne fait échouer la réponse ; `gpu` gardé pour les managers anciens ; détection dxvk-nvapi recopiée de prefix.go (package main non importable).

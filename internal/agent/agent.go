@@ -117,6 +117,23 @@ func (s *Server) CertFingerprint() (string, error) { return certFingerprint() }
 // Running : PID de l'agent en marche, s'il l'est.
 func (s *Server) Running() (int, bool) { return runningAgentPid() }
 
+// RestartRunning : après --update, relance l'agent en marche pour qu'il tourne sur le nouveau binaire
+// (sinon il garde l'ancien fichier, supprimé, jusqu'à son prochain démarrage). Rien si aucun agent ne
+// tourne, ni si l'appelant est l'agent lui-même : POST /v1/update attend la sortie de --update puis se
+// relance seul (exec). Code de sortie de l'arrêt ou du lancement.
+func (s *Server) RestartRunning() int { return s.restartRunning(os.Getppid()) }
+
+func (s *Server) restartRunning(parent int) int {
+	pid, ok := runningAgentPid()
+	if !ok || pid == parent {
+		return 0
+	}
+	if code := cmdAgentStop(); code != 0 {
+		return code
+	}
+	return s.start()
+}
+
 // RemoveUnits : retire le démarrage automatique par systemd des anciennes versions. Vrai si retiré.
 func (s *Server) RemoveUnits() bool { return removeAgentUnits() }
 

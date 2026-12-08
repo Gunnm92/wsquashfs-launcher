@@ -758,3 +758,69 @@ func TestAgentStopRemovesSystemdUnits(t *testing.T) {
 		t.Errorf("appels sans unité : %q", calls)
 	}
 }
+
+// TestRestartRunning : --update relance l'agent en marche, sauf quand l'appelant est l'agent lui-même
+// (POST /v1/update se relance seul) ; sans agent, rien.
+func TestRestartRunning(t *testing.T) {
+	agentEnv(t)
+	port := freePort(t)
+	if _, err := agentInit(nil, port); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := capteUI(t)
+	if code := testServer().restartRunning(-1); code != 0 || out.Len() != 0 {
+		t.Fatalf("sans agent : code %d, sortie %q", code, out.String())
+	}
+
+	// Faux agent (voir TestAgentStop) inscrit dans agent.pid.
+	fake := exec.Command("sh", "-c", "sleep 30; :", "--agent")
+	fake.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := fake.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if data, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", fake.Process.Pid)); strings.Contains(string(data), "--agent\x00") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("faux agent : « --agent » absent de sa ligne de commande")
+		}
+	}
+	reaped := make(chan struct{})
+	go func() { fake.Wait(); close(reaped) }()
+	t.Cleanup(func() {
+		_ = syscall.Kill(-fake.Process.Pid, syscall.SIGKILL)
+		<-reaped
+	})
+	if err := os.WriteFile(agentPidFile(), []byte(strconv.Itoa(fake.Process.Pid)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Appelé par l'agent lui-même : il n'est pas touché.
+	if code := testServer().restartRunning(fake.Process.Pid); code != 0 || out.Len() != 0 {
+		t.Fatalf("appel par l'agent : code %d, sortie %q", code, out.String())
+	}
+	select {
+	case <-reaped:
+		t.Fatal("l'agent appelant a été arrêté")
+	default:
+	}
+
+	// Appelé d'ailleurs (terminal, tray) : arrêt puis lancement sur le binaire du lanceur.
+	t.Setenv("WSQ_HELPER", "1")
+	t.Setenv("WSQ_PORT", strconv.Itoa(port))
+	t.Setenv("WSQ_TESTBIN", os.Args[0])
+	fakeLauncher(t, `exec "$WSQ_TESTBIN" -test.run='^TestAgentHelperProcess$' -- --agent`)
+	code := testServer().restartRunning(-1)
+	if m := regexp.MustCompile(`Agent lancé \(pid (\d+)`).FindStringSubmatch(out.String()); m != nil {
+		pid, _ := strconv.Atoi(m[1])
+		t.Cleanup(func() {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			_, _ = syscall.Wait4(pid, nil, 0, nil)
+		})
+	}
+	if code != 0 || !strings.Contains(out.String(), "Agent arrêté") || !strings.Contains(out.String(), "Agent lancé") {
+		t.Fatalf("relance : code %d, sortie %q", code, out.String())
+	}
+	<-reaped
+}

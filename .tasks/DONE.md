@@ -1,5 +1,16 @@
 # Done
 
+## TASK-005: --update relance l'agent en marche
+**Priority:** P2
+**Updated:** 2026-12-08 14:53
+
+Le 2026-12-08 sur la SteamBox, `--update` lancé hors du manager a remplacé le binaire, mais l'agent en marche est resté sur l'ancien fichier (supprimé) : pas de matériel détaillé. Seule la mise à jour lancée par le manager (POST /v1/update) relançait l'agent.
+
+### Plan
+
+Fait : `(*Server).RestartRunning` (agent.go) arrête puis relance l'agent en marche, sauf si l'appelant est l'agent (PID parent) ; appelé par `cmdUpdate` après le remplacement. `TestRestartRunning` ; `go test ./...` OK.
+
+---
 ## TASK-004: Agent : matériel détaillé dans /v1/config (GPU, machine, fsync, composants)
 **Priority:** P2 | **Tags:** agent, contrat
 **Updated:** 2026-12-08 12:08
