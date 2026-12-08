@@ -1,5 +1,16 @@
 # Done
 
+## TASK-006: Tray : mettre à jour Proton et umu en un clic
+**Priority:** P2 | **Tags:** tray
+**Updated:** 2026-12-08 19:53
+
+Le menu « Mettre à jour » du tray devient un sous-menu : Lanceur (--update) et Proton et umu (--setup umu, proton-cachyos, ge-proton si installé). Refusé pendant qu'un jeu tourne, car le ménage des anciennes versions pourrait retirer le Proton en usage.
+
+### Plan
+
+Fait : « Mettre à jour » est un sous-menu (Lanceur / Proton et umu). Proton et umu lance --setup umu, puis proton-cachyos et ge-proton s'ils sont installés, une notification avec une ligne par composant ; refusé pendant une partie. Tests TestRunnerUpdateSteps et TestRunnerReport.
+
+---
 ## TASK-005: --update relance l'agent en marche
 **Priority:** P2
 **Updated:** 2026-12-08 14:53

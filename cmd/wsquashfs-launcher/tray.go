@@ -167,7 +167,9 @@ type trayApp struct {
 	gameSlots []trayGameSlot
 	doctor    *systray.MenuItem
 	clean     *systray.MenuItem
-	update    *systray.MenuItem
+	update    *systray.MenuItem // sous-menu « Mettre à jour »
+	updSelf   *systray.MenuItem
+	updRun    *systray.MenuItem
 }
 
 // launcherRun : action du lanceur en sous-processus, sortie capturée, sans couleurs.
@@ -266,8 +268,12 @@ func (a *trayApp) build() {
 	onClick(a.doctor, a.diagnose)
 	a.clean = systray.AddMenuItem("Ménage", "wsquashfs-launcher --clean")
 	onClick(a.clean, func() { a.runAction("Ménage", "--clean") })
-	a.update = systray.AddMenuItem("Mettre à jour", "wsquashfs-launcher --update")
-	onClick(a.update, a.updateLauncher)
+	a.update = systray.AddMenuItem("Mettre à jour", "Le lanceur, ou Proton et umu")
+	a.updSelf = a.update.AddSubMenuItem("Lanceur", "wsquashfs-launcher --update")
+	onClick(a.updSelf, a.updateLauncher)
+	a.updRun = a.update.AddSubMenuItem("Proton et umu",
+		"umu et UMU-Proton, puis Proton-CachyOS et GE-Proton s'ils sont installés (wsquashfs-launcher --setup …) ; anciennes versions retirées")
+	onClick(a.updRun, a.updateRunners)
 
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quitter", "Ferme l'icône ; l'agent et les jeux restent en marche")
@@ -369,6 +375,8 @@ func (a *trayApp) refresh() {
 	a.setLong(a.doctor, "Diagnostic")
 	a.setLong(a.clean, "Ménage")
 	a.setLong(a.update, "Mettre à jour")
+	a.setLong(a.updSelf, "Lanceur")
+	a.setLong(a.updRun, "Proton et umu")
 }
 
 // begin : réserve l'action longue ; faux (et notification) si une autre tourne déjà.
@@ -627,6 +635,67 @@ func (a *trayApp) updateLauncher() {
 		return // busy reste tenu : la sortie suit
 	}
 	a.end()
+}
+
+// runnerStep : une mise à jour de runner (--setup <comp>).
+type runnerStep struct {
+	label string
+	comp  string
+}
+
+// runnerUpdateSteps : umu toujours (runtime de tous les Proton) ; Proton-CachyOS et GE-Proton
+// seulement s'ils sont déjà installés, pour ne rien installer d'office. installed : protonFamilyLatest.
+func runnerUpdateSteps(installed func(string) string) []runnerStep {
+	steps := []runnerStep{{"umu", "umu"}}
+	if installed("proton-cachyos") != "" {
+		steps = append(steps, runnerStep{"Proton-CachyOS", "proton-cachyos"})
+	}
+	if installed("ge-proton") != "" {
+		steps = append(steps, runnerStep{"GE-Proton", "ge-proton"})
+	}
+	return steps
+}
+
+// runnerReport : titre et corps de la notification, une ligne par composant.
+func runnerReport(steps []runnerStep, outs []string, errs []error) (string, string) {
+	failed := 0
+	lines := make([]string, len(steps))
+	for i, st := range steps {
+		if errs[i] != nil {
+			failed++
+			lines[i] = st.label + resultSuffix(errs[i]) + " — " + summarize(outs[i])
+		} else {
+			lines[i] = st.label + resultSuffix(nil)
+		}
+	}
+	title := "Proton et umu : à jour"
+	if failed > 0 {
+		title = fmt.Sprintf("Proton et umu : %d échec(s)", failed)
+	}
+	return title, ui.Truncate(strings.Join(lines, "\n"), 500)
+}
+
+// updateRunners : met à jour umu et les Proton installés. Refusé pendant une partie : le ménage
+// des anciennes versions pourrait retirer le Proton en usage.
+func (a *trayApp) updateRunners() {
+	if games := runningStopGames(); len(games) > 0 {
+		notify("Proton et umu : pas maintenant", "Quitte d'abord "+strings.Join(games, ", ")+
+			" : la mise à jour retire les anciennes versions de Proton.")
+		return
+	}
+	if !a.begin() {
+		return
+	}
+	defer a.end()
+	notify("Proton et umu", "Mise à jour en cours (téléchargements possibles)…")
+	steps := runnerUpdateSteps(protonFamilyLatest)
+	outs := make([]string, len(steps))
+	errs := make([]error, len(steps))
+	for i, st := range steps {
+		outs[i], errs[i] = launcherRun("--setup", st.comp)
+	}
+	title, body := runnerReport(steps, outs, errs)
+	notify(title, body)
 }
 
 // quit : sortie de l'icône (l'agent et les jeux ne sont pas arrêtés).

@@ -5,6 +5,12 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 **Entry template** (insert after this header, before existing entries):
 
 ```markdown
+## TASK-006 — 2026-12-08
+**What:** Tray : sous-menu « Mettre à jour » avec « Proton et umu » (--setup umu, puis CachyOS et GE s'ils sont installés).
+**Decisions:** Rien n'est installé d'office ; refusé pendant une partie (le ménage des anciennes versions pourrait retirer le Proton en usage).
+
+---
+
 ## TASK-### — YYYY-MM-DD
 **What:** One-line summary of what was delivered.
 **Decisions:** Key choices made and why (skip if none).

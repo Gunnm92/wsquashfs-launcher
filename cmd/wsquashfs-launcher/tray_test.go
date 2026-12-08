@@ -4,6 +4,7 @@ package main
 // lancement à l'ouverture de session (HOME temporaire), analyse des arguments.
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -317,5 +318,41 @@ func TestTrayEnsureAgent(t *testing.T) {
 	}
 	if trayEnsureAgent() || starts != 1 {
 		t.Fatalf("agent en marche : relancé (%d lancements)", starts)
+	}
+}
+
+func TestRunnerUpdateSteps(t *testing.T) {
+	none := func(string) string { return "" }
+	if got := runnerUpdateSteps(none); len(got) != 1 || got[0].comp != "umu" {
+		t.Fatalf("rien d'installé : %+v", got)
+	}
+	ge := func(f string) string {
+		if f == "ge-proton" {
+			return "/x/GE-Proton10-1"
+		}
+		return ""
+	}
+	got := runnerUpdateSteps(ge)
+	if len(got) != 2 || got[1].comp != "ge-proton" {
+		t.Fatalf("GE seul : %+v", got)
+	}
+	all := func(string) string { return "/x" }
+	if got := runnerUpdateSteps(all); len(got) != 3 || got[1].comp != "proton-cachyos" {
+		t.Fatalf("tout : %+v", got)
+	}
+}
+
+func TestRunnerReport(t *testing.T) {
+	steps := []runnerStep{{"umu", "umu"}, {"GE-Proton", "ge-proton"}}
+	title, body := runnerReport(steps, []string{"ok", "réseau\nindisponible"}, []error{nil, errors.New("x")})
+	if title != "Proton et umu : 1 échec(s)" {
+		t.Fatalf("titre : %q", title)
+	}
+	if !strings.Contains(body, "umu : terminé") || !strings.Contains(body, "GE-Proton : échec — réseau · indisponible") {
+		t.Fatalf("corps : %q", body)
+	}
+	title, _ = runnerReport(steps[:1], []string{""}, []error{nil})
+	if title != "Proton et umu : à jour" {
+		t.Fatalf("titre : %q", title)
 	}
 }
