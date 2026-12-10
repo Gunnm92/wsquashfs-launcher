@@ -105,9 +105,6 @@ func qtSplitCommand(s string) []string {
 		cur.WriteRune(r)
 		has = true
 	}
-	if quoteCount == 1 {
-		inQuote = !inQuote
-	}
 	if has || cur.Len() > 0 {
 		args = append(args, cur.String())
 	}

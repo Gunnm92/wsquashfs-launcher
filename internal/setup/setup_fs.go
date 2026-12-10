@@ -22,20 +22,26 @@ import (
 	"wsquashfs-launcher/internal/ui"
 )
 
-// githubLatestTag : dernière version publiée d'un dépôt ; fallback si l'API
-// ne répond pas.
-func githubLatestTag(repo, fallback string) string {
+// githubLatestTag : dernière version publiée d'un dépôt ; fallback et reachable
+// faux si l'API ne répond pas (panne, limite de débit). Une mise à jour garde
+// alors la version installée (setupKeep) : le fallback, codé en dur, est souvent plus ancien.
+func githubLatestTag(repo, fallback string) (tag string, reachable bool) {
 	body, err := download.Bytes("https://api.github.com/repos/" + repo + "/releases/latest")
 	if err != nil {
-		return fallback
+		return fallback, false
 	}
 	var rel struct {
 		TagName string `json:"tag_name"`
 	}
 	if json.Unmarshal(body, &rel) != nil || rel.TagName == "" {
-		return fallback
+		return fallback, false
 	}
-	return rel.TagName
+	return rel.TagName, true
+}
+
+// setupKeep : GitHub ne répond pas, la version installée est gardée.
+func setupKeep(what string) {
+	setupHave(what, "GitHub ne répond pas : dernière version inconnue, rien n'est changé")
 }
 
 // githubAssetSHA256 : empreinte SHA-256 qu'affiche GitHub pour un fichier

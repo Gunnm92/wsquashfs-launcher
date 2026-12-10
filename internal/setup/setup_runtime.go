@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 
 	"wsquashfs-launcher/internal/download"
@@ -65,13 +66,13 @@ func isWineBin(sub string) func(string) bool {
 
 // downloadWineTkg : Wine par défaut des jeux arcade (Kron4ek, non WoW64).
 func downloadWineTkg() bool {
-	version := githubLatestTag("Kron4ek/Wine-Builds", "11.19")
+	version, _ := githubLatestTag("Kron4ek/Wine-Builds", "11.19")
 	file := fmt.Sprintf("wine-%s-staging-tkg-amd64.tar.xz", version)
 	return installWineArchive("Kron4ek/Wine-Builds", version, file, "wine-tkg "+version+" (~100 Mo)", "")
 }
 
 func downloadWineGE() bool {
-	tag := githubLatestTag("GloriousEggroll/wine-ge-custom", "GE-Proton8-26")
+	tag, _ := githubLatestTag("GloriousEggroll/wine-ge-custom", "GE-Proton8-26")
 	file := "wine-lutris-" + tag + "-x86_64.tar.xz"
 	return installWineArchive("GloriousEggroll/wine-ge-custom", tag, file, "wine-ge "+tag+" (~234 Mo)", "wine-ge-"+tag)
 }
@@ -160,7 +161,11 @@ func downloadUmu() bool {
 		setupFail("python3 requis pour umu-run")
 		return false
 	}
-	tag := githubLatestTag("Open-Wine-Components/umu-launcher", "1.4.4")
+	tag, reachable := githubLatestTag("Open-Wine-Components/umu-launcher", "1.4.4")
+	if umu := filepath.Join(umuInstallDir, "umu-run"); !reachable && isExecutable(umu) {
+		setupKeep(strings.TrimSpace("umu-run "+umuInstalledTag()) + " : " + umu)
+		return true
+	}
 	if isExecutable(filepath.Join(umuInstallDir, "umu-run")) && umuInstalledTag() == tag {
 		setupHave("umu-run " + tag + " : " + filepath.Join(umuInstallDir, "umu-run"))
 		return true
@@ -244,8 +249,8 @@ func downloadGEProton() bool {
 // précédentes sont gardées (--clean les retire).
 func downloadProtonCachyos() bool {
 	repo := "CachyOS/proton-cachyos"
-	tag := githubLatestTag(repo, "cachyos-11.0-20261015-slr")
-	if protonInstalled(tag) {
+	tag, reachable := githubLatestTag(repo, "cachyos-11.0-20261015-slr")
+	if protonInstalled(tag) || !reachable && keepProton("proton-cachyos-") {
 		return true
 	}
 	name := "proton-" + tag + "-" + cachyosArch()
@@ -299,13 +304,26 @@ func protonInstalled(tag string) bool {
 	return false
 }
 
+// keepProton : GitHub ne répond pas ; vrai si une version de cette famille
+// (début du nom de dossier) est dans protonInstallDir : elle est gardée.
+func keepProton(family string) bool {
+	dirs, _ := filepath.Glob(filepath.Join(protonInstallDir, family+"*"))
+	dirs = slices.DeleteFunc(dirs, func(d string) bool { return !isExecutable(filepath.Join(d, "proton")) })
+	if len(dirs) == 0 {
+		return false
+	}
+	setupKeep(strings.Join(dirs, ", "))
+	return true
+}
+
 // downloadProtonRelease : Proton d'une release GitHub, archive et somme
 // SHA-512 publiées côte à côte : <tag>-x86_64.tar.gz (GE-Proton depuis 11-x,
 // UMU-Proton depuis 11.0-2e) ou <tag>.tar.gz (UMU-Proton avant), dans
 // protonInstallDir. Déjà installé : rien n'est téléchargé.
 func downloadProtonRelease(repo, fallbackTag, size string) bool {
-	tag := githubLatestTag(repo, fallbackTag)
-	if protonInstalled(tag) {
+	tag, reachable := githubLatestTag(repo, fallbackTag)
+	family, _, _ := strings.Cut(fallbackTag, "-Proton")
+	if protonInstalled(tag) || !reachable && keepProton(family+"-Proton") {
 		return true
 	}
 	base := "https://github.com/" + repo + "/releases/download/" + tag
@@ -412,7 +430,7 @@ func checkProton() {
 // installDllPack : archive d'un composant de rendu (pattern : {tag} et {ver}
 // remplacés), installée dans dest ; probe est un fichier témoin.
 func installDllPack(label, repo, fallback, pattern, dest, probe string) bool {
-	tag := githubLatestTag(repo, fallback)
+	tag, _ := githubLatestTag(repo, fallback)
 	ver := strings.TrimPrefix(tag, "v")
 	file := strings.ReplaceAll(strings.ReplaceAll(pattern, "{tag}", tag), "{ver}", ver)
 	url := "https://github.com/" + repo + "/releases/download/" + tag + "/" + file
@@ -490,11 +508,17 @@ var optiscalerAssetRe = regexp.MustCompile(`(?i)^optiscaler_.*\.7z$`)
 // publiée par GitHub vérifiée) dans optiscalerDir ; déjà à jour : rien.
 func downloadOptiscaler() bool {
 	repo := "optiscaler/OptiScaler"
-	tag := githubLatestTag(repo, "v0.9.5")
-	if data, err := os.ReadFile(filepath.Join(optiscalerDir, "VERSION")); err == nil &&
-		strings.TrimSpace(string(data)) == tag && isFile(filepath.Join(optiscalerDir, "OptiScaler.dll")) {
-		setupHave("OptiScaler " + tag + " : " + optiscalerDir)
-		return true
+	tag, reachable := githubLatestTag(repo, "v0.9.5")
+	if isFile(filepath.Join(optiscalerDir, "OptiScaler.dll")) {
+		data, _ := os.ReadFile(filepath.Join(optiscalerDir, "VERSION"))
+		switch version := strings.TrimSpace(string(data)); {
+		case version == tag:
+			setupHave("OptiScaler " + tag + " : " + optiscalerDir)
+			return true
+		case !reachable:
+			setupKeep(strings.TrimSpace("OptiScaler "+version) + " : " + optiscalerDir)
+			return true
+		}
 	}
 	if sevenZip() == "" && !cmdOK("bsdtar", "--version") && !dryRun {
 		setupFail("OptiScaler : 7-Zip requis pour l'archive .7z (paquet 7zip)")
