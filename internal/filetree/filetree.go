@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -111,17 +112,26 @@ func UnderHome(dir string) (string, error) {
 	if err != nil {
 		return "", ErrHomeInaccessible
 	}
-	anc := Ancestor(dir)
-	if anc == "" {
+	real, ok := UnderRoots(dir, []string{realHome})
+	if !ok {
 		return "", errors.New("dossier hors HOME : " + dir)
 	}
+	return real, nil
+}
+
+// UnderRoots : comme UnderHome, sous l'un des dossiers roots (liens déjà résolus). Faux : refusé.
+func UnderRoots(dir string, roots []string) (string, bool) {
+	anc := Ancestor(dir)
+	if anc == "" {
+		return "", false
+	}
 	realAnc, err := filepath.EvalSymlinks(anc)
-	if err != nil || !within(realAnc, realHome) {
-		return "", errors.New("dossier hors HOME : " + dir)
+	if err != nil || !slices.ContainsFunc(roots, func(root string) bool { return within(realAnc, root) }) {
+		return "", false
 	}
 	rest, err := filepath.Rel(anc, dir)
 	if err != nil {
-		return "", errors.New("dossier invalide : " + dir)
+		return "", false
 	}
-	return filepath.Join(realAnc, rest), nil
+	return filepath.Join(realAnc, rest), true
 }

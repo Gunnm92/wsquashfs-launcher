@@ -237,7 +237,7 @@ func TestContractGames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(home, "Games", "contrat")
+	dir := filepath.Join(home, "roms", "contrat")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

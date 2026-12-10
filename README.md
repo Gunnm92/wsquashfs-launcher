@@ -109,7 +109,9 @@ passer à une version plus récente, les précédentes sont retirées),
 zipapp GitHub, ou paquet pacman sur Arch, mis à jour par `pacman -Syu` ; et
 **UMU-Proton**, dont les précédentes versions sont retirées),
 `optiscaler` (installe ou met à jour seulement **OptiScaler**),
-`gxvk` (installe ou met à jour seulement **GXVK**). GE-Proton
+`gxvk` (installe ou met à jour seulement **GXVK**),
+`roms DOSSIER...` (seul sur la ligne : déclare les dossiers où l'agent installe des
+jeux, à la place des précédents, sans rien installer ni redémarrer). GE-Proton
 n'est pas installé par défaut : seulement pour les jeux qui le demandent
 (`PROTON=GE-Proton`).
 Les questions sont posées au terminal, y compris avec `curl … | bash`.
@@ -263,6 +265,8 @@ wsquashfs-launcher --pack MonJeu.pc            # → MonJeu.wsquashfs
 # chaque famille est gardée, ainsi qu'un Proton en cours d'utilisation ; un
 # prefix créé par une version retirée passe à la plus récente de sa famille.
 # Proton du système, de Steam ou de Heroic : jamais touchés.
+# Cache de shaders NVIDIA au-delà de 20 Gio : les jeux les plus anciens en sortent, jamais ceux des
+# 14 derniers jours (fait aussi à la fin d'une partie) ; ce cache se reconstruit au lancement.
 wsquashfs-launcher --clean
 
 # Plus profond : ne garder que drive_c/users (sauvegardes de partie) de tous

@@ -723,7 +723,7 @@ paths:
       operationId: gamesList
       summary: Images installées et envois en cours
       description: |
-        Dossier d'installation effectif (toujours sous HOME), espace libre, images
+        Dossier d'installation effectif (toujours dans un dossier roms déclaré), espace libre, images
         `.wsquashfs` et envois en cours (`.wsquashfs.part`). Dossier absent : listes vides et
         espace du premier parent existant. Un agent d'avant la version 6 répond 404 en texte brut.
       x-since-agent: 6
@@ -746,7 +746,7 @@ paths:
       operationId: gamesSetDir
       summary: Choisit le dossier d'installation
       description: |
-        `dir` : chemin absolu d'un dossier existant, sous HOME (400 sinon) ; `""` revient à la
+        `dir` : chemin absolu d'un dossier existant, dans un dossier roms déclaré (400 sinon) ; `""` revient à la
         détection. Corps de 4096 octets au plus.
       x-since-agent: 6
       x-served-by: [agent]
@@ -1112,7 +1112,7 @@ components:
         roms: {type: [array, "null"], items: {type: string}, description: "Dossiers roms/ (null si agent.json n'en a pas)."}
         session_process: {type: string}
         os: {type: string, description: "ID de /etc/os-release en minuscules, `linux` par défaut."}
-        games_dir: {type: string, description: "Dossier d'installation effectif."}
+        games_dir: {type: string, description: "Dossier d'installation effectif ; `\"\"` pendant la première recherche, ou sans dossier roms utilisable."}
         games_dir_set: {type: boolean, description: "Choix manuel en vigueur."}
         manager: {type: string, description: "Empreinte du manager déclaré, `\"\"` sans déclaration."}
         manager_ui: {type: string, description: "Adresse de l'interface du manager reçue avec la déclaration, `\"\"` si inconnue."}

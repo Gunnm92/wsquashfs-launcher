@@ -384,6 +384,7 @@ func cmdClean() {
 	archives, archivesFreed := pruneBackups()
 	orphans := pruneOrphanSaves()
 	protons, protonsFreed := pruneOldProtons()
+	shaders, shadersFreed := pruneNvidiaCache(nvidiaCacheDir(), nvidiaCacheMax, nvidiaCacheKeep)
 
 	games := savedGames()
 	var busy, noImage, failed []string
@@ -423,7 +424,7 @@ func cmdClean() {
 	ui.List("Anciennes versions de Proton retirées (la plus récente est gardée)", protons)
 
 	ui.Section("Bilan")
-	placeLibre := cacheFreed + archivesFreed + freed + protonsFreed
+	placeLibre := cacheFreed + archivesFreed + freed + protonsFreed + shadersFreed
 	bilan := []ui.Pair{{"Copies de travail", ui.SizeText(cacheFreed) + " libérés"}}
 	if archives > 0 {
 		bilan = append(bilan, ui.Pair{"Archives", ui.Plural(archives, "supprimée", "supprimées") + ", " + ui.SizeText(archivesFreed) + " libérés"})
@@ -441,6 +442,9 @@ func cmdClean() {
 	}
 	if len(protons) > 0 {
 		bilan = append(bilan, ui.Pair{"Proton", ui.Plural(len(protons), "ancienne version retirée", "anciennes versions retirées") + ", " + ui.SizeText(protonsFreed) + " libérés"})
+	}
+	if shaders > 0 {
+		bilan = append(bilan, ui.Pair{"Cache de shaders NVIDIA", ui.Plural(shaders, "ancien jeu retiré", "anciens jeux retirés") + ", " + ui.SizeText(shadersFreed) + " libérés"})
 	}
 
 	if skipped := len(busy) + len(noImage) + len(failed); skipped > 0 {

@@ -674,6 +674,9 @@ func runGame() {
 	}
 	removeStopPid(launch.gameName)
 	stopAttachCommand()
+	if launch.hasNvidia == "1" {
+		trimNvidiaCache()
+	}
 	if tracked {
 		removeSession(launch.gameName)
 		autoSyncAfterGame(launch.gameName)

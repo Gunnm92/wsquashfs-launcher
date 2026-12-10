@@ -16,7 +16,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // gamesRig : agent de test (HOME isolé, roms/ avec une image), cacheDir et savesDir isolés.
@@ -50,10 +52,20 @@ func (g *gamesRig) req(method, target string, body []byte, headers map[string]st
 	return rec
 }
 
-// setDir : crée le dossier sous HOME et le choisit (POST /v1/games/dir), 200 attendu.
+// config : écrit les dossiers roms et le dossier choisi dans agent.json, agent en marche.
+func (g *gamesRig) config(roms []string, gamesDir string) {
+	g.t.Helper()
+	cfg := loadConfig()
+	cfg.Roms, cfg.GamesDir = roms, gamesDir
+	if err := saveConfig(cfg); err != nil {
+		g.t.Fatal(err)
+	}
+}
+
+// setDir : crée le dossier sous roms/ et le choisit (POST /v1/games/dir), 200 attendu.
 func (g *gamesRig) setDir(rel string) string {
 	g.t.Helper()
-	dir := filepath.Join(g.home, rel)
+	dir := filepath.Join(g.home, "roms", rel)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		g.t.Fatal(err)
 	}
@@ -105,100 +117,60 @@ func mkImages(t *testing.T, dir string, n int) {
 }
 
 func TestDetectGamesDir(t *testing.T) {
-	// home : dossier HOME de test, sans liens (EvalSymlinks) ; nouveau pour chaque cas.
-	newHome := func(t *testing.T) string {
-		h, err := filepath.EvalSymlinks(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
-		return h
+	// images : dossiers sous roms/ et leur nombre d'images ; want : relatif à roms/.
+	cases := []struct {
+		name   string
+		images map[string]int
+		want   string
+	}{
+		{"le dossier le plus garni gagne", map[string]int{"a": 2, "b": 3}, "b"},
+		{"égalité : ordre alphabétique", map[string]int{"b": 1, "a": 1}, "a"},
+		{"images dans le dossier roms lui-même", map[string]int{"": 2, "a": 1}, ""},
+		{"aucune image : win", map[string]int{"psx": 0, "win": 0}, "win"},
+		{"aucune image ni win : le dossier roms", map[string]int{"psx": 0}, ""},
+		{"dossier caché ignoré", map[string]int{".cache/x": 5, "visible": 1}, "visible"},
+		{"3 niveaux au plus", map[string]int{"a/b/c/d": 5, "a/b/c": 1}, "a/b/c"},
 	}
-	t.Run("le dossier le plus garni gagne", func(t *testing.T) {
-		home := newHome(t)
-		mkImages(t, filepath.Join(home, "A"), 2)
-		mkImages(t, filepath.Join(home, "B"), 3)
-		if got := detectGamesDir(home, nil); got != filepath.Join(home, "B") {
-			t.Errorf("détecté %s", got)
-		}
-	})
-	t.Run("égalité : Games/non-steam", func(t *testing.T) {
-		home := newHome(t)
-		mkImages(t, filepath.Join(home, "Alpha"), 2)
-		mkImages(t, filepath.Join(home, "Games", "non-steam"), 2)
-		if got := detectGamesDir(home, nil); got != filepath.Join(home, "Games", "non-steam") {
-			t.Errorf("détecté %s", got)
-		}
-	})
-	t.Run("égalité sans Games/non-steam : ordre alphabétique", func(t *testing.T) {
-		home := newHome(t)
-		mkImages(t, filepath.Join(home, "Beta"), 1)
-		mkImages(t, filepath.Join(home, "Alpha"), 1)
-		if got := detectGamesDir(home, nil); got != filepath.Join(home, "Alpha") {
-			t.Errorf("détecté %s", got)
-		}
-	})
-	t.Run("aucune image : HOME/Games/non-steam", func(t *testing.T) {
-		home := newHome(t)
-		mkImages(t, filepath.Join(home, "Vide"), 0)
-		if got := detectGamesDir(home, nil); got != filepath.Join(home, "Games", "non-steam") {
-			t.Errorf("détecté %s", got)
-		}
-	})
-	t.Run("dossier caché ignoré", func(t *testing.T) {
-		home := newHome(t)
-		mkImages(t, filepath.Join(home, ".cache", "x"), 5)
-		mkImages(t, filepath.Join(home, "Visible"), 1)
-		if got := detectGamesDir(home, nil); got != filepath.Join(home, "Visible") {
-			t.Errorf("détecté %s", got)
-		}
-	})
-	t.Run("lien symbolique non suivi", func(t *testing.T) {
-		home := newHome(t)
-		outside := newHome(t)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			roms := realTempDir(t)
+			for d, n := range c.images {
+				mkImages(t, filepath.Join(roms, d), n)
+			}
+			if got := detectGamesDir([]string{roms}); got != filepath.Join(roms, c.want) {
+				t.Errorf("détecté %s", got)
+			}
+		})
+	}
+	t.Run("lien symbolique non suivi, sauf le dossier roms", func(t *testing.T) {
+		roms, outside := realTempDir(t), realTempDir(t)
 		mkImages(t, outside, 5)
-		if err := os.Symlink(outside, filepath.Join(home, "lien")); err != nil {
-			t.Fatal(err)
+		mkImages(t, filepath.Join(roms, "reel"), 1)
+		link := filepath.Join(realTempDir(t), "roms")
+		for target, l := range map[string]string{outside: filepath.Join(roms, "lien"), roms: link} {
+			if err := os.Symlink(target, l); err != nil {
+				t.Fatal(err)
+			}
 		}
-		mkImages(t, filepath.Join(home, "Reel"), 1)
-		if got := detectGamesDir(home, nil); got != filepath.Join(home, "Reel") {
-			t.Errorf("détecté %s (le lien ou sa cible ont été suivis)", got)
-		}
-	})
-	t.Run("profondeur : 4 niveaux sous HOME au plus", func(t *testing.T) {
-		home := newHome(t)
-		mkImages(t, filepath.Join(home, "a", "b", "c", "d", "e"), 5)
-		mkImages(t, filepath.Join(home, "Reel"), 1)
-		if got := detectGamesDir(home, nil); got != filepath.Join(home, "Reel") {
+		if got := detectGamesDir([]string{link}); got != filepath.Join(roms, "reel") {
 			t.Errorf("détecté %s", got)
 		}
 	})
-	t.Run("dossier roms hors HOME ignoré", func(t *testing.T) {
-		home := newHome(t)
-		roms := newHome(t)
-		mkImages(t, roms, 5)
-		mkImages(t, filepath.Join(home, "Reel"), 1)
-		if got := detectGamesDir(home, []string{roms}); got != filepath.Join(home, "Reel") {
+	t.Run("dossier roms absent ou racine du système : rien", func(t *testing.T) {
+		if got := detectGamesDir([]string{"/", filepath.Join(t.TempDir(), "absent")}); got != "" {
 			t.Errorf("détecté %s", got)
 		}
 	})
-	t.Run("dossier roms sous HOME au-delà de 4 niveaux pris en compte", func(t *testing.T) {
-		home := newHome(t)
-		roms := filepath.Join(home, "r", "s", "t", "u", "v")
-		mkImages(t, filepath.Join(roms, "x"), 3)
-		mkImages(t, filepath.Join(home, "Reel"), 1)
-		if got := detectGamesDir(home, []string{roms}); got != filepath.Join(roms, "x") {
-			t.Errorf("détecté %s", got)
-		}
-	})
-	t.Run("roms : 3 niveaux sous le dossier roms au plus", func(t *testing.T) {
-		home := newHome(t)
-		roms := filepath.Join(home, "r", "s", "t", "u", "v")
-		mkImages(t, filepath.Join(roms, "a", "b", "c", "d"), 5)
-		mkImages(t, filepath.Join(home, "Reel"), 1)
-		if got := detectGamesDir(home, []string{roms}); got != filepath.Join(home, "Reel") {
-			t.Errorf("détecté %s", got)
-		}
-	})
+}
+
+// realTempDir : dossier temporaire, liens résolus.
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	d, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
 }
 
 func TestGamesDirPost(t *testing.T) {
@@ -208,9 +180,6 @@ func TestGamesDirPost(t *testing.T) {
 	if cfg.GamesDir != sub {
 		t.Errorf("choix non persisté : %q, attendu %q", cfg.GamesDir, sub)
 	}
-	if g.s.cfg.GamesDir != sub {
-		t.Errorf("config en mémoire : %q", g.s.cfg.GamesDir)
-	}
 	rec := g.req("GET", "/v1/info", nil, nil)
 	info := decodeGames(t, rec)
 	if info["games_dir"] != sub || info["games_dir_set"] != true {
@@ -218,11 +187,15 @@ func TestGamesDirPost(t *testing.T) {
 	}
 
 	outside := t.TempDir()
-	link := filepath.Join(g.home, "lien")
+	link := filepath.Join(g.home, "roms", "lien")
 	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{"/usr/local", outside, link, g.home, "Relatif"} {
+	homeDir := filepath.Join(g.home, "Games") // sous HOME, mais pas dans un dossier roms
+	if err := os.MkdirAll(homeDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"/usr/local", outside, link, g.home, homeDir, "Relatif"} {
 		body, _ := json.Marshal(map[string]string{"dir": dir})
 		if rec := g.req("POST", "/v1/games/dir", body, nil); rec.Code != http.StatusBadRequest {
 			t.Errorf("POST %q : code %d, attendu 400 (%s)", dir, rec.Code, rec.Body.String())
@@ -427,26 +400,32 @@ func TestGamesDelete(t *testing.T) {
 	}
 }
 
-// TestGamesFirstSendCreatesDir : sans choix manuel ni image détectée, le premier envoi crée
-// HOME/Games/non-steam.
-func TestGamesFirstSendCreatesDir(t *testing.T) {
+// TestGamesFirstSendCreatesDir : sans choix manuel ni image, l'installation va dans roms/win ; ce
+// dossier supprimé, dans roms/ : aucun dossier n'est créé.
+func TestGamesFirstSend(t *testing.T) {
 	g := newGamesRig(t)
 	// L'image de roms/ de la fixture fait de roms/win le dossier détecté : on la retire.
 	if err := os.Remove(filepath.Join(g.home, "roms", "win", "Jeu.wsquashfs")); err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(g.home, "Games", "non-steam")
+	want := filepath.Join(g.home, "roms", "win")
 	rec := g.req("GET", "/v1/games/list", nil, nil)
 	list := decodeGames(t, rec)
 	if list["dir"] != want || list["set"] != false || len(list["games"].([]any)) != 0 {
 		t.Fatalf("liste sans dossier : %v", list)
 	}
+	if err := os.RemoveAll(want); err != nil {
+		t.Fatal(err)
+	}
 	image := []byte("hsqs-premier")
 	if rec := g.putPart("Premier.wsquashfs", 0, int64(len(image)), image); rec.Code != http.StatusOK {
 		t.Fatalf("premier envoi : %d %s", rec.Code, rec.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(want, "Premier.wsquashfs.part")); err != nil {
-		t.Errorf("dossier ou .part absent : %v", err)
+	if _, err := os.Stat(filepath.Join(g.home, "roms", "Premier.wsquashfs.part")); err != nil {
+		t.Errorf(".part absent : %v", err)
+	}
+	if isDirPath(want) {
+		t.Error("roms/win recréé")
 	}
 	if rec := g.commit("Premier.wsquashfs", int64(len(image)), sumHex(image)); rec.Code != http.StatusOK {
 		t.Errorf("commit : %d %s", rec.Code, rec.Body.String())
@@ -488,4 +467,170 @@ func TestGamesListFolders(t *testing.T) {
 	if strings.Join(names, "|") != "Autre.PC|Jeu Dossier.pc" {
 		t.Errorf("dossiers = %v", names)
 	}
+}
+
+// TestGamesRomsSeulement : les installations vont dans le dossier roms déclaré, même hors de HOME
+// (ludothèque montée ailleurs), et nulle part ailleurs ; dossier roms absent (partage non monté) :
+// refus, rien n'est créé à sa place.
+func TestGamesRomsSeulement(t *testing.T) {
+	g := newGamesRig(t)
+	base := realTempDir(t)
+	roms, other := filepath.Join(base, "roms"), filepath.Join(base, "autre")
+	win := filepath.Join(roms, "win")
+	mkImages(t, win, 3)
+	mkImages(t, other, 1)
+	if err := os.Symlink(other, filepath.Join(roms, "sortie")); err != nil {
+		t.Fatal(err)
+	}
+	g.config([]string{roms}, "")
+
+	rec := g.req("GET", "/v1/games/list", nil, nil)
+	if rec.Code != http.StatusOK || decodeGames(t, rec)["dir"] != win {
+		t.Fatalf("liste : %d %s", rec.Code, rec.Body.String())
+	}
+	image := []byte("hsqs-hors-home")
+	if rec := g.putPart("Neuf.wsquashfs", 0, int64(len(image)), image); rec.Code != http.StatusOK {
+		t.Fatalf("envoi : %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := g.commit("Neuf.wsquashfs", int64(len(image)), sumHex(image)); rec.Code != http.StatusOK {
+		t.Fatalf("commit : %d %s", rec.Code, rec.Body.String())
+	}
+	if _, ok := regularSize(filepath.Join(win, "Neuf.wsquashfs")); !ok {
+		t.Fatal("image non installée dans le dossier roms")
+	}
+
+	post := func(dir string) int {
+		body, _ := json.Marshal(map[string]string{"dir": dir})
+		return g.req("POST", "/v1/games/dir", body, nil).Code
+	}
+	for _, dir := range []string{other, base, filepath.Join(roms, "sortie"), filepath.Join(roms, "..", "autre")} {
+		if code := post(dir); code != http.StatusBadRequest {
+			t.Errorf("POST %s : %d, attendu 400", dir, code)
+		}
+	}
+	if code := post(win); code != http.StatusOK {
+		t.Errorf("POST %s : %d, attendu 200", win, code)
+	}
+	// Racine déclarée : n'ouvre pas tout le système.
+	g.config([]string{"/"}, "")
+	if code := post(other); code != http.StatusBadRequest {
+		t.Errorf("roms = / : POST %s : %d, attendu 400", other, code)
+	}
+	// Partage démonté après la détection : refus, et rien d'écrit au point de montage.
+	absent := filepath.Join(base, "non-monte")
+	g.config([]string{absent}, filepath.Join(absent, "win"))
+	if rec := g.putPart("Autre.wsquashfs", 0, 4, []byte("hsqs")); rec.Code != http.StatusBadRequest {
+		t.Errorf("roms absent : %d %s", rec.Code, rec.Body.String())
+	}
+	if isDirPath(absent) {
+		t.Error("dossier créé à la place du partage")
+	}
+}
+
+// TestGamesDetectionEnArrierePlan : une recherche lente (ludothèque sur un NAS) ne retient ni
+// /v1/info ni les autres requêtes, et une seule tourne à la fois.
+func TestGamesDetectionEnArrierePlan(t *testing.T) {
+	g := newGamesRig(t)
+	oldDetect, oldWait := gamesDetect, gamesInfoWait
+	t.Cleanup(func() { gamesDetect, gamesInfoWait = oldDetect, oldWait })
+	gamesInfoWait = 10 * time.Millisecond
+	var calls atomic.Int32
+	release := make(chan string)
+	gamesDetect = func([]string) string { calls.Add(1); return <-release }
+	win := filepath.Join(g.home, "roms", "win")
+
+	infoDir := func() any {
+		t.Helper()
+		start := time.Now()
+		rec := g.req("GET", "/v1/info", nil, nil)
+		if d := time.Since(start); d > 2*time.Second {
+			t.Fatalf("/v1/info retenu %s par la recherche", d)
+		}
+		if rec.Code != http.StatusOK {
+			t.Fatalf("/v1/info : %d", rec.Code)
+		}
+		return decodeGames(t, rec)["games_dir"]
+	}
+	if got := infoDir(); got != "" {
+		t.Fatalf("dossier annoncé avant la fin de la recherche : %v", got)
+	}
+	// La liste a besoin du dossier : elle attend la même recherche.
+	list := make(chan any, 1)
+	go func() { list <- decodeGames(t, g.req("GET", "/v1/games/list", nil, nil))["dir"] }()
+	infoDir()
+	release <- win
+	if got := <-list; got != win {
+		t.Fatalf("liste : %v, attendu %s", got, win)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("%d recherches, attendu 1", n)
+	}
+}
+
+// TestGamesRechercheSurEvenement : le dossier trouvé sert sans limite de durée ; la recherche ne
+// repart que si les dossiers déclarés changent, si le dossier a disparu, ou si la liste est demandée
+// alors qu'il est vide.
+func TestGamesRechercheSurEvenement(t *testing.T) {
+	g := newGamesRig(t)
+	oldDetect := gamesDetect
+	t.Cleanup(func() { gamesDetect = oldDetect })
+	var calls atomic.Int32
+	gamesDetect = func(roms []string) string { calls.Add(1); return oldDetect(roms) }
+	base := realTempDir(t)
+	roms := filepath.Join(base, "roms")
+	a, b := filepath.Join(roms, "a"), filepath.Join(roms, "b")
+	mkImages(t, a, 2)
+	mkImages(t, b, 1)
+	g.config([]string{roms}, "")
+
+	check := func(step, route, want string, searches int32) {
+		t.Helper()
+		key := "dir"
+		if route == "/v1/info" {
+			key = "games_dir"
+		}
+		calls.Store(0)
+		rec := g.req("GET", route, nil, nil)
+		if got := decodeGames(t, rec)[key]; got != want {
+			t.Errorf("%s : dossier %v, attendu %s", step, got, want)
+		}
+		if n := calls.Load(); n != searches {
+			t.Errorf("%s : %d recherches, attendu %d", step, n, searches)
+		}
+	}
+	check("démarrage", "/v1/games/list", a, 1)
+	g.s.gamesMu.Lock()
+	g.s.gamesDetectedAt = time.Now().Add(-1000 * time.Hour)
+	g.s.gamesMu.Unlock()
+	check("résultat ancien", "/v1/games/list", a, 0)
+	check("résultat ancien", "/v1/info", a, 0)
+
+	// Désinstallations : le dossier ne change pas en cours de route, même si un autre a plus d'images.
+	if rec := g.req("DELETE", "/v1/games/file?name=jeu.wsquashfs", nil, nil); rec.Code != http.StatusOK {
+		t.Fatalf("suppression : %d", rec.Code)
+	}
+	mkImages(t, b, 3)
+	check("après une désinstallation", "/v1/games/list", a, 0)
+
+	if err := os.RemoveAll(a); err != nil {
+		t.Fatal(err)
+	}
+	check("dossier disparu", "/v1/info", b, 1)
+
+	vide := filepath.Join(base, "vide")
+	mkImages(t, filepath.Join(vide, "win"), 0)
+	g.config([]string{vide}, "")
+	check("autre dossier déclaré", "/v1/games/list", filepath.Join(vide, "win"), 1)
+	check("dossier vide, état de la machine", "/v1/info", filepath.Join(vide, "win"), 0)
+	// Envoi en cours dans le dossier vide : il n'est pas abandonné pour un autre.
+	part := filepath.Join(vide, "win", "Neuf.wsquashfs.part")
+	if err := os.WriteFile(part, []byte("hsqs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mkImages(t, filepath.Join(vide, "pc"), 1)
+	check("envoi en cours", "/v1/games/list", filepath.Join(vide, "win"), 0)
+	if err := os.Remove(part); err != nil {
+		t.Fatal(err)
+	}
+	check("images arrivées ailleurs", "/v1/games/list", filepath.Join(vide, "pc"), 1)
 }

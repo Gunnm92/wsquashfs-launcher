@@ -545,6 +545,7 @@ func pathExists(p string) bool {
 // ── Point d'entrée (section 10) ────────────────────────────────────────
 
 const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstall] [proton-cachyos] [ge-proton] [umu] [optiscaler] [gxvk] [help]
+        wsquashfs-launcher --setup roms [DOSSIER]...
 
   --setup            installe wsquashfs-launcher et ce dont il a besoin
                      (paquets système, runners Wine et Proton, DXVK, VKD3D,
@@ -571,6 +572,9 @@ const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstal
   gxvk               installe ou met à jour seulement GXVK (jeux 3dfx Glide en
                      Vulkan, release GitHub, somme SHA-256 vérifiée), activé jeu
                      par jeu par GXVK=1
+  roms DOSSIER...    déclare les seuls dossiers où l'agent installe des jeux, à
+                     la place des précédents (effet immédiat) ; sans dossier,
+                     les affiche. Seul sur la ligne : rien n'est installé
   help               cette aide
 
 Distributions prises en charge pour les paquets système :
@@ -698,7 +702,7 @@ func Run(args []string, e Env) int {
 		case "help":
 			action = "help"
 		default:
-			ui.Error("Option inconnue pour --setup : " + a + " (yes, dry-run, uninstall, proton-cachyos, ge-proton, umu, optiscaler, gxvk, help)")
+			ui.Error("Option inconnue pour --setup : " + a + " (yes, dry-run, uninstall, proton-cachyos, ge-proton, umu, optiscaler, gxvk, help, ou roms DOSSIER seul)")
 			ui.Help(setupUsage)
 			return 1
 		}

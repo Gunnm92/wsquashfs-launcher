@@ -149,23 +149,27 @@ Toutes les routes sauf `POST /v1/pair` exigent un jeton de machine associée (40
 wsquashfs-manager installe une image `.wsquashfs` sur la machine de jeu et la désinstalle, par
 ces routes (`internal/agent/games.go`). Toutes exigent le jeton ; aucune ne sort du dossier d'installation.
 
-**Règle HOME** : le dossier d'installation est toujours un sous-dossier strict de HOME, une fois
-les liens symboliques résolus (`filepath.EvalSymlinks` sur le dossier et sur HOME, puis
-comparaison de préfixe avec séparateur). Hors de HOME (`/usr/local`, carte SD, lien qui sort) :
-400. L'agent n'écrit que sous HOME.
+**Dossier autorisé** : l'agent n'installe que dans un dossier `roms` déclaré dans `agent.json`, ou l'un
+de ses sous-dossiers, une fois les liens symboliques résolus (`filepath.EvalSymlinks`, puis comparaison
+de préfixe avec séparateur). Partout ailleurs, HOME compris : 400. Un dossier déclaré mais absent
+(partage non monté) et la racine `/` sont écartés. Les dossiers `roms` ne se déclarent que sur la
+machine (`--setup roms DOSSIER...`, ou `--pair roms DIR` pendant l'association) : aucune route ne les change.
+L'agent relit ce réglage à chaque demande : pas de redémarrage. `--setup roms` sans dossier les affiche.
 
 **Dossier d'installation** : `games_dir` dans `agent.json` (choix manuel, défini par
-`POST /v1/games/dir`) ; vide, il est détecté. Détection : parmi les dossiers sous HOME (4 niveaux
-au plus) et ceux de `roms/` situés sous HOME (le dossier roms et 3 niveaux en dessous), sans suivre
-les liens et en ignorant les dossiers cachés, celui qui contient directement le plus de fichiers
-`.wsquashfs` ; à égalité, celui qui finit par `Games/non-steam`, sinon le premier par ordre
-alphabétique ; sans image, `HOME/Games/non-steam`. Le résultat est gardé 10 minutes. Le dossier est créé
-au premier envoi.
+`POST /v1/games/dir`) ; vide, il est détecté : parmi les dossiers `roms` et leurs sous-dossiers
+(3 niveaux), sans suivre les liens et en ignorant les dossiers cachés, celui qui contient directement
+le plus de fichiers `.wsquashfs` ; à égalité, le premier par ordre alphabétique ; sans image, `win/` du
+premier dossier `roms` s'il existe, sinon ce dossier. Le résultat est gardé sans limite de durée ;
+la recherche ne repart qu'à un événement : démarrage de l'agent, dossiers `roms` changés, retour à la
+détection, dossier trouvé disparu, ou `GET /v1/games/list` quand il n'a ni image ni envoi en cours.
+Elle tourne à part, une à la fois : les routes `/v1/games/*` l'attendent, et `GET /v1/info` rend
+`games_dir` vide après 1 s d'attente. L'agent ne crée aucun dossier.
 
 | Route | Rôle |
 |---|---|
 | `GET /v1/games/list` | `{dir, set, free, games: [{name, size, mtime}], parts: [{name, size}], folders: [{name, mtime}]}` : images installées, envois en cours (`.wsquashfs.part`) et, depuis l'agent 14, dossiers de jeu `*.pc` (nom et date, contenu non parcouru) ; `free` en octets (dossier absent : espace du premier parent existant, listes vides) |
-| `POST /v1/games/dir` `{dir}` | choisit le dossier (absolu, existant, sous HOME : 400 sinon) ; `{"dir": ""}` revient à la détection. Réponse `{dir, set}` |
+| `POST /v1/games/dir` `{dir}` | choisit le dossier (absolu, existant, dans un dossier `roms` : 400 sinon) ; `{"dir": ""}` revient à la détection. Réponse `{dir, set}` |
 | `GET /v1/games/part?name=` | `{part_size, installed, size}` : taille de l'envoi en cours (0 sans envoi), image installée ou non et sa taille |
 | `PUT /v1/games/file?name=&offset=` | en-tête `X-Wsq-Total-Size` (taille totale de l'image). Ajoute le corps au `<nom>.part`. Réponse `{part_size}`. 409 `{detail: "décalage", part_size}` si `offset` n'est pas la taille reçue (reprendre là) ; 409 `déjà installé` ; 409 `envoi en cours` (un envoi à la fois par nom) ; 507 `{detail: "espace insuffisant", free}` si l'espace ne couvre pas le reste plus 1 Gio ; 413 si le corps dépasse le total |
 | `POST /v1/games/commit` `{name, size, sha256}` | valide le `.part` : 404 sans envoi, 409 `{detail: "taille", part_size}` si la taille diffère, 422 `empreinte incorrecte, envoi à refaire` (le `.part` est supprimé), 409 `déjà installé`, sinon renommage en image installée. Réponse `{name, size}` |

@@ -51,6 +51,9 @@ Machines et wsquashfs-manager :
   wsquashfs-launcher --tray  |  --tray stop  |  --tray on | off
         Icône de zone de notification en arrière-plan, qui lance aussi
         l'agent ; l'arrête ; la lance à l'ouverture de session (on) ou plus (off).
+  wsquashfs-launcher --setup roms <dossier>...
+        Déclare les dossiers où le manager peut installer des jeux, à la
+        place des précédents ; sans dossier, les affiche.
 
 Installation :
   wsquashfs-launcher --doctor

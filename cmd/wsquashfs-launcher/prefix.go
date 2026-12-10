@@ -547,12 +547,12 @@ func configureGpuEnv() {
 		os.Setenv("DISABLE_DXVK_NVAPI_VKREFLEX", "1")
 	}
 	if launch.hasNvidia == "1" {
-		nvDir := shaderDir + "/nvidia"
+		nvDir := nvidiaCacheDir()
 		_ = os.MkdirAll(nvDir, 0o755)
 		chownToTarget(nvDir)
 		os.Setenv("__GL_SHADER_DISK_CACHE_PATH", nvDir)
 		os.Setenv("__GL_SHADER_DISK_CACHE_SIZE", "2147483648")
-		os.Setenv("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1")
+		os.Setenv("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1") // taille bornée par trimNvidiaCache
 	}
 }
 

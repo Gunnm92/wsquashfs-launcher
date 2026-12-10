@@ -51,6 +51,10 @@ func run(args []string) int {
 		ui.Help(usageText)
 		return 0
 	case "setup":
+		// Dossiers roms de l'agent : un réglage seul, rien n'est installé.
+		if len(opts.cmdArgs) > 0 && opts.cmdArgs[0] == "roms" {
+			return agentSrv().SetupRoms(opts.cmdArgs[1:])
+		}
 		return setup.Run(opts.cmdArgs, setup.Env{
 			AgentDir:         agentSrv().Dir(),
 			TrayAutostart:    trayAutostartPath(),

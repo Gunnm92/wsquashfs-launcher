@@ -168,7 +168,10 @@ func completeWords(args []string, cur string) []string {
 			return []string{"off", "on", "stop"}
 		}
 	case "--setup":
-		return []string{"dry-run", "ge-proton", "gxvk", "help", "optiscaler", "proton-cachyos", "umu", "uninstall", "yes"}
+		if len(rest) > 0 && rest[0] == "roms" {
+			return nil
+		}
+		return []string{"dry-run", "ge-proton", "gxvk", "help", "optiscaler", "proton-cachyos", "roms", "umu", "uninstall", "yes"}
 	case "--trial":
 		if len(rest) >= 1 && rest[len(rest)-1] != "session" && rest[len(rest)-1] != "screenshot" {
 			return []string{"screenshot", "session"}

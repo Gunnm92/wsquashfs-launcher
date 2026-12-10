@@ -158,7 +158,7 @@ type Machine struct {
 // agentDefaultRoms : premier dossier roms/ usuel qui existe.
 func agentDefaultRoms() string {
 	home := os.Getenv("HOME")
-	for _, d := range []string{"/userdata/roms", filepath.Join(home, "roms"), "/config/userdata/roms", filepath.Join(home, "games/Batocera/roms")} {
+	for _, d := range []string{"/userdata/roms", filepath.Join(home, "roms"), "/config/userdata/roms", filepath.Join(home, "Games")} {
 		if st, err := os.Stat(d); err == nil && st.IsDir() {
 			return d
 		}

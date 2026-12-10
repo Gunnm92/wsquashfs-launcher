@@ -1,5 +1,31 @@
 # Done
 
+## TASK-022: Cache de shaders NVIDIA : taille bornée
+**Priority:** P2
+**Updated:** 2026-12-10 21:49
+
+`__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1` : le pilote ne nettoie jamais, 27 Go sur SteamBox.
+
+### Plan
+
+- shadercache.go : au-delà de 20 Gio, les caches d'application les plus anciennement écrits sont retirés, jamais ceux des 14 derniers jours ; à la fin d'une partie (NVIDIA) et à `--clean`.
+- Essayé sur une copie factice du cache de SteamBox : 27,2 → 20 Go, 6 caches retirés, les deux gros récents gardés.
+
+---
+## TASK-021: Agent : dossiers de jeux hors de HOME acceptés, recherche sans bloquer les requêtes
+**Priority:** P1
+**Updated:** 2026-12-10 21:49
+
+Depuis le passage de SteamBox à `/userdata`, `GET /v1/games/list` répond 400 : le dossier d'installation doit être sous HOME, et la ludothèque n'y est plus. La recherche du dossier (toutes les 10 min) se fait pendant une requête, verrou tenu : 12 % des `/v1/info` au-dessus d'une seconde, jusqu'à 7 min avec la ludothèque du NAS.
+
+### Plan
+
+- L'agent n'installe que dans un dossier `roms` déclaré en local ; dossier absent : refus, rien n'est créé.
+- Recherche du dossier à part, sans verrou ni minuterie : elle ne repart qu'à un événement (démarrage, roms changés, dossier disparu, liste demandée sur un dossier vide).
+- `--setup roms DOSSIER...`, appliqué sans redémarrer.
+- Contrat et aide du manager à jour. Deck à vérifier quand il sera allumé.
+
+---
 ## TASK-020: Icône : aucun signal D-Bus au repos, reprise après la perte du bus
 **Priority:** P1
 **Updated:** 2026-12-10 21:05

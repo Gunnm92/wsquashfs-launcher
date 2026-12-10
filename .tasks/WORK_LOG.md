@@ -13,6 +13,19 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-022 — 2026-12-10
+**What:** Cache de shaders NVIDIA limité à 20 Gio, à la fin d'une partie et à `--clean`.
+**Decisions:** Rien n'est retiré de ce qui a servi dans les 14 derniers jours.
+
+---
+
+## TASK-021 — 2026-12-10
+**What:** L'agent n'installe que dans les dossiers roms déclarés (`--setup roms`), et la recherche du dossier ne bloque plus ses réponses.
+**Decisions:** HOME refusé ; événements au lieu d'une minuterie ; pas de recherche après une désinstallation (le dossier changerait au milieu d'un lot).
+**Outcome:** Dossier roms du Deck à vérifier.
+
+---
+
 ## TASK-020 — 2026-12-10
 **What:** L'icône n'envoie plus rien sur D-Bus au repos et revient seule après la perte du bus.
 **Decisions:** Relance par exec plutôt que reconnexion (systray ne sait pas se reconnecter).

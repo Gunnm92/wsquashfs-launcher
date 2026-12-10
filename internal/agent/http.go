@@ -37,12 +37,14 @@ type service struct {
 	docAt     time.Time
 	pairMu    sync.Mutex // POST /v1/pair : un code consommé à la fois
 	syncCfgMu sync.Mutex // sync.json : déclarations de dossiers et du manager (PUT/DELETE /v1/saves/dirs, PUT /v1/saves/manager)
-	// Installation des images (games.go) : dossier détecté (cache de 10 min), envois en
-	// cours par nom. gamesMu protège aussi cfg.GamesDir.
-	gamesMu          sync.Mutex
-	gamesDetectedDir string
-	gamesDetectedAt  time.Time
-	uploads          map[string]bool
+	// Installation des images (games.go) : dossier détecté (gamesDetected ; gamesDetecting : fermé à la
+	// fin de la recherche en cours, nil sans recherche), envois en cours par nom.
+	gamesMu           sync.Mutex
+	gamesDetectedDir  string
+	gamesDetectedRoms []string // dossiers roms déclarés au moment de la recherche
+	gamesDetectedAt   time.Time
+	gamesDetecting    chan struct{}
+	uploads           map[string]bool
 }
 
 func (s *Server) newService(cfg Config, logOn bool) *service {
@@ -163,7 +165,10 @@ func writeDetail(w http.ResponseWriter, code int, detail string) {
 
 func (s *service) info(w http.ResponseWriter, r *http.Request) {
 	host, _ := os.Hostname()
-	gamesDir, gamesSet, _, _ := s.gamesDir()
+	// "" tant que la première recherche du dossier dure : l'état de la machine n'attend pas le NAS.
+	ctx, cancel := context.WithTimeout(r.Context(), gamesInfoWait)
+	defer cancel()
+	gamesDir, gamesSet, _, _ := s.gamesDir(ctx)
 	// manager : empreinte du manager déclaré ("" sans déclaration) ; manager_ui : adresse de son
 	// interface reçue avec la déclaration ("" : inconnue, le manager se redéclare) ; auto : synchro
 	// automatique avec le manager.
@@ -177,7 +182,7 @@ func (s *service) info(w http.ResponseWriter, r *http.Request) {
 		"host":            host,
 		"user":            agentOwner(),
 		"launcher":        s.env.Exe(),
-		"roms":            s.cfg.Roms,
+		"roms":            loadConfig().Roms,
 		"session_process": s.cfg.Session,
 		"os":              osID("/etc/os-release"),
 		"games_dir":       gamesDir,
@@ -241,7 +246,7 @@ func (s *service) resolveImage(rel string) (string, int, string) {
 	if !strings.HasSuffix(rel, ".wsquashfs") {
 		return "", http.StatusBadRequest, "pas une image .wsquashfs"
 	}
-	for _, root := range s.cfg.Roms {
+	for _, root := range loadConfig().Roms {
 		realRoot, err := filepath.EvalSymlinks(root)
 		if err != nil {
 			continue

@@ -2,15 +2,18 @@ package agent
 
 // Installation des images .wsquashfs par wsquashfs-manager (routes /v1/games/*, http.go).
 // L'image est envoyée par morceaux reprenables : PUT avec offset = taille déjà reçue (fichier
-// « <nom>.part »), puis POST commit qui vérifie l'empreinte et renomme. Le dossier d'installation
-// est toujours sous HOME, liens symboliques résolus : l'agent n'écrit jamais ailleurs.
+// « <nom>.part »), puis POST commit qui vérifie l'empreinte et renomme. Le dossier d'installation est
+// toujours un dossier roms déclaré sur cette machine (agent.json) ou l'un de ses sous-dossiers, liens
+// symboliques résolus : l'agent n'installe jamais ailleurs.
 
 import (
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -26,7 +29,6 @@ import (
 )
 
 const (
-	gamesDetectTTL  = 10 * time.Minute
 	gamesFreeMargin = 1 << 30 // espace libre gardé après l'image : 1 Gio
 	gamesExt        = ".wsquashfs"
 	gamesPartExt    = ".wsquashfs.part"
@@ -34,62 +36,47 @@ const (
 	gamesPutTimeout = 10 * time.Minute // délai de lecture d'un envoi (ReadTimeout de l'agent : 60 s)
 )
 
-// gamesRealPath : chemin sans liens symboliques, ou nettoyé si la résolution échoue.
-func gamesRealPath(p string) string {
-	if real, err := filepath.EvalSymlinks(p); err == nil {
-		return real
+// gamesRoots : dossiers roms déclarés qui existent, liens résolus. Un dossier absent (disque ou partage
+// non monté) est écarté : rien n'est écrit à sa place. La racine du système aussi : elle ouvrirait tout
+// le disque. Les dossiers roms ne changent que par une commande locale (--setup roms, --pair roms).
+func gamesRoots(roms []string) []string {
+	var out []string
+	for _, root := range roms {
+		if real, err := filepath.EvalSymlinks(root); err == nil && filepath.IsAbs(real) && real != "/" && isDirPath(real) {
+			out = append(out, real)
+		}
 	}
-	return filepath.Clean(p)
+	return out
 }
 
-// gamesDirCheck : dossier choisi (absolu, existant, sous HOME après résolution des liens).
-// Retourne le chemin réel.
-func gamesDirCheck(dir string) (string, int, string) {
+// gamesRefused : message d'un dossier refusé (400).
+func gamesRefused(dir string, roms []string) string {
+	return "dossier hors des dossiers roms de l'agent : " + dir + " (déclarés : " + strings.Join(roms, ", ") + ")"
+}
+
+// gamesDirCheck : dossier choisi (absolu, existant, dans un dossier roms déclaré après résolution des
+// liens). Retourne le chemin réel.
+func gamesDirCheck(dir string, roms []string) (string, int, string) {
 	if !filepath.IsAbs(dir) {
 		return "", http.StatusBadRequest, "chemin absolu requis"
 	}
-	realHome, err := filetree.Home()
-	if err != nil {
-		return "", http.StatusInternalServerError, "HOME inaccessible"
-	}
-	real, err := filepath.EvalSymlinks(dir)
-	if err != nil {
+	if _, err := os.Stat(dir); err != nil {
 		return "", http.StatusBadRequest, "dossier introuvable : " + dir
 	}
-	if !isDirPath(real) {
+	if !isDirPath(dir) {
 		return "", http.StatusBadRequest, "pas un dossier : " + dir
 	}
-	if !filetree.StrictlyUnder(realHome, real) {
-		return "", http.StatusBadRequest, "le dossier doit être un sous-dossier de HOME (" + realHome + ")"
-	}
-	return real, 0, ""
+	return gamesVerify(dir, roms)
 }
 
-// gamesVerify : dossier prévu (qui peut ne pas encore exister), sous HOME (filetree.UnderHome) ;
-// code HTTP et message si refusé.
-func gamesVerify(dir string) (string, int, string) {
-	real, err := filetree.UnderHome(dir)
-	switch {
-	case errors.Is(err, filetree.ErrHomeInaccessible):
-		return "", http.StatusInternalServerError, err.Error()
-	case err != nil:
-		return "", http.StatusBadRequest, err.Error()
+// gamesVerify : dossier prévu (qui peut ne pas encore exister), dans un dossier roms déclaré ; code
+// HTTP et message si refusé.
+func gamesVerify(dir string, roms []string) (string, int, string) {
+	real, ok := filetree.UnderRoots(dir, gamesRoots(roms))
+	if !ok {
+		return "", http.StatusBadRequest, gamesRefused(dir, roms)
 	}
 	return real, 0, ""
-}
-
-// hiddenUnder : un composant de p, relatif à base, commence par « . ».
-func hiddenUnder(base, p string) bool {
-	rel, err := filepath.Rel(base, p)
-	if err != nil {
-		return true
-	}
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
-		if strings.HasPrefix(part, ".") {
-			return true
-		}
-	}
-	return false
 }
 
 // collectGameDirs : dir (profondeur depth) et ses sous-dossiers jusqu'à maxDepth. Les liens
@@ -125,80 +112,136 @@ func countGameImages(dir string) int {
 	return n
 }
 
-// detectGamesDir : dossier d'installation par défaut. Candidats : les dossiers sous home (4 niveaux
-// au plus), et les dossiers de roms situés sous home (le dossier roms et 3 niveaux en dessous). Le
-// candidat qui contient directement le plus d'images .wsquashfs gagne ; à égalité, celui qui finit par
-// Games/non-steam, sinon le premier par ordre alphabétique. Aucune image : home/Games/non-steam.
-// Les liens symboliques ne sont pas suivis (le dossier roms est résolu, puis doit être sous home) et les
-// dossiers cachés sont ignorés. home et les chemins retournés sont sans liens symboliques.
-func detectGamesDir(home string, roms []string) string {
-	realHome := gamesRealPath(home)
-	fallback := filepath.Join(realHome, "Games", "non-steam")
+// detectGamesDir : dossier d'installation par défaut : parmi les dossiers roms déclarés et leurs
+// sous-dossiers (3 niveaux au plus), celui qui contient directement le plus d'images .wsquashfs ; à
+// égalité, le premier par ordre alphabétique. Aucune image : win/ du premier dossier roms s'il existe,
+// sinon ce dossier lui-même. "" sans dossier roms utilisable. Les liens symboliques ne sont pas suivis
+// (sauf le dossier roms lui-même) et les dossiers cachés sont ignorés.
+func detectGamesDir(roms []string) string {
+	roots := gamesRoots(roms)
+	if len(roots) == 0 {
+		return ""
+	}
 	dirs := map[string]bool{}
-	if entries, err := os.ReadDir(realHome); err == nil {
-		for _, e := range entries {
-			if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-				collectGameDirs(filepath.Join(realHome, e.Name()), 1, 4, dirs)
-			}
-		}
+	for _, root := range roots {
+		collectGameDirs(root, 0, 3, dirs)
 	}
-	for _, root := range roms {
-		real, err := filepath.EvalSymlinks(root)
-		if err != nil || !filetree.StrictlyUnder(realHome, real) || hiddenUnder(realHome, real) {
-			continue
-		}
-		collectGameDirs(real, 0, 3, dirs)
+	best, bestN := roots[0], 0
+	if win := filepath.Join(roots[0], "win"); dirs[win] {
+		best = win
 	}
-	keys := make([]string, 0, len(dirs))
-	for d := range dirs {
-		keys = append(keys, d)
-	}
-	slices.Sort(keys)
-	preferred := func(d string) bool { return strings.HasSuffix(filepath.ToSlash(d), "/Games/non-steam") }
-	best, bestN := "", 0
-	for _, d := range keys {
-		n := countGameImages(d)
-		switch {
-		case n > bestN:
+	for _, d := range slices.Sorted(maps.Keys(dirs)) {
+		if n := countGameImages(d); n > bestN {
 			best, bestN = d, n
-		case n == bestN && n > 0 && preferred(d) && !preferred(best):
-			best = d
 		}
-	}
-	if bestN == 0 {
-		return fallback
 	}
 	return best
 }
 
-// gamesDetected : dossier détecté, mis en cache gamesDetectTTL (champ protégé par gamesMu).
-func (s *service) gamesDetected(realHome string) string {
-	s.gamesMu.Lock()
-	defer s.gamesMu.Unlock()
-	if s.gamesDetectedDir == "" || time.Since(s.gamesDetectedAt) > gamesDetectTTL {
-		s.gamesDetectedDir = detectGamesDir(realHome, s.cfg.Roms)
-		s.gamesDetectedAt = time.Now()
+// gamesDetect, gamesInfoWait : recherche du dossier, et attente de /v1/info quand aucun résultat
+// n'est encore connu. Variables : remplacées dans les tests.
+var (
+	gamesDetect   = detectGamesDir
+	gamesInfoWait = time.Second
+)
+
+// gamesDetected : dossier détecté. La recherche parcourt des dossiers qui peuvent être sur un NAS
+// (disques à réveiller, plusieurs minutes s'il est chargé) : elle tourne à part, une à la fois, sans
+// verrou, et son résultat sert sans limite de durée. Elle ne repart que sans résultat (démarrage,
+// gamesForget), après un changement des dossiers roms déclarés, ou si le dossier trouvé a disparu.
+// Attente jusqu'à la fin de ctx ("" alors).
+func (s *service) gamesDetected(ctx context.Context, roms []string) string {
+	known := func() (string, time.Time, bool) {
+		s.gamesMu.Lock()
+		defer s.gamesMu.Unlock()
+		return s.gamesDetectedDir, s.gamesDetectedAt, s.gamesDetectedDir != "" && slices.Equal(s.gamesDetectedRoms, roms)
 	}
-	return s.gamesDetectedDir
+	if dir, at, ok := known(); ok {
+		if isDirPath(dir) {
+			return dir
+		}
+		s.gamesForget(at)
+	}
+	for ctx.Err() == nil {
+		s.gamesMu.Lock()
+		if s.gamesDetectedDir != "" && slices.Equal(s.gamesDetectedRoms, roms) {
+			defer s.gamesMu.Unlock()
+			return s.gamesDetectedDir
+		}
+		if s.gamesDetecting == nil {
+			done := make(chan struct{})
+			s.gamesDetecting = done
+			go func() {
+				dir := gamesDetect(roms)
+				s.gamesMu.Lock()
+				s.gamesDetectedDir, s.gamesDetectedRoms, s.gamesDetectedAt = dir, roms, time.Now()
+				s.gamesDetecting = nil
+				s.gamesMu.Unlock()
+				close(done)
+			}()
+		}
+		running := s.gamesDetecting
+		s.gamesMu.Unlock()
+		select {
+		case <-running:
+		case <-ctx.Done():
+			return ""
+		}
+		if len(gamesRoots(roms)) == 0 { // dossier démonté pendant la recherche
+			return ""
+		}
+	}
+	return ""
 }
 
-// gamesDir : dossier d'installation effectif (absolu, sans liens, sous HOME). Le choix manuel
-// (games_dir) l'emporte s'il est valide, sinon la détection. set : choix manuel en vigueur.
-func (s *service) gamesDir() (dir string, set bool, code int, msg string) {
+// gamesForget : oublie le dossier détecté à l'instant at (un résultat plus récent est gardé) ; la
+// prochaine demande relance la recherche.
+func (s *service) gamesForget(at time.Time) {
 	s.gamesMu.Lock()
-	manual := s.cfg.GamesDir
-	s.gamesMu.Unlock()
-	if manual != "" {
-		if real, c, _ := gamesDirCheck(manual); c == 0 {
+	defer s.gamesMu.Unlock()
+	if !s.gamesDetectedAt.After(at) {
+		s.gamesDetectedDir = ""
+	}
+}
+
+// gamesDir : dossier d'installation effectif (absolu, sans liens, dans un dossier roms déclaré). Le
+// choix manuel (games_dir) l'emporte s'il est valide, sinon la détection, attendue jusqu'à la fin de
+// ctx. set : choix manuel en vigueur. agent.json est relu : --setup roms prend effet tout de suite.
+func (s *service) gamesDir(ctx context.Context) (dir string, set bool, code int, msg string) {
+	cfg := loadConfig()
+	if cfg.GamesDir != "" {
+		if real, c, _ := gamesDirCheck(cfg.GamesDir, cfg.Roms); c == 0 {
 			return real, true, 0, ""
 		}
 	}
-	realHome, err := filetree.Home()
-	if err != nil {
-		return "", false, http.StatusInternalServerError, "HOME inaccessible"
+	if len(gamesRoots(cfg.Roms)) == 0 {
+		return "", false, http.StatusBadRequest, "aucun dossier roms utilisable (déclarés : " + strings.Join(cfg.Roms, ", ") +
+			") : le déclarer sur la machine par wsquashfs-launcher --setup roms DOSSIER"
 	}
-	dir, code, msg = gamesVerify(s.gamesDetected(realHome))
+	detected := s.gamesDetected(ctx, cfg.Roms)
+	if detected == "" {
+		return "", false, http.StatusServiceUnavailable, "recherche du dossier des jeux en cours"
+	}
+	dir, code, msg = gamesVerify(detected, cfg.Roms)
 	return dir, false, code, msg
+}
+
+// gamesDirRefreshed : gamesDir pour la liste des jeux. Un dossier détecté avant cette demande et qui
+// n'a ni image ni envoi en cours est recherché de nouveau : des images ont pu arriver ailleurs.
+func (s *service) gamesDirRefreshed(ctx context.Context) (dir string, set bool, code int, msg string) {
+	asked := time.Now()
+	dir, set, code, msg = s.gamesDir(ctx)
+	if code != 0 || set || countGameImages(dir) > 0 || hasGamePart(dir) {
+		return dir, set, code, msg
+	}
+	s.gamesForget(asked)
+	return s.gamesDir(ctx)
+}
+
+// hasGamePart : dir contient un envoi à terminer (.part).
+func hasGamePart(dir string) bool {
+	entries, _ := os.ReadDir(dir)
+	return slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return strings.HasSuffix(e.Name(), gamesPartExt) })
 }
 
 // gamesFree : octets disponibles sur le système de fichiers de dir (ou de son plus proche ancêtre).
@@ -259,7 +302,7 @@ func (s *service) releaseUpload(name string) {
 
 // gamesList : GET /v1/games/list. Dossier absent : listes vides, espace du premier parent existant.
 func (s *service) gamesList(w http.ResponseWriter, r *http.Request) {
-	dir, set, code, msg := s.gamesDir()
+	dir, set, code, msg := s.gamesDirRefreshed(r.Context())
 	if code != 0 {
 		writeDetail(w, code, msg)
 		return
@@ -319,25 +362,22 @@ func (s *service) gamesSetDir(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "requête illisible")
 		return
 	}
+	cfg := loadConfig()
 	manual := ""
 	if req.Dir != "" {
-		if _, code, msg := gamesDirCheck(req.Dir); code != 0 {
+		if _, code, msg := gamesDirCheck(req.Dir, cfg.Roms); code != 0 {
 			writeDetail(w, code, msg)
 			return
 		}
 		manual = filepath.Clean(req.Dir)
 	}
-	cfg := loadConfig()
 	cfg.GamesDir = manual
 	if err := saveConfig(cfg); err != nil {
 		writeDetail(w, http.StatusInternalServerError, "configuration non enregistrée")
 		return
 	}
-	s.gamesMu.Lock()
-	s.cfg.GamesDir = manual
-	s.gamesDetectedDir = "" // détection refaite au besoin
-	s.gamesMu.Unlock()
-	dir, set, code, msg := s.gamesDir()
+	s.gamesForget(time.Now()) // détection refaite au besoin
+	dir, set, code, msg := s.gamesDir(r.Context())
 	if code != 0 {
 		writeDetail(w, code, msg)
 		return
@@ -352,7 +392,7 @@ func (s *service) gamesPart(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, msg)
 		return
 	}
-	dir, _, code, msg := s.gamesDir()
+	dir, _, code, msg := s.gamesDir(r.Context())
 	if code != 0 {
 		writeDetail(w, code, msg)
 		return
@@ -383,7 +423,7 @@ func (s *service) gamesPut(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "décalage invalide")
 		return
 	}
-	dir, _, code, msg := s.gamesDir()
+	dir, _, code, msg := s.gamesDir(r.Context())
 	if code != 0 {
 		writeDetail(w, code, msg)
 		return
@@ -397,16 +437,6 @@ func (s *service) gamesPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.releaseUpload(name)
-	// Dossier créé au premier envoi (sous HOME : le plus proche ancêtre existant est contrôlé).
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		writeDetail(w, http.StatusInternalServerError, "dossier d'installation impossible : "+err.Error())
-		return
-	}
-	dir, code, msg = gamesVerify(dir)
-	if code != 0 {
-		writeDetail(w, code, msg)
-		return
-	}
 	part := filepath.Join(dir, name+".part")
 	cur, isFileOK := regularSize(part)
 	if _, err := os.Lstat(part); err == nil && !isFileOK {
@@ -486,7 +516,7 @@ func (s *service) gamesCommit(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "empreinte sha256 attendue (64 caractères hexadécimaux)")
 		return
 	}
-	dir, _, code, msg := s.gamesDir()
+	dir, _, code, msg := s.gamesDir(r.Context())
 	if code != 0 {
 		writeDetail(w, code, msg)
 		return
@@ -545,7 +575,7 @@ func (s *service) gamesDelete(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, msg)
 		return
 	}
-	dir, _, code, msg := s.gamesDir()
+	dir, _, code, msg := s.gamesDir(r.Context())
 	if code != 0 {
 		writeDetail(w, code, msg)
 		return
