@@ -1,5 +1,18 @@
 # Done
 
+## TASK-020: Icône : aucun signal D-Bus au repos, reprise après la perte du bus
+**Priority:** P1
+**Updated:** 2026-12-10 21:05
+
+`refresh()` renvoie toutes les 10 s toutes les entrées du menu, même inchangées (35 s au repos : 357 LayoutUpdated sur aibox, 828 sur SteamBox). Une fois coupée du bus, l'icône ne se reconnecte pas et écrit des erreurs en boucle. Lien avec le bureau figé d'aibox (dbus-broker) : non prouvé.
+
+### Plan
+
+- tray_item.go : seuls les changements partent ; tray_bus.go : perte du bus, attente puis relance (« --tray run resume »), abandon après 2 min sans bus.
+- Aibox, vrai Plasma, 35 s au repos : 357 LayoutUpdated avant, 0 après.
+- Gel reproduit (3/3) sur un dbus-broker privé : client figé + signaux empilés → clients actifs coupés au quota réel de 264 Mio. Client figé du 9 et du 10/12 non identifié.
+
+---
 ## TASK-019: NTSYNC dans SteamBox : module de l'hôte et /dev/ntsync
 **Priority:** P3
 **Updated:** 2026-12-10 15:38

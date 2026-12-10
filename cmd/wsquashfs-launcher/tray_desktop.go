@@ -60,6 +60,9 @@ func setTrayAutostart(on bool, exe string) (bool, error) {
 	return true, os.WriteFile(path, []byte(trayDesktopEntry(exe)), 0o644)
 }
 
+// errNoTrayHost : le bus de session répond, sans zone de notification.
+var errNoTrayHost = errors.New("aucune zone de notification : sous GNOME, installer l'extension AppIndicator")
+
 // trayHostError : bus de session et hôte de zone de notification (StatusNotifierWatcher) présents ;
 // message lisible sinon.
 func trayHostError() error {
@@ -76,7 +79,7 @@ func trayHostError() error {
 		return fmt.Errorf("bus de session illisible (%v)", err)
 	}
 	if !has {
-		return errors.New("aucune zone de notification : sous GNOME, installer l'extension AppIndicator")
+		return errNoTrayHost
 	}
 	return nil
 }

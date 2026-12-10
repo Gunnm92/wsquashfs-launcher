@@ -527,7 +527,8 @@ wsquashfs-launcher --tray on        # la lancer à l'ouverture de session (elle 
 wsquashfs-launcher --tray off       # ne plus la lancer à l'ouverture de session
 ```
 
-Quitter l'icône n'arrête ni l'agent ni les jeux. `--setup uninstall` retire le lancement
+Quitter l'icône n'arrête ni l'agent ni les jeux. Si le bus de session D-Bus
+tombe, l'icône revient d'elle-même quand il répond de nouveau (elle s'arrête s'il reste absent 2 minutes). `--setup uninstall` retire le lancement
 à l'ouverture de session.
 
 ### Miniatures des .wsquashfs

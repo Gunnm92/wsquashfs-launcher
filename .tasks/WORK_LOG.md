@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-020 — 2026-12-10
+**What:** L'icône n'envoie plus rien sur D-Bus au repos et revient seule après la perte du bus.
+**Decisions:** Relance par exec plutôt que reconnexion (systray ne sait pas se reconnecter).
+**Outcome:** 357 LayoutUpdated en 35 s avant, 0 après (aibox) ; gel du bureau reproduit avec dbus-broker et un client figé.
+
+---
+
 ## TASK-019 — 2026-12-10
 **What:** NTSYNC actif dans SteamBox (module de l'hôte Unraid, device du conteneur).
 **Outcome:** /dev/ntsync ouvert par wine-tkg, proton-cachyos et GE-Proton.

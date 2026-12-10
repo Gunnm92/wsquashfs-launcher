@@ -15,6 +15,7 @@ package main
 import (
 	"bufio"
 	"cmp"
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -32,6 +33,7 @@ import (
 	"time"
 
 	"fyne.io/systray"
+	"github.com/godbus/dbus/v5"
 
 	"wsquashfs-launcher/internal/savesync"
 	"wsquashfs-launcher/internal/ui"
@@ -136,40 +138,49 @@ func byLastLaunch(games []string, when func(string) time.Time) []string {
 
 // trayGameSlot : un jeu du sous-menu (emplacement fixe, affiché ou caché).
 type trayGameSlot struct {
-	menu   *systray.MenuItem
-	launch *systray.MenuItem
-	save   *systray.MenuItem
+	menu *trayItem
+	save *trayItem
 }
 
 // trayApp : le menu et son état. Les clics arrivent chacun dans leur goroutine ; mu protège les
 // libellés et les listes lues par les clics ; busy : une seule action longue à la fois.
 type trayApp struct {
 	mu       sync.Mutex
-	busy     atomic.Bool // une action longue tourne
-	pairing  atomic.Bool // --pair attend une association (n'empêche pas les autres actions)
-	closing  atomic.Bool // sortie en cours : plus de rafraîchissement
-	relaunch bool        // mise à jour réussie : relancer le nouveau binaire après la sortie
+	busy     atomic.Bool     // une action longue tourne
+	pairing  atomic.Bool     // --pair attend une association (n'empêche pas les autres actions)
+	closing  atomic.Bool     // sortie en cours : plus de rafraîchissement
+	lost     atomic.Bool     // bus de session perdu : attendre son retour et se relancer (waitHost)
+	relaunch bool            // mise à jour réussie : relancer le nouveau binaire après la sortie
+	ctx      context.Context // annulé à l'arrêt demandé de l'icône (stop)
+	stop     context.CancelFunc
+	resumed  bool // relancée après la perte du bus (trayResume)
 
 	machines  []string
 	games     []string
-	running   []string            // jeux en cours (lanceur vivant), lignes « Quitter »
-	stopOne   []*systray.MenuItem // « Quitter : <jeu> », cachées sans jeu en cours
-	status    *systray.MenuItem
-	agent     *systray.MenuItem
-	syncItem  *systray.MenuItem
-	auto      *systray.MenuItem
-	manager   *systray.MenuItem
-	pair      *systray.MenuItem
-	forget    *systray.MenuItem
-	forgetOne []*systray.MenuItem
-	gamesMenu *systray.MenuItem
-	gamesMore *systray.MenuItem
+	running   []string    // jeux en cours (lanceur vivant), lignes « Quitter »
+	stopOne   []*trayItem // « Quitter : <jeu> », cachées sans jeu en cours
+	status    *trayItem
+	agent     *trayItem
+	syncItem  *trayItem
+	auto      *trayItem
+	manager   *trayItem
+	pair      *trayItem
+	forget    *trayItem
+	forgetOne []*trayItem
+	gamesMenu *trayItem
+	gamesMore *trayItem
 	gameSlots []trayGameSlot
-	doctor    *systray.MenuItem
-	clean     *systray.MenuItem
-	update    *systray.MenuItem // sous-menu « Mettre à jour »
-	updSelf   *systray.MenuItem
-	updRun    *systray.MenuItem
+	doctor    *trayItem
+	clean     *trayItem
+	update    *trayItem // sous-menu « Mettre à jour »
+	updSelf   *trayItem
+	updRun    *trayItem
+}
+
+// newTrayApp : icône sans menu (build).
+func newTrayApp() *trayApp {
+	ctx, stop := context.WithCancel(context.Background())
+	return &trayApp{ctx: ctx, stop: stop}
 }
 
 // launcherRun : action du lanceur en sous-processus, sortie capturée, sans couleurs.
@@ -217,63 +228,68 @@ func onClick(item *systray.MenuItem, fn func()) {
 
 // build : crée le menu (depuis onReady, comme l'exige systray).
 func (a *trayApp) build() {
-	a.status = systray.AddMenuItem("", "")
+	add := func(title, tooltip string, click func()) *trayItem {
+		item := systray.AddMenuItem(title, tooltip)
+		onClick(item, click)
+		return newTrayItem(item, title)
+	}
+	a.status = newTrayItem(systray.AddMenuItem("", ""), "")
 	a.status.Disable()
 	// Jeu en cours (figé, ou Wine qui ne se ferme pas) : visible seulement pendant une partie.
 	for i := 0; i < trayMaxRunning; i++ {
 		item := systray.AddMenuItem("", "Arrête Wine, puis la partie finit normalement (wsquashfs-launcher --stop)")
-		item.Hide()
-		a.stopOne = append(a.stopOne, item)
+		a.stopOne = append(a.stopOne, newTrayItem(item, ""))
+		a.stopOne[i].Hide()
 		onClick(item, func() { a.stopGame(i) })
 	}
 
-	a.agent = systray.AddMenuItem("", "wsquashfs-launcher --agent")
-	onClick(a.agent, a.toggleAgent)
-	a.syncItem = systray.AddMenuItem("Synchroniser maintenant", "wsquashfs-launcher --sync")
-	onClick(a.syncItem, func() { a.runAction("Synchronisation", "--sync") })
-	a.auto = systray.AddMenuItemCheckbox("Synchro auto avec le manager", "Envoi à la sortie d'un jeu, réception de la version la plus récente (wsquashfs-launcher --sync auto)", false)
-	onClick(a.auto, a.toggleAuto)
-	a.manager = systray.AddMenuItem("Ouvrir le manager", "Interface de wsquashfs-manager")
+	a.agent = add("", "wsquashfs-launcher --agent", a.toggleAgent)
+	a.syncItem = add("Synchroniser maintenant", "wsquashfs-launcher --sync", func() { a.runAction("Synchronisation", "--sync") })
+	auto := systray.AddMenuItemCheckbox("Synchro auto avec le manager", "Envoi à la sortie d'un jeu, réception de la version la plus récente (wsquashfs-launcher --sync auto)", false)
+	onClick(auto, a.toggleAuto)
+	a.auto = newTrayItem(auto, "Synchro auto avec le manager")
+	a.manager = add("Ouvrir le manager", "Interface de wsquashfs-manager", a.openManager)
 	a.manager.Hide()
-	onClick(a.manager, a.openManager)
 
 	systray.AddSeparator()
-	a.pair = systray.AddMenuItem("Associer une machine…", "Affiche un code wsq:// à coller dans wsquashfs-manager")
-	onClick(a.pair, a.pairMachine)
-	a.forget = systray.AddMenuItem("Oublier une machine", "wsquashfs-launcher --pair forget <machine>")
+	a.pair = add("Associer une machine…", "Affiche un code wsq:// à coller dans wsquashfs-manager", a.pairMachine)
+	forget := systray.AddMenuItem("Oublier une machine", "wsquashfs-launcher --pair forget <machine>")
+	a.forget = newTrayItem(forget, "Oublier une machine")
 	for i := 0; i < trayMaxMachines; i++ {
-		item := a.forget.AddSubMenuItem("", "")
-		item.Hide()
-		a.forgetOne = append(a.forgetOne, item)
+		item := forget.AddSubMenuItem("", "")
+		a.forgetOne = append(a.forgetOne, newTrayItem(item, ""))
+		a.forgetOne[i].Hide()
 		onClick(item, func() { a.forgetMachine(i) })
 	}
 
 	systray.AddSeparator()
-	a.gamesMenu = systray.AddMenuItem("Jeux", "Derniers lancés d'abord : lancer un jeu ou copier ses sauvegardes")
+	games := systray.AddMenuItem("Jeux", "Derniers lancés d'abord : lancer un jeu ou copier ses sauvegardes")
+	a.gamesMenu = newTrayItem(games, "Jeux")
 	for i := 0; i < trayMaxGames; i++ {
-		g := a.gamesMenu.AddSubMenuItem("", "")
-		g.Hide()
+		g := games.AddSubMenuItem("", "")
 		launchItem := g.AddSubMenuItem("Lancer", "")
 		save := g.AddSubMenuItem("Copier les sauvegardes", "")
-		a.gameSlots = append(a.gameSlots, trayGameSlot{menu: g, launch: launchItem, save: save})
+		a.gameSlots = append(a.gameSlots, trayGameSlot{menu: newTrayItem(g, ""), save: newTrayItem(save, "Copier les sauvegardes")})
+		a.gameSlots[i].menu.Hide()
 		onClick(launchItem, func() { a.launchGame(i) })
 		onClick(save, func() { a.saveGame(i) })
 	}
-	a.gamesMore = a.gamesMenu.AddSubMenuItem("", "")
+	a.gamesMore = newTrayItem(games.AddSubMenuItem("", ""), "")
 	a.gamesMore.Disable()
 	a.gamesMore.Hide()
 
 	systray.AddSeparator()
-	a.doctor = systray.AddMenuItem("Diagnostic", "wsquashfs-launcher --doctor")
-	onClick(a.doctor, a.diagnose)
-	a.clean = systray.AddMenuItem("Ménage", "wsquashfs-launcher --clean")
-	onClick(a.clean, func() { a.runAction("Ménage", "--clean") })
-	a.update = systray.AddMenuItem("Mettre à jour", "Le lanceur, ou Proton et umu")
-	a.updSelf = a.update.AddSubMenuItem("Lanceur", "wsquashfs-launcher --update")
-	onClick(a.updSelf, a.updateLauncher)
-	a.updRun = a.update.AddSubMenuItem("Proton et umu",
+	a.doctor = add("Diagnostic", "wsquashfs-launcher --doctor", a.diagnose)
+	a.clean = add("Ménage", "wsquashfs-launcher --clean", func() { a.runAction("Ménage", "--clean") })
+	update := systray.AddMenuItem("Mettre à jour", "Le lanceur, ou Proton et umu")
+	a.update = newTrayItem(update, "Mettre à jour")
+	updSelf := update.AddSubMenuItem("Lanceur", "wsquashfs-launcher --update")
+	onClick(updSelf, a.updateLauncher)
+	a.updSelf = newTrayItem(updSelf, "Lanceur")
+	updRun := update.AddSubMenuItem("Proton et umu",
 		"umu et UMU-Proton, puis Proton-CachyOS et GE-Proton s'ils sont installés (wsquashfs-launcher --setup …) ; anciennes versions retirées")
-	onClick(a.updRun, a.updateRunners)
+	onClick(updRun, a.updateRunners)
+	a.updRun = newTrayItem(updRun, "Proton et umu")
 
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quitter", "Ferme l'icône ; l'agent et les jeux restent en marche")
@@ -282,7 +298,7 @@ func (a *trayApp) build() {
 
 // setLong : libellé et état d'une entrée d'action longue (désactivée, « … » pendant une action).
 // Appelé avec mu tenu.
-func (a *trayApp) setLong(item *systray.MenuItem, title string) {
+func (a *trayApp) setLong(item *trayItem, title string) {
 	if a.busy.Load() {
 		item.SetTitle(title + " …")
 		item.Disable()
@@ -701,6 +717,7 @@ func (a *trayApp) updateRunners() {
 // quit : sortie de l'icône (l'agent et les jeux ne sont pas arrêtés).
 func (a *trayApp) quit() {
 	a.closing.Store(true)
+	a.stop()
 	systray.Quit()
 }
 
@@ -713,7 +730,8 @@ func (a *trayApp) ready() {
 	a.mu.Unlock()
 	a.refresh()
 	go func() {
-		if trayEnsureAgent() {
+		// Relancée après la perte du bus : un agent arrêté depuis le menu le reste.
+		if !a.resumed && trayEnsureAgent() {
 			a.refresh()
 		}
 	}()
@@ -726,9 +744,12 @@ func (a *trayApp) ready() {
 	}()
 }
 
-// exit : retire le fichier de PID en sortant.
+// exit : retire le fichier de PID en sortant ; gardé pendant l'attente du bus (waitHost), pour que
+// --tray stop trouve encore l'icône.
 func (a *trayApp) exit() {
-	_ = os.Remove(trayPidFile())
+	if !a.lost.Load() {
+		_ = os.Remove(trayPidFile())
+	}
 }
 
 // cmdTray : --tray [stop | on | off | run].
@@ -739,7 +760,9 @@ func cmdTray(args []string) int {
 	case len(args) == 1 && args[0] == "stop":
 		return trayStop()
 	case len(args) == 1 && args[0] == "run":
-		return trayRun()
+		return trayRun(false)
+	case len(args) == 2 && args[0] == "run" && args[1] == trayResume:
+		return trayRun(true)
 	case len(args) == 1 && (args[0] == "on" || args[0] == "off"):
 		return trayAutostartCmd(args[0] == "on")
 	}
@@ -849,7 +872,8 @@ func trayAutostartCmd(on bool) int {
 }
 
 // trayRun : --tray run, l'icône au premier plan jusqu'à sa sortie (Quitter, --tray stop, signal).
-func trayRun() int {
+// Bus de session perdu : elle attend son retour et se relance (resumed : c'est cette relance).
+func trayRun(resumed bool) int {
 	if pid, ok := trayRunning(); ok {
 		ui.StatusLine(ui.Skip, fmt.Sprintf("Icône déjà en marche (pid %d)", pid))
 		return 0
@@ -866,17 +890,31 @@ func trayRun() int {
 		ui.Error("icône impossible : " + err.Error())
 		return 1
 	}
-	app := &trayApp{}
+	// Connexion partagée avec systray et les notifications (dbus.SessionBus).
+	conn, err := dbus.SessionBus()
+	if err != nil {
+		_ = os.Remove(trayPidFile())
+		ui.Error("icône impossible : " + err.Error())
+		return 1
+	}
+	app := newTrayApp()
+	defer app.stop()
+	app.resumed = resumed
 	// SIGTERM (--tray stop) ou SIGINT : sortie propre par systray (fichier de PID retiré).
 	hook := func() { app.quit() }
 	interruptHook.Store(&hook)
 	defer interruptHook.Store(nil)
+	go app.watchBus(conn)
 	systray.Run(app.ready, app.exit)
-	if app.relaunch {
-		// Même PID après exec : le fichier de PID doit être retiré avant.
-		_ = os.Remove(trayPidFile())
-		exe := launcherExe()
-		err := syscall.Exec(exe, []string{exe, "--tray", "run"}, os.Environ())
+	argv := []string{launcherExe(), "--tray", "run"}
+	back := app.lost.Load() && app.waitHost()
+	if back {
+		argv = append(argv, trayResume)
+	}
+	// Fichier de PID retiré dans tous les cas : absent à la sortie, et même PID après exec.
+	_ = os.Remove(trayPidFile())
+	if back || app.relaunch {
+		err := syscall.Exec(argv[0], argv, os.Environ())
 		ui.Error("relance impossible : " + err.Error())
 		return 1
 	}
