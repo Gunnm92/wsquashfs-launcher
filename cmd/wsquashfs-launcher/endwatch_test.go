@@ -96,6 +96,37 @@ func TestPrefixWinProcs(t *testing.T) {
 	}
 }
 
+// TestRelativeArgv0IsGame : un jeu démarré par son lanceur avec un nom relatif (argv0 « game.exe », ou
+// « game » sans extension) est un processus du jeu ; la chaîne Unix et les services de Wine n'en sont pas.
+func TestRelativeArgv0IsGame(t *testing.T) {
+	root := useFakeProc(t)
+	env := "WINEPREFIX=/cache/wine/Jeu/pfx/"
+	wine := func(pid int, exe string, args ...string) {
+		fakeProc(t, root, pid, 1, "x", args, env)
+		if err := os.Symlink(exe, filepath.Join(root, strconv.Itoa(pid), "exe")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wine(10, "/ge/files/bin/wine64-preloader", "game.exe", "-windowed")
+	wine(11, "/ge/files/lib/wine/x86_64-unix/wine", "game")
+	wine(12, "/opt/wine/bin/wine-preloader", `bin\Jeu.exe`)
+	wine(20, "/ge/files/bin/wine64-preloader", "winedevice.exe")
+	wine(21, "/ge/files/bin/wine64-preloader", `C:\windows\system32\services.exe`)
+	wine(30, "/usr/bin/python3.11", "python3", "/ge/proton", "waitforexitandrun", "game.exe")
+	wine(31, "/ge/files/bin/wineserver", "/ge/files/bin/wineserver", "-w")
+	wine(32, "/ge/files/bin/wine64-preloader", "/ge/files/bin/wine64", "game.exe") // pas encore démarré
+	wine(33, "/usr/bin/bash", "bash", "/usr/bin/winetricks")
+
+	pids := map[int]bool{}
+	for _, p := range prefixWinProcs("/cache/wine/Jeu") {
+		pids[p.pid] = !p.system
+	}
+	want := map[int]bool{10: true, 11: true, 12: true, 20: false, 21: false}
+	if fmt.Sprint(pids) != fmt.Sprint(want) {
+		t.Fatalf("processus du préfixe (pid:jeu) : %v, attendu %v", pids, want)
+	}
+}
+
 // TestDescendants : toute la chaîne sous la commande du jeu (umu-run → bwrap → pv-adverb → …).
 func TestDescendants(t *testing.T) {
 	root := useFakeProc(t)

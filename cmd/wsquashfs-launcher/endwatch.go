@@ -37,7 +37,7 @@ var procRoot = "/proc"
 // winProc : processus Windows du préfixe.
 type winProc struct {
 	pid    int
-	path   string // argv0 Windows (C:\…\jeu.exe)
+	path   string // argv0 Windows (C:\…\jeu.exe, ou jeu.exe)
 	name   string // nom du .exe, en minuscules
 	system bool   // processus de Wine ou de Proton, pas du jeu
 }
@@ -55,6 +55,44 @@ func isSystemWinPath(p string) bool {
 	l := strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(p, `\\?\`), "/", `\`))
 	return strings.HasPrefix(l, `c:\windows\`) || strings.Contains(l, `\compatibilitytools.d\`) ||
 		strings.HasSuffix(l, `\xalia.exe`)
+}
+
+// wineServices : services de Wine, parfois lancés par leur seul nom. Tout autre
+// programme sans chemin compte comme le jeu : dans le doute, rien n'est arrêté.
+var wineServices = map[string]bool{
+	"conhost.exe": true, "explorer.exe": true, "plugplay.exe": true, "rpcss.exe": true, "services.exe": true,
+	"svchost.exe": true, "tabtip.exe": true, "wineboot.exe": true, "winedevice.exe": true,
+	"winemenubuilder.exe": true, "xalia.exe": true,
+}
+
+// isSystemWinProc : processus de Wine ou de Proton d'après son argv0.
+func isSystemWinProc(argv0 string) bool {
+	if isWindowsArgv0(argv0) {
+		return isSystemWinPath(argv0)
+	}
+	return wineServices[argv0]
+}
+
+// isWineProc : programme Windows exécuté par Wine. L'argv0 ne suffit pas : un jeu
+// démarré par son lanceur garde le nom donné par celui-ci (« game.exe », « game »),
+// sans lettre de lecteur ; /proc/PID/exe est alors le chargeur de Wine (wine,
+// wine64-preloader…). Le chargeur qui n'a pas encore démarré le programme a
+// son propre chemin pour argv0 : ignoré.
+func isWineProc(pid int, argv0 string) bool {
+	if isWindowsArgv0(argv0) {
+		return true
+	}
+	exe, err := os.Readlink(fmt.Sprintf("%s/%d/exe", procRoot, pid))
+	return err == nil && isWineLoader(exe) && !isWineLoader(argv0)
+}
+
+// isWineLoader : chargeur de Wine (wine, wine64, wine-preloader, wine64-preloader).
+func isWineLoader(path string) bool {
+	switch strings.TrimSuffix(filepath.Base(path), " (deleted)") {
+	case "wine", "wine64", "wine-preloader", "wine64-preloader":
+		return true
+	}
+	return false
 }
 
 // winExeName : nom du .exe (dernier élément du chemin), en minuscules.
@@ -114,14 +152,14 @@ func prefixWinProcs(prefix string) []winProc {
 	out := []winProc{}
 	for _, pid := range procPIDs() {
 		args := readCmdline(pid)
-		if len(args) == 0 || !isWindowsArgv0(args[0]) {
+		if len(args) == 0 || !isWineProc(pid, args[0]) {
 			continue
 		}
 		env, err := os.ReadFile(fmt.Sprintf("%s/%d/environ", procRoot, pid))
 		if err != nil || !envMatchesAny(string(env), prefixes) {
 			continue
 		}
-		out = append(out, winProc{pid: pid, path: args[0], name: winExeName(args[0]), system: isSystemWinPath(args[0])})
+		out = append(out, winProc{pid: pid, path: args[0], name: winExeName(args[0]), system: isSystemWinProc(args[0])})
 	}
 	return out
 }
