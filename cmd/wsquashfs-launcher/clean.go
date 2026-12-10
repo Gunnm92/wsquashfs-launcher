@@ -84,14 +84,40 @@ const (
 	skipNoImage = "image inconnue"
 )
 
+// usersAside : drive_c/users mis de côté pendant --clear.
+func usersAside(saves string) string { return saves + "/.users" }
+
+// restoreUsersAside : remet en place drive_c/users laissé de côté par un --clear
+// interrompu. Erreur, et rien de modifié, si des sauvegardes ont été écrites
+// depuis : les deux dossiers sont gardés, à trier à la main.
+func restoreUsersAside(saves string) error {
+	users, aside := saves+"/pfx/drive_c/users", usersAside(saves)
+	if !isDirPath(aside) {
+		return nil
+	}
+	_ = os.Remove(users) // dossier vide seulement
+	if pathExists(users) {
+		return errors.New("deux dossiers de sauvegardes, " + aside + " (--clear interrompu) et " + users + " : garder le bon")
+	}
+	if err := os.MkdirAll(filepath.Dir(users), 0o755); err != nil {
+		return err
+	}
+	return os.Rename(aside, users)
+}
+
 // keepOnlyUsers : ne laisse dans les sauvegardes d'un jeu (savesDir/<jeu>)
-// que pfx/drive_c/users. Faux s'il ne reste rien (dossier supprimé).
-func keepOnlyUsers(saves string) bool {
-	users := saves + "/pfx/drive_c/users"
-	kept := saves + "/.users"
-	_ = os.RemoveAll(kept)
-	if isDirPath(users) && os.Rename(users, kept) != nil {
-		return true // sauvegardes impossibles à mettre à l'abri : rien n'est retiré
+// que pfx/drive_c/users. Faux s'il ne reste rien (dossier supprimé). Erreur si
+// les sauvegardes ne peuvent pas être mises de côté (rien n'est retiré) ou
+// remises en place (elles restent dans .users).
+func keepOnlyUsers(saves string) (bool, error) {
+	if err := restoreUsersAside(saves); err != nil {
+		return true, err
+	}
+	users, kept := saves+"/pfx/drive_c/users", usersAside(saves)
+	if isDirPath(users) {
+		if err := os.Rename(users, kept); err != nil {
+			return true, err
+		}
 	}
 	entries, _ := os.ReadDir(saves)
 	for _, e := range entries {
@@ -99,12 +125,11 @@ func keepOnlyUsers(saves string) bool {
 			_ = os.RemoveAll(saves + "/" + e.Name())
 		}
 	}
-	if isDirPath(kept) {
-		_ = os.MkdirAll(saves+"/pfx/drive_c", 0o755)
-		_ = os.Rename(kept, users)
+	if err := restoreUsersAside(saves); err != nil {
+		return true, err
 	}
 	_ = os.Remove(saves)
-	return isDirPath(saves)
+	return isDirPath(saves), nil
 }
 
 // removeDuplicates : retire de la couche haute (saves) les fichiers identiques
@@ -443,9 +468,13 @@ func clearSaves(name string, g ui.Games) {
 	if lock != nil {
 		defer lock.Close()
 	}
-	if keepOnlyUsers(saves) {
+	kept, err := keepOnlyUsers(saves)
+	switch {
+	case err != nil:
+		g.Line(ui.Fail, name, "sauvegardes non réduites ("+err.Error()+")")
+	case kept:
 		g.Line(ui.OK, name, "gardé "+duHuman(saves)+" (drive_c/users)")
-	} else {
+	default:
 		g.Line(ui.OK, name, "rien à garder, supprimé")
 	}
 }
@@ -462,6 +491,10 @@ func eraseSaves(name string, g ui.Games) {
 	}
 	if lock != nil {
 		defer lock.Close()
+	}
+	if err := restoreUsersAside(saves); err != nil {
+		g.Line(ui.Fail, name, "sauvegardes gardées ("+err.Error()+")")
+		return
 	}
 	// Mode copy : cleanCache vient de mettre drive_c/users de côté.
 	stash := copyUsersStash(name)
@@ -559,12 +592,12 @@ func cmdErase(args []string) int {
 
 // pruneOrphanSaves : --clean : jeux sans image (renommée ou retirée, introuvable aussi dans les roms/)
 // qui n'ont plus de sauvegarde (gameHasSaves faux) : il ne reste que leur overlay (prefix, fichiers
-// temporaires), inutile sans image ; leur dossier et leur chemin mémorisé sont retirés. Jeux en cours
+// temporaires), inutile sans image. Image peut-être sur un disque non monté (imageUnavailable) : gardé ; leur dossier et leur chemin mémorisé sont retirés. Jeux en cours
 // ou montés : ignorés. Retourne les jeux retirés.
 func pruneOrphanSaves() []string {
 	var out []string
 	for _, g := range knownGames() {
-		if img := gameImage(g); (img != "" && pathExists(img)) || gameHasSaves(g) {
+		if img := gameImage(g); (img != "" && pathExists(img)) || imageUnavailable(img) || gameHasSaves(g) {
 			continue
 		}
 		lock, ok := lockIdleGame(g)

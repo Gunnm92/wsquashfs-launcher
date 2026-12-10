@@ -5,11 +5,15 @@ package main
 import (
 	"bufio"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"wsquashfs-launcher/internal/imagefs"
 )
 
 // walkTree : parcourt root (sans suivre les liens, comme find -xdev) et
@@ -68,14 +72,36 @@ func execQuiet(name string, args ...string) error {
 	return cmd.Run()
 }
 
-// squashfsCat : contenu d'un fichier de l'image, sans la monter (unsquashfs
-// -cat). Vide si absent.
-func squashfsCat(image, file string) string {
-	out, err := exec.Command("unsquashfs", "-cat", image, file).Output()
-	if err != nil {
-		return ""
+// imageReadFile : contenu d'un fichier de l'image, sans la monter (lecteur
+// intégré ; unsquashfs pour les images qu'il ne sait pas lire, lzo et lzma).
+// Fichier absent : fs.ErrNotExist.
+func imageReadFile(image, file string) ([]byte, error) {
+	data, err := imagefs.ReadFile(image, file)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return data, err
 	}
-	return string(out)
+	if !cmdOK("unsquashfs", "-s", image) {
+		return nil, err
+	}
+	if data, catErr := exec.Command("unsquashfs", "-cat", image, file).Output(); catErr == nil {
+		return data, nil
+	}
+	return nil, fmt.Errorf("%s : %w", file, fs.ErrNotExist)
+}
+
+// squashfsCat : contenu d'un fichier de l'image, "" si absent ou illisible.
+func squashfsCat(image, file string) string {
+	data, _ := imageReadFile(image, file)
+	return string(data)
+}
+
+// imageHasFile : le fichier est dans l'image ; erreur si elle est illisible.
+func imageHasFile(image, file string) (bool, error) {
+	_, err := imageReadFile(image, file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // isFile : fichier ordinaire (test -f).

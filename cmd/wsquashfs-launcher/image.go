@@ -4,6 +4,7 @@ package main
 // verrous / état des jeux (section 4).
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -194,11 +195,13 @@ func detectImagePrefix() {
 		}
 		return
 	}
-	if execQuiet("unsquashfs", "-cat", launch.wsquashfsFile, "system.reg") == nil {
-		launch.packagedPrefix = true
-	}
-	if execQuiet("unsquashfs", "-cat", launch.wsquashfsFile, "config_info") == nil {
-		launch.protonPrefix = true
+	// Image illisible : arrêt. La prendre pour un jeu seul enverrait les
+	// sauvegardes dans game/ au lieu de pfx/.
+	var err, protonErr error
+	launch.packagedPrefix, err = imageHasFile(launch.wsquashfsFile, "system.reg")
+	launch.protonPrefix, protonErr = imageHasFile(launch.wsquashfsFile, "config_info")
+	if err = errors.Join(err, protonErr); err != nil {
+		die("image illisible : "+launch.wsquashfsFile, "  ("+err.Error()+")")
 	}
 }
 

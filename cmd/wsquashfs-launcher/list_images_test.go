@@ -96,7 +96,8 @@ func TestCleanPrunesOrphanSaves(t *testing.T) {
 	romsIndexDone = nil
 	t.Cleanup(func() { romsIndexDone = nil })
 	roms := filepath.Join(home, "roms")
-	writeTree(t, roms, map[string]string{"win/Present.wsquashfs": "hsqs"})
+	// Les dossiers des images retirées sont là : sinon, disque peut-être non monté (jeu gardé).
+	writeTree(t, roms, map[string]string{"win/Present.wsquashfs": "hsqs", "unis/Autre.squashfs": "hsqs", "type-x/Autre.squashfs": "hsqs"})
 	record := func(game, path string) {
 		writeTree(t, filepath.Join(conf.savesDir, ".images"), map[string]string{game: path + "\n"})
 	}

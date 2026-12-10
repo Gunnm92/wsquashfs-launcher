@@ -201,7 +201,7 @@ func TestKeepOnlyUsers(t *testing.T) {
 		_ = os.MkdirAll(filepath.Dir(saves+"/"+f), 0o755)
 		_ = os.WriteFile(saves+"/"+f, []byte(f), 0o644)
 	}
-	if !keepOnlyUsers(saves) {
+	if kept, err := keepOnlyUsers(saves); !kept || err != nil {
 		t.Fatal("dossier supprimé alors que drive_c/users existe")
 	}
 	if data, _ := os.ReadFile(saves + "/pfx/drive_c/users/u/Documents/slot.sav"); len(data) == 0 {
@@ -216,7 +216,7 @@ func TestKeepOnlyUsers(t *testing.T) {
 	empty := filepath.Join(t.TempDir(), "Vide")
 	_ = os.MkdirAll(empty+"/pfx/drive_c/windows", 0o755)
 	_ = os.MkdirAll(empty+"/game/Binaries", 0o755)
-	if keepOnlyUsers(empty) || pathExists(empty) {
+	if kept, err := keepOnlyUsers(empty); kept || err != nil || pathExists(empty) {
 		t.Error("couche sans drive_c/users gardée")
 	}
 }
@@ -394,19 +394,25 @@ func TestParseArgsMaintenanceActions(t *testing.T) {
 	}
 }
 
-func TestCommitSHA(t *testing.T) {
-	sha := "bf66458e0123456789abcdef0123456789abcdef"[:40]
-	cases := map[string]string{
-		`{"sha":"` + sha + `","commit":{}}`:                  sha,
-		`{"sha":"BF66458E0123456789ABCDEF0123456789ABCDEF"}`: "", // l'API répond en minuscules
-		`{"sha":"bf66458"}`:                                  "",
-		`{"message":"API rate limit exceeded"}`:              "",
-		`pas du json`:                                        "",
-		`{"sha":"../../evil/0123456789abcdef0123456789ab"}`:  "",
-	}
-	for body, want := range cases {
-		if got := commitSHA([]byte(body)); got != want {
-			t.Errorf("commitSHA(%s) = %q, attendu %q", body, got, want)
+// TestUpdateBaseLatestRelease : binaire et empreinte pris dans la même release ; API injoignable ou
+// réponse douteuse : adresse « latest » de GitHub.
+func TestUpdateBaseLatestRelease(t *testing.T) {
+	latest := "https://github.com/" + updateRepo + "/releases/latest/download"
+	for body, want := range map[string]string{
+		`{"tag_name":"2026.12.10-12-bc66f2b"}`:  "https://github.com/" + updateRepo + "/releases/download/2026.12.10-12-bc66f2b",
+		`{"message":"API rate limit exceeded"}`: latest,
+		`pas du json`:                           latest,
+		`{"tag_name":"../../evil"}`:             latest,
+	} {
+		bin := t.TempDir()
+		script := "#!/bin/sh\ncat <<'X'\n" + body + "\nX\n"
+		if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", bin+":/usr/bin:/bin")
+		t.Setenv("WSQUASHFS_UPDATE_URL", "")
+		if got := updateBase(); got != want {
+			t.Errorf("updateBase avec %s = %q, attendu %q", body, got, want)
 		}
 	}
 }

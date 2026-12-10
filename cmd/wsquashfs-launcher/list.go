@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -56,9 +57,33 @@ func knownGames() []string {
 
 // gameHasSaves : le jeu a encore des sauvegardes de partie, au sens de --save, --sync et de la
 // suppression par le manager (savesync.CollectSaveFiles : Documents, Saved Games, AppData des profils, caches et
-// comptes système exclus). Le reste de l'overlay (prefix, fichiers temporaires…) ne compte pas.
+// comptes système exclus), ou des fichiers écrits dans le dossier du jeu (game/ : scores, réglages).
+// Le reste de l'overlay (prefix, fichiers temporaires…) ne compte pas.
 func gameHasSaves(name string) bool {
-	return len(savesync.CollectSaveFiles(syncer().UsersDir(name))) > 0
+	return len(savesync.CollectSaveFiles(syncer().UsersDir(name))) > 0 || hasWrittenFiles(savesGameDir(name))
+}
+
+// hasWrittenFiles : la couche haute contient au moins un fichier (marqueurs d'overlay exclus).
+func hasWrittenFiles(upper string) bool {
+	found := false
+	_ = filepath.WalkDir(upper, func(_ string, e os.DirEntry, err error) error {
+		if err == nil && e.Type().IsRegular() && !strings.HasPrefix(e.Name(), ".wh.") {
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
+}
+
+// imageUnavailable : l'image mémorisée est introuvable et son dossier aussi (absent, vide ou illisible) :
+// disque ou partage sans doute non monté, rien ne prouve que le jeu a été retiré.
+func imageUnavailable(img string) bool {
+	if img == "" || pathExists(img) {
+		return false
+	}
+	entries, err := os.ReadDir(filepath.Dir(img))
+	return err != nil || len(entries) == 0
 }
 
 // gameState : état d'un jeu (en cours, verrouillé, monté, -).
@@ -82,16 +107,19 @@ func cmdList() {
 		return
 	}
 	var rows [][]string
-	var orphanEmpty, orphanSaves []string
+	var orphanEmpty, orphanSaves, unavailable []string
 	for _, g := range games {
 		version, size, image := "-", "aucune", ""
 		img := gameImage(g) // mémorisée, sinon <jeu>.wsquashfs retrouvée dans les roms/
 		if img == "" || !pathExists(img) {
 			// Image renommée ou retirée : pas de ligne, un rappel en fin de liste (--clean s'il ne
 			// reste que l'overlay, réinstaller le jeu s'il reste des sauvegardes)
-			if gameHasSaves(g) {
+			switch {
+			case gameHasSaves(g):
 				orphanSaves = append(orphanSaves, g)
-			} else {
+			case imageUnavailable(img):
+				unavailable = append(unavailable, g)
+			default:
 				orphanEmpty = append(orphanEmpty, g)
 			}
 			continue
@@ -115,6 +143,12 @@ func cmdList() {
 	ui.KVLine("Sauvegardes", conf.savesDir+" ("+duHuman(conf.savesDir)+" au total)")
 	if len(orphanEmpty) > 0 {
 		ui.Note(ui.Plural(len(orphanEmpty), "jeu", "jeux") + " sans image ni sauvegarde, non listé(s) : wsquashfs-launcher --clean les retire.")
+	}
+	if len(unavailable) > 0 {
+		ui.Note(ui.Plural(len(unavailable), "jeu", "jeux") + " à l'image inaccessible, non listé(s), gardé(s) (disque non monté ? jeu retiré : --erase) :")
+		for _, g := range unavailable {
+			ui.Note("  " + g + " (" + filepath.Dir(gameImage(g)) + ")")
+		}
 	}
 	if len(orphanSaves) > 0 {
 		ui.Note(ui.Plural(len(orphanSaves), "jeu", "jeux") + " sans image mais avec des sauvegardes, non listé(s) : réinstaller le jeu (ou --erase pour tout effacer) :")

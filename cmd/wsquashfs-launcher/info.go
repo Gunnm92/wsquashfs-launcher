@@ -96,7 +96,7 @@ func showInfo(args []string) int {
 		joined = listRunnerDirs(src + "/runners")
 	} else {
 		autorun = squashfsCat(src, "autorun.cmd")
-		if execQuiet("unsquashfs", "-cat", src, "system.reg") == nil {
+		if found, _ := imageHasFile(src, "system.reg"); found {
 			typ = "prefix"
 		}
 		proton = squashfsFirstLine(src, "config_info")

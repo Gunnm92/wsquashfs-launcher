@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"regexp"
 	"strings"
 
 	"wsquashfs-launcher/internal/download"
@@ -15,38 +16,29 @@ import (
 
 // ── --update ───────────────────────────────────────────────────────────
 
-// updateRepo : dépôt GitHub du lanceur publié (binaire et wsquashfs-launcher.sha256 sur main).
+// updateRepo : dépôt GitHub du lanceur ; chaque release contient le binaire et wsquashfs-launcher.sha256
+// (.github/workflows/ci.yml).
 const updateRepo = "Gunnm92/wsquashfs-launcher"
 
-// updateBase : base des téléchargements de --update. Le CDN de raw.githubusercontent.com garde
-// chaque fichier de main jusqu'à 5 minutes, indépendamment : juste après une publication, il peut
-// servir le nouveau binaire avec l'ancienne empreinte (ou l'inverse). On demande donc à l'API le
-// dernier commit de main et on télécharge à son adresse, qui ne change jamais : binaire et
-// empreinte sont toujours du même commit. API injoignable (limite de requêtes) : main.
+var releaseTagRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// updateBase : base des téléchargements de --update, la dernière release. Son nom est demandé à l'API :
+// binaire et empreinte viennent ainsi de la même release, même si une autre paraît entre les deux
+// téléchargements. API injoignable (limite de requêtes) : redirection « latest » de GitHub.
 // WSQUASHFS_UPDATE_URL remplace le tout (tests, miroir).
 func updateBase() string {
 	if v := os.Getenv("WSQUASHFS_UPDATE_URL"); v != "" {
 		return v
 	}
-	raw := "https://raw.githubusercontent.com/" + updateRepo + "/"
-	if body, err := download.Bytes("https://api.github.com/repos/" + updateRepo + "/commits/main"); err == nil {
-		if sha := commitSHA(body); sha != "" {
-			return raw + sha
-		}
+	releases := "https://github.com/" + updateRepo + "/releases/"
+	var rel struct {
+		Tag string `json:"tag_name"`
 	}
-	return raw + "main"
-}
-
-// commitSHA : empreinte d'un commit dans une réponse de l'API GitHub (40 caractères hexadécimaux),
-// "" si la réponse n'en contient pas.
-func commitSHA(body []byte) string {
-	var c struct {
-		SHA string `json:"sha"`
+	body, err := download.Bytes("https://api.github.com/repos/" + updateRepo + "/releases/latest")
+	if err == nil && json.Unmarshal(body, &rel) == nil && releaseTagRe.MatchString(rel.Tag) {
+		return releases + "download/" + rel.Tag
 	}
-	if json.Unmarshal(body, &c) != nil || len(c.SHA) != 40 || strings.Trim(c.SHA, "0123456789abcdef") != "" {
-		return ""
-	}
-	return c.SHA
+	return releases + "latest/download"
 }
 
 // launcherBuild : version du lanceur en cours, c'est-à-dire le début de l'empreinte SHA-256 du
@@ -109,8 +101,7 @@ func cmdUpdate() int {
 		return fail("téléchargement du lanceur impossible")
 	}
 	if got, err := download.SHA256(fresh); err != nil || got != want {
-		return fail("somme de contrôle du lanceur téléchargé incorrecte : rien n'a été modifié " +
-			"(cache de GitHub juste après une publication : réessayer dans 5 minutes)")
+		return fail("somme de contrôle du lanceur téléchargé incorrecte : rien n'a été modifié")
 	}
 	data, _ := os.ReadFile(fresh)
 	if !bytes.HasPrefix(data, []byte("\x7fELF")) {

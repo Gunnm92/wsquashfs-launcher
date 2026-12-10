@@ -16,13 +16,17 @@
 #   help       aide de --setup
 
 REPO="Gunnm92/wsquashfs-launcher"
-# Le CDN de raw.githubusercontent.com garde chaque fichier de main jusqu'à 5 minutes,
-# séparément : juste après une publication, binaire et empreinte peuvent différer. On
-# télécharge donc à l'adresse du dernier commit de main (API GitHub), qui ne change
-# jamais ; API injoignable : main.
-COMMIT="$(curl -fsSL -A wsquashfs-launcher-installeur "https://api.github.com/repos/${REPO}/commits/main" 2>/dev/null \
-    | grep -o '"sha": *"[0-9a-f]\{40\}"' | head -n1 | grep -o '[0-9a-f]\{40\}' || true)"
-REPO_RAW="https://raw.githubusercontent.com/${REPO}/${COMMIT:-main}"
+# Binaire et empreinte de la même release : son nom est demandé à l'API GitHub, sinon une
+# release parue entre les deux téléchargements les ferait différer ; API injoignable :
+# redirection « latest » de GitHub.
+RELEASES="https://github.com/${REPO}/releases"
+TAG="$(curl -fsSL -A wsquashfs-launcher-installeur "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null \
+    | grep -o '"tag_name": *"[A-Za-z0-9][A-Za-z0-9._-]*"' | head -n1 | cut -d'"' -f4 || true)"
+if [[ -n "$TAG" ]]; then
+    BASE="${RELEASES}/download/${TAG}"
+else
+    BASE="${RELEASES}/latest/download"
+fi
 
 if [[ "$(id -u)" -eq 0 ]]; then
     BIN_DIR="/usr/local/bin"
@@ -56,13 +60,13 @@ if [[ -n "$local_bin" && -f "$local_bin" ]]; then
     fi
 elif [[ ! -x "$BIN" ]]; then
     if [[ "$dry_run" == true ]]; then
-        echo "[simulation] téléchargement de ${REPO_RAW}/wsquashfs-launcher vers ${BIN}"
+        echo "[simulation] téléchargement de ${BASE}/wsquashfs-launcher vers ${BIN}"
     else
         command -v curl >/dev/null 2>&1 || { echo "Erreur : curl requis pour télécharger le lanceur" >&2; exit 1; }
         mkdir -p "$BIN_DIR" || exit 1
         tmp="${BIN}.new.$$"
-        curl -fsSL "${REPO_RAW}/wsquashfs-launcher" -o "$tmp" || { rm -f "$tmp"; echo "Erreur : téléchargement impossible" >&2; exit 1; }
-        want="$(curl -fsSL "${REPO_RAW}/wsquashfs-launcher.sha256" | cut -d' ' -f1)"
+        curl -fsSL "${BASE}/wsquashfs-launcher" -o "$tmp" || { rm -f "$tmp"; echo "Erreur : téléchargement impossible" >&2; exit 1; }
+        want="$(curl -fsSL "${BASE}/wsquashfs-launcher.sha256" | cut -d' ' -f1)"
         if [[ ! "$want" =~ ^[0-9a-f]{64}$ ]] || ! command -v sha256sum >/dev/null 2>&1 \
             || [[ "$(sha256sum "$tmp" | cut -d' ' -f1)" != "$want" ]]; then
             rm -f "$tmp"

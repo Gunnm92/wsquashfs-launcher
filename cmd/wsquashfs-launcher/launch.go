@@ -696,6 +696,9 @@ func launchGame() {
 		if !acquireGameLock() {
 			die(launch.gameName + " est déjà lancé")
 		}
+		if err := restoreUsersAside(filepath.Join(conf.savesDir, launch.gameName)); err != nil {
+			ui.Warn("sauvegardes mises de côté non remises en place : " + err.Error())
+		}
 		if launch.dirMode {
 			useInstalledDir()
 		} else {

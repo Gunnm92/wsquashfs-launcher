@@ -14,7 +14,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"runtime"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/CalebQ42/squashfs/low/directory"
@@ -513,4 +516,54 @@ func sqXattrValue(r io.Reader) ([]byte, error) {
 		return v, fmt.Errorf("lecture de la valeur d'attribut : %w", err)
 	}
 	return v, nil
+}
+
+// ── Lecture directe, sans montage ──────────────────────────────────────
+
+// ReadFile : contenu d'un fichier ordinaire de l'image (chemin relatif à sa
+// racine), sans la monter. fs.ErrNotExist s'il n'y est pas ; toute autre erreur
+// veut dire que l'image n'a pas pu être lue.
+func ReadFile(image, name string) ([]byte, error) {
+	s, err := openSquashImage(image, -1, -1)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, errors.New("image introuvable : " + image)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer s.file.Close()
+	in := s.rdr.Root.Inode
+	absent := &fs.PathError{Op: "read", Path: name, Err: fs.ErrNotExist}
+	for elem := range strings.SplitSeq(name, "/") {
+		switch in.Data.(type) {
+		case inode.Directory, inode.EDirectory:
+		default:
+			return nil, absent
+		}
+		entries, err := s.readDir(in)
+		if err != nil {
+			return nil, err
+		}
+		i := slices.IndexFunc(entries, func(e directory.Entry) bool { return e.Name == elem })
+		if i < 0 {
+			return nil, absent
+		}
+		if in, err = s.inodeAt(entries[i].BlockStart, entries[i].Offset); err != nil {
+			return nil, err
+		}
+	}
+	l, err := s.layout(in)
+	if err != nil {
+		return nil, err
+	}
+	var out []byte
+	for i := uint32(0); uint64(len(out)) < l.size; i++ {
+		b, err := s.fileBlock(l, i)
+		if err != nil {
+			return nil, err
+		}
+		want := min(uint64(s.rdr.Superblock.BlockSize), l.size-uint64(len(out)))
+		out = append(out, b[:want]...)
+	}
+	return out, nil
 }
