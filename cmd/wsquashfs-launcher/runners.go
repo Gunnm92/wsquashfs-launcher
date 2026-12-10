@@ -621,7 +621,8 @@ func setupUmu() {
 			launch.umuRun = findUmuRunLookup()
 			launch.protonDir = dir
 			if os.Getenv("GAMEID") == "" {
-				os.Setenv("GAMEID", "umu-default")
+				launch.steamID = steamAppID(launch.gamePoint, launch.execPath)
+				os.Setenv("GAMEID", umuGameID(launch.protonDir, launch.steamID))
 			}
 			os.Setenv("PROTONPATH", launch.protonDir)
 			if launch.wineBinary == launch.imageRunner {

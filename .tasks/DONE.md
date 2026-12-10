@@ -1,5 +1,62 @@
 # Done
 
+## TASK-019: NTSYNC dans SteamBox : module de l'hôte et /dev/ntsync
+**Priority:** P3
+**Updated:** 2026-12-10 15:38
+
+Les runners (GE-Proton, proton-cachyos, UMU-Proton, wine-tkg) savent utiliser NTSYNC ; /dev/ntsync manque dans SteamBox. À régler sur l'hôte Unraid et le conteneur, rien dans le lanceur.
+
+### Plan
+
+- Hôte : module chargé (/boot/config/go), device /dev/ntsync ajouté au conteneur le 10/12.
+- Vérifié dans SteamBox : /dev/ntsync ouvert par wine-tkg, proton-cachyos 11 et GE-Proton 11-17.
+- Procédure : SteamBox/docs/deploiement-unraid.md.
+
+---
+## TASK-018: Réglages FPS_LIMIT, DXVK_HUD, GXVK et WAYLAND (lanceur et manager)
+**Priority:** P2
+**Updated:** 2026-12-10 13:57
+
+Options de Batocera absentes du lanceur : limite d'images par seconde, affichage DXVK, Glide par GXVK, pilote Wayland ou X11. Clés à proposer aussi dans wsquashfs-manager.
+
+### Plan
+
+Fait : display.go (FPS_LIMIT, DXVK_HUD, WAYLAND, GXVK), --setup gxvk, variables WSQUASHFS_*, --show, README, manager. Variables et liens vérifiés avec wine-tkg et proton-cachyos ; 171 + 9 scénarios OK. Non essayés à l'écran : limite d'images dans un jeu, rendu GXVK (aucun jeu Glide).
+
+---
+## TASK-017: ENV= : valeurs entre guillemets avec espaces, comme Batocera
+**Priority:** P3
+**Updated:** 2026-12-10 13:57
+
+ENV=DXVK_CONFIG="dxgi.maxFrameRate = 60" est coupé aux espaces et garde son guillemet.
+
+### Plan
+
+Fait : splitEnv et unquoteEnv (layers.go), guillemets simples ou doubles, conservés par la fusion des couches ; même règle dans le manager.
+
+---
+## TASK-016: Proton : numéro Steam du jeu (GAMEID) lu dans steam_appid.txt
+**Priority:** P2
+**Updated:** 2026-12-10 13:57
+
+GAMEID vaut toujours umu-default : les correctifs Proton par jeu ne s'appliquent pas (God of War Ragnarök, Dawn of War DE, FF7 Rebirth).
+
+### Plan
+
+Fait : steamid.go lit steam_appid.txt (480 ignoré, numéros contradictoires écartés). GAMEID=<id> si le Proton a un correctif pour ce jeu, sinon umu-<id>. Vérifié avec proton-cachyos : SteamDeck=1 posé pour 2322010. Limite : avec le numéro seul, umu annonce SteamAppId=0 au jeu.
+
+---
+## TASK-015: Wine direct : dossiers du profil dans le prefix, pas dans le HOME
+**Priority:** P1
+**Updated:** 2026-12-10 13:57
+
+wineboot relie Documents, Desktop, Downloads… du profil aux dossiers du HOME : sauvegardes hors de saves/, non synchronisées, communes à tous les jeux. 19 jeux concernés sur SteamBox (10/12). Batocera (.pc/.wine) et Proton ont de vrais dossiers.
+
+### Plan
+
+Fait : fixProfileLinks (prefix.go) remplace par de vrais dossiers les liens absolus du profil ; liens internes et SAVEDIR gardés. Vérifié sur trois images réelles avec wine-tkg. Sans code de migration : Blazing Angels, NFS Most Wanted et Panzer Dragoon copiés à la main du HOME vers saves/.
+
+---
 ## TASK-013: Agent : verrou du jeu pendant les transferts, clés de commande refusées
 **Priority:** P2
 **Updated:** 2026-12-10 13:15

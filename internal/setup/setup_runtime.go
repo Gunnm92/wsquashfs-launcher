@@ -532,6 +532,25 @@ func downloadOptiscaler() bool {
 	return installDllPack("OptiScaler", repo, tag, file, optiscalerDir, "OptiScaler.dll")
 }
 
+// downloadGxvk : dernière version de GXVK (release GitHub, SHA-256 publiée par
+// GitHub vérifiée) dans gxvkDir ; déjà à jour : rien.
+func downloadGxvk() bool {
+	repo, probe := "CkNoSFeRaTU/gxvk", "x32/glide2x.dll"
+	tag, reachable := githubLatestTag(repo, "v0.1")
+	if isFile(filepath.Join(gxvkDir, probe)) {
+		data, _ := os.ReadFile(filepath.Join(gxvkDir, "VERSION"))
+		switch version := strings.TrimSpace(string(data)); {
+		case version == tag:
+			setupHave("GXVK " + tag + " : " + gxvkDir)
+			return true
+		case !reachable:
+			setupKeep(strings.TrimSpace("GXVK "+version) + " : " + gxvkDir)
+			return true
+		}
+	}
+	return installDllPack("GXVK", repo, tag, "gxvk-{tag}.zip", gxvkDir, probe)
+}
+
 // checkOptiscaler : OptiScaler (upscaler et génération d'images dans le jeu),
 // installé sur demande, activé jeu par jeu (OPTISCALER=1, jamais par défaut).
 func checkOptiscaler() {

@@ -65,6 +65,18 @@ REM VKD3D - DirectX 12 vers Vulkan
 REM Valeurs : 0 (désactivé) ou 1 (activé)
 REM VKD3D=1
 
+REM FPS_LIMIT - Images par seconde au plus (jeux Direct3D)
+REM FPS_LIMIT=60
+
+REM DXVK_HUD - Informations DXVK à l'écran : 1 ou une liste (fps,gpuload)
+REM DXVK_HUD=fps
+
+REM WAYLAND - Pilote d'affichage : 1 (Wayland) ou 0 (X11)
+REM WAYLAND=0
+
+REM GXVK - Jeux 3dfx Glide (wsquashfs-launcher --setup gxvk)
+REM GXVK=1
+
 REM ESYNC - Event synchronization (améliore les performances)
 REM Valeurs : 0 (désactivé) ou 1 (activé)
 REM ESYNC=1

@@ -5,6 +5,34 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 **Entry template** (insert after this header, before existing entries):
 
 ```markdown
+## TASK-### — YYYY-MM-DD
+**What:** One-line summary of what was delivered.
+**Decisions:** Key choices made and why (skip if none).
+**Outcome:** Result or follow-ups (skip if obvious from What).
+
+---
+```
+
+## TASK-019 — 2026-12-10
+**What:** NTSYNC actif dans SteamBox (module de l'hôte Unraid, device du conteneur).
+**Outcome:** /dev/ntsync ouvert par wine-tkg, proton-cachyos et GE-Proton.
+
+---
+
+## TASK-015 à TASK-018 — 2026-12-10
+**What:** Écarts avec Steam et Batocera : dossiers du profil dans le prefix, numéro Steam donné à Proton, guillemets de ENV=, clés FPS_LIMIT, DXVK_HUD, GXVK et WAYLAND (lanceur et manager).
+**Decisions:** Aucun code de migration : 3 sauvegardes du HOME copiées à la main (Blazing Angels, NFS Most Wanted, Panzer Dragoon). GAMEID numérique seulement si le Proton a un correctif : protonfixes ignore la forme umu-<id>.
+**Outcome:** Vérifié avec wine-tkg et proton-cachyos ; rendu GXVK non essayé (aucun jeu Glide). Reste : WINEUSERNAME est ignoré par wine-tkg.
+
+---
+
+## TASK-008 à TASK-013 — 2026-12-10
+**What:** Suites de l'audit : fin de partie (jeu à nom relatif), --clear interrompu, --clean sur disque non monté, prefix lu sans unsquashfs, --setup sans GitHub, verrou et commandes de l'agent.
+**Decisions:** Dans le doute, un programme Wine compte comme le jeu et un jeu sans image est gardé ; CMD/PRE/ATTACH refusés à distance.
+**Outcome:** Tests Go et run-tests.sh (SteamBox, 171 + 9) OK ; fin de partie vérifiée avec le vrai Wine. Publication : TASK-014.
+
+---
+
 ## TASK-007 — 2026-12-08
 **What:** Sauvegardes du profil Public synchronisées ; dossiers .pc listés par l'agent (agent 14).
 **Decisions:** Public garde son nom dans les archives (jamais le profil neutre) ; les agents < 14 refusent ces archives, d'où la mise à jour de tous les clients.
@@ -14,21 +42,6 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ## TASK-006 — 2026-12-08
 **What:** Tray : sous-menu « Mettre à jour » avec « Proton et umu » (--setup umu, puis CachyOS et GE s'ils sont installés).
 **Decisions:** Rien n'est installé d'office ; refusé pendant une partie (le ménage des anciennes versions pourrait retirer le Proton en usage).
-
----
-
-## TASK-### — YYYY-MM-DD
-**What:** One-line summary of what was delivered.
-**Decisions:** Key choices made and why (skip if none).
-**Outcome:** Result or follow-ups (skip if obvious from What).
-
----
-```
-
-## TASK-008 à TASK-013 — 2026-12-10
-**What:** Suites de l'audit : fin de partie (jeu à nom relatif), --clear interrompu, --clean sur disque non monté, prefix lu sans unsquashfs, --setup sans GitHub, verrou et commandes de l'agent.
-**Decisions:** Dans le doute, un programme Wine compte comme le jeu et un jeu sans image est gardé ; CMD/PRE/ATTACH refusés à distance.
-**Outcome:** Tests Go et run-tests.sh (SteamBox, 171 + 9) OK ; fin de partie vérifiée avec le vrai Wine. Publication : TASK-014.
 
 ---
 

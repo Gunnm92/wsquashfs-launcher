@@ -47,6 +47,7 @@ var (
 	nvapiDir         string
 	fsr4Dir          string
 	optiscalerDir    string
+	gxvkDir          string
 	protonInstallDir string
 	desktopFile      string
 )
@@ -66,6 +67,7 @@ func setupInit() {
 	nvapiDir = filepath.Join(wsqData, "dxvk-nvapi")
 	fsr4Dir = filepath.Join(wsqData, "fsr4")
 	optiscalerDir = filepath.Join(wsqData, "optiscaler")
+	gxvkDir = filepath.Join(wsqData, "gxvk")
 	protonInstallDir = filepath.Join(home, ".local/share/Steam/compatibilitytools.d")
 	desktopFile = filepath.Join(home, ".local/share/applications/wsquashfs-launcher.desktop")
 }
@@ -542,7 +544,7 @@ func pathExists(p string) bool {
 
 // ── Point d'entrée (section 10) ────────────────────────────────────────
 
-const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstall] [proton-cachyos] [ge-proton] [umu] [optiscaler] [help]
+const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstall] [proton-cachyos] [ge-proton] [umu] [optiscaler] [gxvk] [help]
 
   --setup            installe wsquashfs-launcher et ce dont il a besoin
                      (paquets système, runners Wine et Proton, DXVK, VKD3D,
@@ -566,6 +568,9 @@ const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstal
   optiscaler         installe ou met à jour seulement OptiScaler (release
                      GitHub, somme SHA-256 vérifiée), activé jeu par jeu par
                      OPTISCALER=1 hors de l'image (surcharge, dossier, machine)
+  gxvk               installe ou met à jour seulement GXVK (jeux 3dfx Glide en
+                     Vulkan, release GitHub, somme SHA-256 vérifiée), activé jeu
+                     par jeu par GXVK=1
   help               cette aide
 
 Distributions prises en charge pour les paquets système :
@@ -688,12 +693,12 @@ func Run(args []string, e Env) int {
 			dryRun = true
 		case "uninstall":
 			action = "uninstall"
-		case "ge-proton", "proton-cachyos", "optiscaler", "umu":
+		case "ge-proton", "proton-cachyos", "optiscaler", "gxvk", "umu":
 			action = a
 		case "help":
 			action = "help"
 		default:
-			ui.Error("Option inconnue pour --setup : " + a + " (yes, dry-run, uninstall, proton-cachyos, ge-proton, umu, optiscaler, help)")
+			ui.Error("Option inconnue pour --setup : " + a + " (yes, dry-run, uninstall, proton-cachyos, ge-proton, umu, optiscaler, gxvk, help)")
 			ui.Help(setupUsage)
 			return 1
 		}
@@ -746,6 +751,14 @@ func Run(args []string, e Env) int {
 		setupStage("OptiScaler")
 		if !downloadOptiscaler() {
 			return setupEnd("OptiScaler non installé")
+		}
+		return setupEnd("")
+	case "gxvk":
+		checkRoot()
+		stageTotal = 1
+		setupStage("GXVK")
+		if !downloadGxvk() {
+			return setupEnd("GXVK non installé")
 		}
 		return setupEnd("")
 	case "proton-cachyos":

@@ -68,6 +68,7 @@ func readAutorun() {
 	launch.attachCmd = autorunVar("ATTACH", "")
 	launch.attachProcess = unquote(autorunVar("ATTACH_PROCESS", ""))
 	launch.virtualDesktop = autorunVar("VIRTUAL_DESKTOP", "")
+	readDisplayKeys()
 
 	if launch.cmd == "" && launch.action != "exec" {
 		die("CMD non défini dans autorun.cmd")
@@ -204,12 +205,13 @@ func configureDllOverrides() {
 // wineEnvKeyRe : début d'un couple NOM=valeur de l'environnement Wine.
 var wineEnvKeyRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 
-// applyWineEnv : ENV= de l'autorun, NOM=valeur séparés par des espaces.
+// applyWineEnv : ENV= de l'autorun, NOM=valeur séparés par des espaces
+// (NOM="valeur avec espaces" possible).
 func applyWineEnv(env string) {
-	for _, pair := range strings.Fields(env) {
+	for _, pair := range splitEnv(env) {
 		if wineEnvKeyRe.MatchString(pair) {
 			k, v, _ := strings.Cut(pair, "=")
-			os.Setenv(k, v)
+			os.Setenv(k, unquoteEnv(v))
 		}
 	}
 }
@@ -253,6 +255,8 @@ func configureWine() {
 		os.Setenv("WINEFSYNC", "1")
 	}
 	configureDllOverrides()
+	resolveGxvk()
+	applyDisplayEnv()
 
 	// Batocera exporte WINEDEBUG=-all ; on garde les err: pour le diagnostic.
 	if os.Getenv("WINEDEBUG") == "" {
@@ -265,6 +269,7 @@ func configureWine() {
 		applyWineEnv(launch.wineEnv)
 	}
 	// Après ENV=, qui remplace WINEDLLOVERRIDES en entier.
+	applyDisplayOverrides()
 	if launch.optiscalerDll != "" {
 		addDllOverride(launch.optiscalerDll + "=n,b")
 	}
@@ -335,8 +340,9 @@ func preparePrefix() {
 	if launch.umuRun == "" {
 		updatePrefixIfNeeded()
 	}
-	fixUserdataLinks()
+	fixProfileLinks()
 	installPrefixDlls()
+	installGxvk()
 	if launch.umuRun == "" {
 		writeNvidiaRegistry()
 	}
@@ -356,6 +362,9 @@ func printSummary() {
 		}
 		if v := runnerVersion(launch.protonDir + "/files/bin/wine"); v != "" {
 			pairs = append(pairs, ui.Pair{"Version Proton", v})
+		}
+		if launch.steamID != "" {
+			pairs = append(pairs, ui.Pair{"Numéro Steam", launch.steamID + " (GAMEID=" + os.Getenv("GAMEID") + ")"})
 		}
 	} else {
 		if launch.imageRunner != "" && launch.wineBinary == launch.imageRunner {
@@ -403,6 +412,7 @@ func printSummary() {
 	if launch.virtualDesktop != "" {
 		pairs = append(pairs, ui.Pair{"Bureau virtuel", launch.virtualDesktop})
 	}
+	pairs = append(pairs, displaySummary()...)
 	ui.Section("Lancement")
 	ui.KV(2, pairs...)
 }
@@ -451,7 +461,7 @@ var gameEnvOptional = []string{
 	"DXVK_ENABLE_NVAPI", "DXVK_NVAPI_VKREFLEX", "DISABLE_DXVK_NVAPI_VKREFLEX", "VK_ADD_IMPLICIT_LAYER_PATH",
 	"DXVK_STATE_CACHE_PATH", "DXVK_LOG_LEVEL", "VKD3D_SHADER_CACHE_PATH", "VKD3D_DEBUG", "WINE_MONO_OVERRIDES",
 	"__GL_SHADER_DISK_CACHE_PATH", "__GL_SHADER_DISK_CACHE_SIZE", "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP",
-	"PROTON_USE_WINED3D", "PYTHONDONTWRITEBYTECODE",
+	"PROTON_USE_WINED3D", "PYTHONDONTWRITEBYTECODE", "DXVK_CONFIG", "DXVK_HUD", "VKD3D_FRAME_RATE", "PROTON_ENABLE_WAYLAND",
 }
 
 // runAsTargetUser : commande lancée en TARGET_USER avec l'environnement du jeu

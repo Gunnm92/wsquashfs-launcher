@@ -1848,6 +1848,7 @@ WINESERVER -k
 │ DXVK            │ 1                       │ défaut │
 │ VKD3D           │ 1                       │ défaut │
 │ D7VK            │ 1                       │ défaut │
+│ GXVK            │ 0                       │ défaut │
 │ NVAPI           │ auto                    │ défaut │
 │ VKREFLEX        │ auto                    │ défaut │
 │ FSR             │ 0                       │ défaut │
@@ -9376,6 +9377,7 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 │ DXVK       │ 1             │ image  │
 │ VKD3D      │ 1             │ défaut │
 │ D7VK       │ 1             │ défaut │
+│ GXVK       │ 0             │ défaut │
 │ NVAPI      │ auto          │ défaut │
 │ VKREFLEX   │ auto          │ défaut │
 │ FSR        │ 0             │ défaut │
@@ -9419,6 +9421,7 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 │ DXVK       │ 1             │ image  │
 │ VKD3D      │ 1             │ défaut │
 │ D7VK       │ 1             │ défaut │
+│ GXVK       │ 0             │ défaut │
 │ NVAPI      │ 1             │ --set  │
 │ VKREFLEX   │ auto          │ défaut │
 │ FSR        │ 0             │ défaut │
@@ -9562,6 +9565,7 @@ WINESERVER -w
 │ DXVK            │ 1             │ image                    │
 │ VKD3D           │ 0             │ machine                  │
 │ D7VK            │ 1             │ machine (WSQUASHFS_D7VK) │
+│ GXVK            │ 0             │ défaut                   │
 │ NVAPI           │ 0             │ dossier                  │
 │ VKREFLEX        │ auto          │ défaut                   │
 │ FSR             │ 0             │ défaut                   │
@@ -9781,6 +9785,7 @@ WINESERVER -w
 │ DXVK            │ 1             │ défaut (surcharge : vide) │
 │ VKD3D           │ 0             │ machine                   │
 │ D7VK            │ 0             │ machine                   │
+│ GXVK            │ 0             │ défaut                    │
 │ NVAPI           │ 0             │ dossier                   │
 │ VKREFLEX        │ auto          │ défaut                    │
 │ FSR             │ 0             │ défaut                    │

@@ -58,7 +58,7 @@ modifiées sont relues.
   - formulaire des clés connues, avec aide et valeurs possibles : `CMD`,
     `DIR`, `GAME_VERSION`, `WINE` (dont `tkg`, `system`), `PROTON`,
     `RUNNER`, `ARCH`, `HIDRAW`, `DXVK`, `VKD3D`, `D7VK`, `ESYNC`, `FSYNC`,
-    `VIRTUAL_DESKTOP`, `LANG`, `ENV`, `SAVEDIR`, `SAVEFILES` ;
+    `VIRTUAL_DESKTOP`, `FPS_LIMIT`, `DXVK_HUD`, `WAYLAND`, `GXVK`, `LANG`, `ENV`, `SAVEDIR`, `SAVEFILES` ;
   - éditeur texte brut (onglet), synchronisé avec le formulaire ;
   - validations : `DIR` existe dans l'image ; l'exécutable de `CMD` existe
     (casse ignorée, comme le lanceur) ; clé inconnue signalée (sans

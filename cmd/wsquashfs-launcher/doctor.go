@@ -159,6 +159,9 @@ func runDoctorChecks() bool {
 	} else {
 		doctorNote("d7vk absent : DirectDraw en OpenGL")
 	}
+	if d := findGxvkDir(); d != "" {
+		doctorOK("GXVK (" + d + "), actif avec GXVK=1")
+	}
 	detectGpus()
 	switch {
 	case launch.hasNvidia == "1" && launch.hasAMD == "1":

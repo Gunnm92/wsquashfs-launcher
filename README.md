@@ -93,7 +93,9 @@ Puis il propose, quelle que soit la distribution :
 - **OptiScaler** (facultatif, ~300 Mo, dernière release GitHub, empreinte
   SHA-256 vérifiée, archive .7z : paquet `7zip`) dans
   `~/.local/share/wsquashfs/optiscaler` : upscaler (DLSS, FSR, XeSS) et
-  génération d'images ajoutés aux jeux, activés jeu par jeu (`OPTISCALER`).
+  génération d'images ajoutés aux jeux, activés jeu par jeu (`OPTISCALER`) ;
+- **GXVK** (seulement par `--setup gxvk`, ~8 Mo) dans
+  `~/.local/share/wsquashfs/gxvk` : jeux 3dfx Glide, activés jeu par jeu (`GXVK=1`).
 
 Il termine par `wsquashfs-launcher --doctor`. Options, sans tirets : `dry-run` (montre ce
 qui serait fait sans rien modifier), `yes` (sans questions), `uninstall`,
@@ -106,7 +108,8 @@ passer à une version plus récente, les précédentes sont retirées),
 `umu` (installe ou met à jour seulement **umu-run** : dernière version de la
 zipapp GitHub, ou paquet pacman sur Arch, mis à jour par `pacman -Syu` ; et
 **UMU-Proton**, dont les précédentes versions sont retirées),
-`optiscaler` (installe ou met à jour seulement **OptiScaler**). GE-Proton
+`optiscaler` (installe ou met à jour seulement **OptiScaler**),
+`gxvk` (installe ou met à jour seulement **GXVK**). GE-Proton
 n'est pas installé par défaut : seulement pour les jeux qui le demandent
 (`PROTON=GE-Proton`).
 Les questions sont posées au terminal, y compris avec `curl … | bash`.
@@ -361,6 +364,11 @@ export WSQUASHFS_FSR4=1        # FSR4 (carte AMD, amdxcffx64.dll copiée par --s
 export WSQUASHFS_OPTISCALER=1  # OptiScaler (--setup optiscaler) relié dans le dossier
                                # de l'exe (défaut 0 ; par jeu : OPTISCALER=, voir plus bas)
 export WSQUASHFS_DXVK=0        # désactive DXVK (activé par défaut)
+export WSQUASHFS_FPS_LIMIT=60  # images par seconde au plus, Direct3D (par jeu : FPS_LIMIT=)
+export WSQUASHFS_DXVK_HUD=fps  # affichage DXVK à l'écran (par jeu : DXVK_HUD=)
+export WSQUASHFS_WAYLAND=1     # 1 : Wayland, 0 : X11 ; défaut : choix du runner
+                               # et de la session (par jeu : WAYLAND=)
+export WSQUASHFS_GXVK=1        # Glide par GXVK (--setup gxvk ; défaut 0 ; par jeu : GXVK=1)
 export WSQUASHFS_EXIT_GRACE=60 # fin de partie : délai avant d'arrêter les restes
                                # de Wine (défaut 30 s, 0 = jamais ; par jeu : EXIT_GRACE=)
 export WSQUASHFS_HIDRAW=1      # manettes Sony par hidraw ("DisableHidraw"=0)
@@ -431,7 +439,7 @@ fonctionnera pas tel quel.
 | `RUNNER` | Chemin **absolu** d'un binaire wine de la machine (un runner joint au jeu passe par `runners/` et `PROTON`/`WINE`) | `/opt/wine-custom/bin/wine` |
 | `ARCH` | Architecture Wine (défaut : `win64`) | `win32`, `win64` |
 | `LANG` | Langue (`LC_ALL`) | `fr_FR.UTF-8` |
-| `ENV` | Variables d'environnement additionnelles | `VAR1=val1 VAR2=val2` |
+| `ENV` | Variables d'environnement additionnelles ; guillemets autour d'une valeur avec espaces | `VAR1=val1 VAR2="val 2"` |
 | `OPTISCALER` | Interrupteur, **jamais dans l'`autorun.cmd` de l'image** (figé au `--pack`) : couche machine, dossier (`_defaults.autorun`), surcharge (`<jeu>.wsquashfs.autorun`) ou `--set`. `1` : OptiScaler (installé par `--setup optiscaler`) chargé comme `dxgi.dll` ; un nom (`winmm`, `version`, `dbghelp`, `d3d12`, `wininet`, `winhttp`) pour un jeu qui a déjà son `dxgi.dll` ou plante avec. Au lancement, ses fichiers sont reliés dans le dossier de l'exécutable (couche de sauvegardes) et `<nom>=n,b` ajouté à `WINEDLLOVERRIDES` après `ENV=` ; un fichier du jeu du même nom (son `libxess.dll`, son `amd_fidelityfx_*.dll`) est gardé, jamais remplacé ; fakenvapi seulement sans carte NVIDIA. `OptiScaler.ini` est copié une fois : réglages du menu (touche Inser) propres au jeu. À cette copie, des modèles partiels (`~/.config/wsquashfs/optiscaler.ini` pour la machine, puis `_optiscaler.ini` à côté de l'image pour le dossier) remplacent ou ajoutent leurs clés `Clé=valeur` dans leur `[Section]` ; le dossier l'emporte. Clé retirée : liens retirés au lancement suivant. Défaut `0` | `1`, `winmm` |
 | `HIDRAW` | `1` : manettes Sony par hidraw pour ce jeu s'il gère la DualSense **lui-même**, sans Steam Input (repli XInput si illisible) ; défaut XInput. La DualSense elle-même vient de Sunshine : une DualSense USB, avec sa carte son et ses haptiques HD sous SteamBox ([sunshine-ds](https://github.com/Gunnm92/sunshine-ds), [ds5-usbip](https://github.com/Gunnm92/ds5-usbip)) ; le lanceur ne fait que régler le préfixe. Sous GE-Proton, le mode XInput passe aussi par hidraw : GE confie toujours les manettes Sony à hidraw et les convertit en XInput (`PROTON_SONY_HIDRAW_XINPUT=1`, posé par le lanceur) | `1` |
 
@@ -484,6 +492,9 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
   (d3dx9, msvcp, xaudio… ~190 Mo par jeu) y sont des liens vers Proton
   (`PROTON_DLL_COPY` vide) ; `ENV=PROTON_DLL_COPY=<motifs>` dans l'autorun.cmd
   pour un jeu qui doit les remplacer.
+  Le numéro Steam du jeu, lu dans ses `steam_appid.txt`, est donné à Proton comme
+  le fait Steam : ses correctifs propres au jeu s'appliquent (480, le jeu de test
+  de Steam, est ignoré). `ENV=GAMEID=umu-default` pour s'en passer.
 - **Image sans prefix** (jeu PC emballé seul) : prefix créé à part
   (`saves/<jeu>/pfx`) par Proton via umu
   (proton-cachyos, sinon l'UMU-Proton le plus récent, sinon GE-Proton).
@@ -637,7 +648,11 @@ voit simplement pas la machine (pastille « auto », envois vers elle), ce que
 | `DXVK` | DirectX 8-11 → Vulkan (activé par défaut) | `0` / `1` |
 | `VKD3D` | DirectX 12 → Vulkan (activé par défaut) | `0` / `1` |
 | `D7VK` | DirectDraw / DirectX 7 → Vulkan via d7vk (activé par défaut) | `0` / `1` |
+| `GXVK` | Jeux 3dfx Glide → Vulkan (`--setup gxvk`) ; le `glide*.dll` livré avec le jeu passe avant : le retirer pour essayer (désactivé par défaut) | `0` / `1` |
 | `VIRTUAL_DESKTOP` | Bureau virtuel Wine | `1920x1080` |
+| `FPS_LIMIT` | Images par seconde au plus, jeux Direct3D (DXVK, VKD3D, d7vk) ; sans effet sur OpenGL et Vulkan | `60` |
+| `DXVK_HUD` | Informations DXVK à l'écran (Direct3D 8 à 11) | `1`, `fps,gpuload` |
+| `WAYLAND` | Pilote d'affichage ; vide : choix du runner et de la session | `1` (Wayland) / `0` (X11) |
 | `ESYNC` | Event synchronization | `0` / `1` |
 | `FSYNC` | Futex synchronization | `0` / `1` |
 
@@ -650,7 +665,7 @@ Chaque clé vient de la couche la plus forte qui la définit (même format
 |---|---|---|---|
 | 1 | défauts du lanceur | — | |
 | 2 | machine | `~/.config/wsquashfs/defaults.autorun` | facultatif |
-| 3 | machine | variables `WSQUASHFS_*` (DXVK, D7VK, NVAPI, VKREFLEX, FSR, FSR4, OPTISCALER, HIDRAW, VIRTUAL_DESKTOP, EXIT_GRACE) | |
+| 3 | machine | variables `WSQUASHFS_*` (DXVK, D7VK, NVAPI, VKREFLEX, FSR, FSR4, OPTISCALER, HIDRAW, VIRTUAL_DESKTOP, EXIT_GRACE, FPS_LIMIT, DXVK_HUD, WAYLAND, GXVK) | |
 | 4 | dossier | `<dossier du jeu>/_defaults.autorun` : tous les jeux du dossier | facultatif |
 | 5 | image | `autorun.cmd` | |
 | 6 | surcharge | `<jeu>.wsquashfs.autorun`, à côté de l'image | facultatif |

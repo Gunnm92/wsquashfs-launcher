@@ -303,6 +303,6 @@ func cmdShow(args []string) int {
 }
 
 // showKeys : clés affichées par --show, dans cet ordre.
-var showKeys = []string{"CMD", "DIR", "GAME_VERSION", "PROTON", "WINE", "RUNNER", "ARCH", "DXVK", "VKD3D", "D7VK",
-	"NVAPI", "VKREFLEX", "FSR", "FSR4", "OPTISCALER", "ESYNC", "FSYNC", "HIDRAW", "LANG", "VIRTUAL_DESKTOP", "SAVEDIR",
+var showKeys = []string{"CMD", "DIR", "GAME_VERSION", "PROTON", "WINE", "RUNNER", "ARCH", "DXVK", "VKD3D", "D7VK", "GXVK",
+	"NVAPI", "VKREFLEX", "FSR", "FSR4", "OPTISCALER", "ESYNC", "FSYNC", "HIDRAW", "LANG", "VIRTUAL_DESKTOP", "FPS_LIMIT", "DXVK_HUD", "WAYLAND", "SAVEDIR",
 	"SAVEFILES", "PRE", "ATTACH", "ATTACH_PROCESS", "EXIT_GRACE"}

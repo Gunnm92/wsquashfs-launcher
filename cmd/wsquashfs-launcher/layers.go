@@ -18,7 +18,7 @@ import (
 var keyDefault = map[string]string{
 	"DXVK": "1", "VKD3D": "1", "D7VK": "1", "ESYNC": "0", "FSYNC": "0",
 	"NVAPI": "auto", "VKREFLEX": "auto", "HIDRAW": "0", "FSR": "0", "FSR4": "0",
-	"OPTISCALER": "0", "EXIT_GRACE": "30",
+	"OPTISCALER": "0", "EXIT_GRACE": "30", "GXVK": "0",
 }
 
 var keyEnvVar = map[string]string{
@@ -26,6 +26,8 @@ var keyEnvVar = map[string]string{
 	"VKREFLEX": "WSQUASHFS_VKREFLEX", "VIRTUAL_DESKTOP": "WSQUASHFS_VIRTUAL_DESKTOP",
 	"HIDRAW": "WSQUASHFS_HIDRAW", "FSR": "WSQUASHFS_FSR", "FSR4": "WSQUASHFS_FSR4",
 	"OPTISCALER": "WSQUASHFS_OPTISCALER", "EXIT_GRACE": "WSQUASHFS_EXIT_GRACE",
+	"GXVK": "WSQUASHFS_GXVK", "FPS_LIMIT": "WSQUASHFS_FPS_LIMIT", "DXVK_HUD": "WSQUASHFS_DXVK_HUD",
+	"WAYLAND": "WSQUASHFS_WAYLAND",
 }
 
 // layerState : couches de réglages lues (loadLayers) et dernier résultat de layerLookup.
@@ -92,6 +94,54 @@ func overrideKeys(file string) string {
 	return strings.Join(keys, " ")
 }
 
+// splitEnv : découpe une valeur ENV= aux espaces hors guillemets, simples ou
+// doubles, comme le shell de Batocera. Les guillemets restent dans le résultat ;
+// sans fermeture, un guillemet est un caractère comme un autre.
+func splitEnv(raw string) []string {
+	var out []string
+	start, quote := -1, byte(0)
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		switch {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+			if start >= 0 {
+				out = append(out, raw[start:i])
+				start = -1
+			}
+			continue
+		case (c == '"' || c == '\'') && strings.IndexByte(raw[i+1:], c) >= 0:
+			quote = c
+		}
+		if start < 0 {
+			start = i
+		}
+	}
+	if start >= 0 {
+		out = append(out, raw[start:])
+	}
+	return out
+}
+
+// unquoteEnv : valeur sans les guillemets reconnus par splitEnv.
+func unquoteEnv(v string) string {
+	var b strings.Builder
+	for i := 0; i < len(v); i++ {
+		if c := v[i]; c == '"' || c == '\'' {
+			if n := strings.IndexByte(v[i+1:], c); n >= 0 {
+				b.WriteString(v[i+1 : i+1+n])
+				i += n + 1
+				continue
+			}
+		}
+		b.WriteByte(v[i])
+	}
+	return b.String()
+}
+
 // mergeEnvLayer : fusionne une valeur ENV= dans envVal. -NOM retire une
 // variable d'une couche plus faible, ENV= vide les retire toutes.
 func mergeEnvLayer(src, raw string) {
@@ -103,7 +153,7 @@ func mergeEnvLayer(src, raw string) {
 		layers.envOrder = nil
 		return
 	}
-	for _, tok := range strings.Fields(raw) {
+	for _, tok := range splitEnv(raw) {
 		if strings.HasPrefix(tok, "-") && !strings.Contains(tok, "=") {
 			name := tok[1:]
 			if name == "" {

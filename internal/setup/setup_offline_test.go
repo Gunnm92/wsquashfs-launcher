@@ -20,13 +20,14 @@ func offlineSetup(t *testing.T) (log string) {
 	writeExec(t, filepath.Join(bin, "curl"), "#!/bin/sh\necho \"$*\" >> "+log+"\ncase \"$*\" in *api.github.com*) exit 22;; esac\nexit 0\n")
 	writeExec(t, filepath.Join(bin, "python3"), "#!/bin/sh\n")
 	t.Setenv("PATH", bin)
-	oldDry, oldProton, oldUmu, oldOpti, oldCount := dryRun, protonInstallDir, umuInstallDir, optiscalerDir, setupCount
+	oldDry, oldProton, oldUmu, oldOpti, oldGxvk, oldCount := dryRun, protonInstallDir, umuInstallDir, optiscalerDir, gxvkDir, setupCount
 	dryRun = true
 	protonInstallDir = filepath.Join(home, "protons")
 	umuInstallDir = filepath.Join(home, "umu")
 	optiscalerDir = filepath.Join(home, "optiscaler")
+	gxvkDir = filepath.Join(home, "gxvk")
 	t.Cleanup(func() {
-		dryRun, protonInstallDir, umuInstallDir, optiscalerDir, setupCount = oldDry, oldProton, oldUmu, oldOpti, oldCount
+		dryRun, protonInstallDir, umuInstallDir, optiscalerDir, gxvkDir, setupCount = oldDry, oldProton, oldUmu, oldOpti, oldGxvk, oldCount
 	})
 	return log
 }
@@ -60,6 +61,10 @@ func TestUpdateOfflineKeepsInstalledVersion(t *testing.T) {
 			writeExec(t, filepath.Join(optiscalerDir, "OptiScaler.dll"), "")
 			writeExec(t, filepath.Join(optiscalerDir, "VERSION"), "v0.9.9\n")
 		}, downloadOptiscaler},
+		{"GXVK", func(t *testing.T) {
+			writeExec(t, filepath.Join(gxvkDir, "x32/glide2x.dll"), "")
+			writeExec(t, filepath.Join(gxvkDir, "VERSION"), "v0.9\n")
+		}, downloadGxvk},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			log := offlineSetup(t)

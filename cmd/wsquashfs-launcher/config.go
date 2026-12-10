@@ -72,6 +72,7 @@ type launchState struct {
 	imageRunner                                               string
 	dxvk, dxvkWanted, vkd3d, d7vk, savedirKey, savefilesKey   string
 	esync, fsync, wineLang, wineEnv, virtualDesktop           string
+	fpsLimit, dxvkHud, wayland, gxvkDir                       string // display.go
 	nvapi, nvapiOn, vkreflex, vkreflexOn                      string
 	hasNvidia, hasAMD                                         string
 	fsr, fsr4, fsr4On                                         string
@@ -94,6 +95,7 @@ type launchState struct {
 	autoProton     bool
 	umuRun         string
 	protonDir      string
+	steamID        string // steam_appid.txt du jeu, lancé par Proton (steamid.go)
 	wineTool       []string
 	hidrawDisable  string
 	hidrawMsg      string

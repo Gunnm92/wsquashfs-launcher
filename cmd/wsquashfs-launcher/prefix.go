@@ -609,24 +609,37 @@ func runVersion(bin string) string {
 	return strings.SplitN(string(out), "\n", 2)[0]
 }
 
-// fixUserdataLinks : les dossiers du profil liés à /userdata (absent ici)
-// deviennent de vrais dossiers, dans l'upperdir en overlay.
-func fixUserdataLinks() {
+// fixProfileLinks : vrais dossiers à la place des liens du profil qui sortent du
+// prefix. À sa création, Wine relie Documents, Desktop, Downloads… au HOME : les
+// sauvegardes iraient hors de saves/, communes à tous les jeux. Ceux d'une image
+// Batocera visent /userdata, à toute profondeur. Le dossier visé n'est pas touché.
+func fixProfileLinks() {
 	users := launch.winePoint + "/drive_c/users"
+	saves, hasSaves := batoceraSavesDir()
 	_ = filepath.Walk(users, func(p string, info os.FileInfo, err error) error {
 		if err != nil || info.Mode()&os.ModeSymlink == 0 {
 			return nil
 		}
-		if rel, _ := filepath.Rel(users, p); strings.Count(rel, string(os.PathSeparator)) >= 6 {
+		rel, _ := filepath.Rel(users, p)
+		depth := strings.Count(rel, string(os.PathSeparator))
+		if depth >= 6 {
 			return filepath.SkipDir
 		}
 		target, _ := os.Readlink(p)
-		if strings.HasPrefix(target, "/userdata") {
+		switch {
+		case hasSaves && isUnder(target, saves), isUnder(target, launch.winePoint): // SAVEDIR, lien interne
+			return nil
+		case strings.HasPrefix(target, "/userdata"), depth == 1 && filepath.IsAbs(target):
 			_ = os.Remove(p)
 			_ = os.MkdirAll(p, 0o755)
 		}
 		return nil
 	})
+}
+
+// isUnder : p est dir ou s'y trouve.
+func isUnder(p, dir string) bool {
+	return p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, "/")+"/")
 }
 
 // batoceraSavesDir : emplacement des sauvegardes Batocera
