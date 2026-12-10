@@ -20,9 +20,9 @@ import (
 	"wsquashfs-launcher/internal/savesync"
 )
 
-// savesPutTimeout : délai de lecture d'une archive de sauvegardes envoyée (ReadTimeout de
-// l'agent : 60 s, trop court pour une grosse sauvegarde ou un réseau lent).
-const savesPutTimeout = 10 * time.Minute
+// savesTransferTimeout : délai d'un transfert d'archive de sauvegardes, reçue (ReadTimeout de
+// l'agent : 60 s, trop court pour une grosse sauvegarde ou un réseau lent) ou envoyée (sans limite sinon).
+const savesTransferTimeout = 10 * time.Minute
 
 // maxBody : taille maximale d'une archive reçue (--sync).
 func (s *service) maxBody() int64 {
@@ -86,7 +86,8 @@ func (s *service) savesList(w http.ResponseWriter, r *http.Request) {
 }
 
 // savesGet : archive des sauvegardes d'un jeu (tar.gz). L'archive est écrite dans un fichier
-// temporaire d'abord : l'empreinte et le profil partent dans les en-têtes, avant le corps.
+// temporaire d'abord : l'empreinte et le profil partent dans les en-têtes, avant le corps, et le
+// jeu n'est verrouillé que le temps de l'écrire, pas celui de l'envoi (client lent ou mis en veille).
 func (s *service) savesGet(w http.ResponseWriter, r *http.Request) {
 	game := r.URL.Query().Get("game")
 	t, err := s.env.Syncer().TargetOf(game)
@@ -129,6 +130,10 @@ func (s *service) savesGet(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusInternalServerError, "erreur interne de l'agent")
 		return
 	}
+	if lock != nil {
+		lock.Close()
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(savesTransferTimeout))
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Length", fmt.Sprint(size))
 	w.Header().Set("X-Wsq-Fingerprint", fp)
@@ -142,6 +147,8 @@ func (s *service) savesGet(w http.ResponseWriter, r *http.Request) {
 // savesPut : reçoit une archive et remplace le périmètre du jeu. Si le périmètre local a changé
 // depuis la dernière synchro avec cette machine, il est archivé d'abord (dossier backups) : c'est
 // la version perdante du conflit, rien ne doit disparaître. Sans archive, rien n'est remplacé.
+// L'archive est reçue en entier dans un fichier temporaire avant de verrouiller le jeu : un client lent
+// ou mis en veille n'empêche pas de le lancer. Jeu lancé entre-temps : 409, rien de remplacé.
 func (s *service) savesPut(w http.ResponseWriter, r *http.Request) {
 	game := r.URL.Query().Get("game")
 	t, err := s.env.Syncer().TargetOf(game)
@@ -166,7 +173,37 @@ func (s *service) savesPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	machine := r.Header.Get("X-Wsq-Machine")
+	// Jeu déjà en cours : refusé avant de recevoir quoi que ce soit.
 	lock, ok := t.Lock()
+	if lock != nil {
+		lock.Close()
+	}
+	if !ok {
+		writeDetail(w, http.StatusConflict, "jeu en cours")
+		return
+	}
+	tmp, err := s.env.Syncer().TempFile("wsq-recu-*.tar.gz")
+	if err != nil {
+		writeDetail(w, http.StatusInternalServerError, "erreur interne de l'agent")
+		return
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(savesTransferTimeout))
+	if _, err := io.Copy(tmp, http.MaxBytesReader(w, r.Body, s.maxBody())); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeDetail(w, http.StatusRequestEntityTooLarge, "archive trop volumineuse")
+			return
+		}
+		writeDetail(w, http.StatusBadRequest, "archive refusée : "+err.Error())
+		return
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		writeDetail(w, http.StatusInternalServerError, "erreur interne de l'agent")
+		return
+	}
+	lock, ok = t.Lock()
 	if !ok {
 		writeDetail(w, http.StatusConflict, "jeu en cours")
 		return
@@ -185,16 +222,7 @@ func (s *service) savesPut(w http.ResponseWriter, r *http.Request) {
 		}
 		archived = path
 	}
-	// Une grosse sauvegarde peut être longue à recevoir : délai de lecture propre à cet envoi,
-	// compté à partir d'ici (l'archivage local ci-dessus n'y entre pas).
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(savesPutTimeout))
-	r.Body = http.MaxBytesReader(w, r.Body, s.maxBody())
-	if err := t.Apply(r.Body, r.Header.Get("X-Wsq-Profile")); err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			writeDetail(w, http.StatusRequestEntityTooLarge, "archive trop volumineuse")
-			return
-		}
+	if err := t.Apply(tmp, r.Header.Get("X-Wsq-Profile")); err != nil {
 		writeDetail(w, http.StatusBadRequest, "archive refusée : "+err.Error())
 		return
 	}

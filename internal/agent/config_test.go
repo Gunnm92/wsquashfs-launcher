@@ -457,3 +457,22 @@ func TestFsyncNoyau(t *testing.T) {
 		})
 	}
 }
+
+// TestConfigDefaultsPutRefuseLesCommandes : une machine associée n'écrit pas de commande (PRE, ATTACH,
+// CMD), exécutée au lancement suivant ; le fichier n'est pas créé.
+func TestConfigDefaultsPutRefuseLesCommandes(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	for _, ligne := range []string{"PRE=touch /tmp/x", "  ATTACH=sh x", "ATTACH_PROCESS=jeu.exe", "CMD=autre.exe"} {
+		err := configValider("FSR=1\n"+ligne+"\n", defaultsFichier())
+		if err == nil || !strings.Contains(err.Error(), "ligne 2") {
+			t.Errorf("%q : %v, attendu un refus de la ligne 2", ligne, err)
+		}
+	}
+	for _, ligne := range []string{"# PRE=exemple", "ENV=A=1", "PREFIXE=1"} {
+		if err := configValider(ligne, defaultsFichier()); err != nil {
+			t.Errorf("%q refusé : %v", ligne, err)
+		}
+	}
+}

@@ -661,7 +661,8 @@ paths:
       description: |
         `base_sha` : empreinte du fichier lu (`null` s'il était absent) ; 409 si le fichier a changé
         depuis. `text` : `CLÉ=valeur` par ligne, `#` ou `;` pour les commentaires ; 422 sinon, avec
-        le numéro de la ligne fautive. `text` vide (après espaces) supprime le fichier. Écriture
+        le numéro de la ligne fautive. Les clés que le lanceur exécute (`CMD`, `PRE`, `ATTACH`,
+        `ATTACH_PROCESS`) sont refusées (422). `text` vide (après espaces) supprime le fichier. Écriture
         atomique. Corps de 512 Kio au plus, texte de 64 Kio au plus.
       x-since-agent: 12
       x-served-by: [agent]

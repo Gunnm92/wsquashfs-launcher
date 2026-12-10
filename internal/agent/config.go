@@ -31,6 +31,10 @@ var (
 	optiscalerSecion = regexp.MustCompile(`^\[[^\[\]]+\]$`)
 )
 
+// defaultsCommandes : clés que le lanceur exécute (PRE et ATTACH par bash) : un client associé
+// ne les écrit pas. Le manager ne les propose pas non plus (EXCLUDED, machine_config.py).
+var defaultsCommandes = map[string]bool{"CMD": true, "PRE": true, "ATTACH": true, "ATTACH_PROCESS": true}
+
 // configFichier : un fichier de réglages : son chemin et la forme de ses lignes utiles.
 type configFichier struct {
 	path  string
@@ -49,6 +53,9 @@ func defaultsFichier() configFichier {
 		valid: func(l string) error {
 			if !defaultsLigne.MatchString(l) {
 				return errors.New("forme attendue : CLÉ=valeur")
+			}
+			if cle, _, _ := strings.Cut(l, "="); defaultsCommandes[strings.ToUpper(cle)] {
+				return fmt.Errorf("%s : commande, refusée à distance (à régler sur la machine ou dans le jeu)", cle)
 			}
 			return nil
 		},

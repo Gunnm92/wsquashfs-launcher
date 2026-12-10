@@ -145,7 +145,7 @@ func syncTestSaveArchive(t *testing.T) []byte {
 
 // TestSyncSendSlowBodyOutlivesReadTimeout : un envoi dont le corps dure plus que le ReadTimeout
 // de l'agent (60 s en vrai, 1 s ici) aboutit : savesPut pose son propre délai de lecture
-// (savesPutTimeout). Sans lui : 400 « archive refusée : … i/o timeout ».
+// (savesTransferTimeout). Sans lui : 400 « archive refusée : … i/o timeout ».
 func TestSyncSendSlowBodyOutlivesReadTimeout(t *testing.T) {
 	r := newSyncRigWith(t, func(srv *httptest.Server) {
 		base := agentSrv().HTTPServer(agent.Config{}, false)

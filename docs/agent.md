@@ -77,6 +77,11 @@ est retiré. Un code expiré, déjà utilisé ou faux : 401 (« relancer --pair 
   fixe. Les images sont des chemins relatifs à un dossier roms/ configuré ; les
   liens qui sortent de ces dossiers sont refusés. Les runners ne sont lus que
   s'ils sont installés sur la machine.
+- Les réglages communs écrits par `PUT /v1/config/defaults` ne contiennent pas de
+  commande : `CMD`, `PRE`, `ATTACH` et `ATTACH_PROCESS` sont refusés (422) ; ils
+  se règlent sur la machine même ou dans le jeu.
+- Une machine associée reste une machine de confiance : elle peut installer une
+  image de jeu, donc le programme que cette image lance. N'associer que les siennes.
 - Un seul essai à la fois (409 sinon).
 
 ## Configuration
@@ -112,7 +117,7 @@ modifier le contrat dans le même commit, puis recopier la copie du manager.
 | `GET /v1/info` | version, machine, utilisateur, dossiers roms/, `os` (ID de `/etc/os-release`, `linux` par défaut), `games_dir` (dossier d'installation effectif), `games_dir_set` (choix manuel en vigueur), `manager` (empreinte du manager déclaré, `""` sinon), `manager_ui` (adresse de son interface reçue avec la déclaration, `""` si inconnue : le manager se redéclare) et `auto` (synchro automatique avec le manager, `--sync auto on` : envoi à la sortie d'un jeu, réception de sa version la plus récente), `build` (version du lanceur : 12 premiers caractères de l'empreinte SHA-256 du binaire, `""` si inconnue), `playing` (jeux en cours : `[{game, since}]`, début en secondes Unix ; une session dont le jeu ne tourne plus n'apparaît pas) et `controllers` (manettes physiques branchées : `[{kind, name, bus}]`, `kind` parmi `dualsense`, `playstation`, `xbox`, `steam`, `nintendo`, `gamepad`, `bus` `usb`, `bluetooth` ou `""` ; les manettes virtuelles (Steam Input, uhid) sont exclues). Ces trois champs sont lus au moment de la requête, rien n'est scruté en continu |
 | `GET /v1/doctor[?refresh=1]` | rapport `--doctor json` (mis en cache 5 min) |
 | `GET /v1/config` | réglages du manager : modèle des défauts (`defaults.autorun` machine) et modèle partiel d'OptiScaler.ini (`optiscaler.ini` machine), chacun avec son `sha` (`null` si absent), OptiScaler installé (version, `template` = son OptiScaler.ini), cartes NVIDIA/AMD, variables `WSQUASHFS_*` (sans TOKEN, SECRET, KEY, PASS dans le nom) et, depuis l'agent 13, `hardware` : cartes graphiques (`/sys/class/drm` : fournisseur, ID PCI, intégrée ou non), modèle de la machine (DMI, `Valve` `Jupiter`/`Galileo` pour un Steam Deck), `fsync` (noyau 5.16 ou plus) et composants présents (dxvk-nvapi, couche Reflex), pour les profils de la page Configuration du manager |
-| `PUT /v1/config/defaults`, `PUT /v1/config/optiscaler` `{text, base_sha}` | écrit le modèle (écriture atomique) ; `base_sha` : empreinte lue (409 si le fichier a changé) ; texte vide : fichier supprimé ; 422 avec le numéro de la ligne fautive ; 64 Kio au plus |
+| `PUT /v1/config/defaults`, `PUT /v1/config/optiscaler` `{text, base_sha}` | écrit le modèle (écriture atomique) ; `base_sha` : empreinte lue (409 si le fichier a changé) ; texte vide : fichier supprimé ; 422 avec le numéro de la ligne fautive (défauts : aussi pour `CMD`, `PRE`, `ATTACH`, `ATTACH_PROCESS`) ; 64 Kio au plus |
 | `POST /v1/trial` `{rel, duration}` | essai : rapport `--trial` et capture (base64) |
 | `POST /v1/maintenance` `{action, rel?}` | voir la table ci-dessous |
 | `POST /v1/update` | met à jour le lanceur (`--update` : binaire publié, vérifié par son empreinte SHA-256 et son en-tête ELF, rien n'est remplacé sinon), puis relance l'agent sur le nouveau binaire (même processus) si la version a changé. Réponse `{code, output, before, after, restart}` (`code` : celui de `--update`, `-1` si interrompu). 409 pendant un envoi d'image ou une autre mise à jour |
@@ -170,12 +175,10 @@ au premier envoi.
 jeu : sinon 400. Une coupure pendant un envoi laisse le `.part` avec ce qui a été reçu : on reprend
 avec `GET /v1/games/part`, puis `PUT` à partir de `part_size`.
 
-### Synchro des sauvegardes (`--sync`)
-
 ### Maintenance (`POST /v1/maintenance`)
 
 Table fermée (`maintenanceActions` dans `internal/agent/actions.go`), contrat commun avec
-wsquashfs-manager (version de l'agent : **11**, route `GET /v1/info`).
+wsquashfs-manager (version de l'agent : **14**, route `GET /v1/info`).
 
 | `action` | Lanceur | `rel` (image du jeu) |
 |---|---|---|
@@ -193,6 +196,8 @@ table renvoie 400. `rel` est résolu comme une image des dossiers roms/.
 Réponse : `{"action": "<action>", "code": <code de sortie du lanceur>, "output": "<sortie>"}`.
 `code` vaut `-1` si le lanceur n'a pas pu démarrer ou a été interrompu par le délai ; le motif
 est alors ajouté à `output`. Le manager tient un code différent de 0 pour un échec.
+
+### Synchro des sauvegardes (`--sync`)
 
 Ces routes servent la synchro manuelle des sauvegardes entre machines (commande
 `--sync` dans `internal/savesync/sync_cmd.go` ; cœur dans `sync.go`, client dans `sync_http.go`, même dossier). Elles exigent l'en-tête `X-Wsq-Machine` (identifiant
@@ -226,7 +231,7 @@ Règle du conflit (comme Unison et le manager) : si un seul côté a changé dep
 
 Poussée du manager (synchro automatique active sur la machine) : le manager envoie aussi sa version la plus récente aux machines en retard, par `PUT /v1/saves/tar` puis `POST /v1/saves/state`, sous son identifiant (`X-Wsq-Machine`). Elle n'est envoyée que si la machine n'a pas de partie non envoyée ; sinon le conflit se règle dans le manager. L'agent doit tourner (`--agent`) pour recevoir. Un jeu en cours répond 409 et la poussée est retentée. Une fois reçue, la version n'est pas renvoyée au manager à la sortie du jeu.
 
-Un jeu verrouillé (lancé, monté, en maintenance) répond 409 `jeu en cours`.
+Un jeu verrouillé (lancé, monté, en maintenance) répond 409 `jeu en cours`. Le jeu n'est verrouillé que le temps de lire ou de remplacer ses fichiers, pas pendant le transfert (10 min au plus) : une machine mise en veille au milieu n'empêche pas de le lancer. Lancé pendant une réception, il répond 409 et rien n'est remplacé.
 
 ## Activité envoyée au manager
 
