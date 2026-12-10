@@ -48,7 +48,7 @@ dépendance doit être justifiée.
 
 - `make build` compile `wsquashfs-launcher` et son empreinte
   `wsquashfs-launcher.sha256`. L'empreinte dépend de la version exacte de Go :
-  elle se reproduit avec go1.27.4 (ligne `toolchain` de `go.mod`, à la racine)
+  elle se reproduit avec go1.27.5 (ligne `toolchain` de `go.mod`, à la racine)
 - Publication : un push sur `main` lance `.github/workflows/ci.yml`, qui vérifie,
   teste, compile, puis publie une release GitHub si le binaire a changé.
   `--update` et `install.sh` lisent la dernière release. Ne plus committer le

@@ -2,7 +2,7 @@ module wsquashfs-launcher
 
 go 1.26.7
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	charm.land/lipgloss/v2 v2.1.0

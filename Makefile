@@ -23,7 +23,7 @@ help:
 # Binaire Go statique (cmd/wsquashfs-launcher/), sans cgo (montage FUSE de l'image en Go pur). Publié
 # par les releases GitHub (.github/workflows/ci.yml), qui passent aussi par cette cible.
 build:
-	@command -v go >/dev/null || { echo "go absent (Go 1.26.7 ou plus récent ; go1.27.4 pour reproduire l'empreinte du binaire publié)"; exit 1; }
+	@command -v go >/dev/null || { echo "go absent (Go 1.26.7 ou plus récent ; go1.27.5 pour reproduire l'empreinte du binaire publié)"; exit 1; }
 	@CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o wsquashfs-launcher ./cmd/wsquashfs-launcher
 	@sha256sum wsquashfs-launcher > wsquashfs-launcher.sha256
 	@echo "✓ wsquashfs-launcher compilé (empreinte : wsquashfs-launcher.sha256)"
