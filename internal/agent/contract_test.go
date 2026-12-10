@@ -246,7 +246,7 @@ func TestContractGames(t *testing.T) {
 	}
 	r.want(r.call(true, "POST", "/v1/games/dir", nil, jsonBody(map[string]string{"dir": dir})), 200)
 	r.want(r.call(false, "POST", "/v1/games/dir", nil, jsonBody(map[string]string{"dir": "/usr"})), 400)
-	r.want(r.call(true, "GET", "/v1/games/list", nil, nil), 200)
+	r.want(r.call(true, "GET", "/v1/games/list?refresh=1", nil, nil), 200)
 
 	image := []byte("0123456789abcdef")
 	total := strconv.Itoa(len(image))

@@ -45,6 +45,10 @@ type service struct {
 	gamesDetectedAt   time.Time
 	gamesDetecting    chan struct{}
 	uploads           map[string]bool
+	// Jeux hors du dossier d'installation (others.go) : dernière liste, dossiers lus, lecture en cours.
+	others        []gameOther
+	othersKey     []string
+	othersReading chan struct{}
 }
 
 func (s *Server) newService(cfg Config, logOn bool) *service {

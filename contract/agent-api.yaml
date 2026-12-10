@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "14"
+  version: "15"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -10,7 +10,7 @@ info:
     `backend/tests/test_contract.py`). Il décrit ce que fait le serveur réel, pas ce qu'on aimerait
     qu'il fasse. Un écart connu entre les deux côtés est dit dans la description de la route.
 
-    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (14).
+    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (15).
     Elle est montée à chaque évolution du protocole. L'extension `x-since-agent: N` d'une route
     donne la première version de l'agent qui la sert. Un client qui reçoit un 404 en texte brut
     (`404 page not found`, sans `detail`) sait que la route manque : agent plus ancien.
@@ -730,6 +730,11 @@ paths:
       x-served-by: [agent]
       parameters:
         - $ref: "#/components/parameters/Machine"
+        - name: refresh
+          in: query
+          required: false
+          description: "`1` (depuis l'agent 15) : relit les autres dossiers roms (`others`) et cherche de nouveau un dossier d'installation vide."
+          schema: {type: string}
       responses:
         "200":
           description: Liste.
@@ -1459,6 +1464,19 @@ components:
             properties:
               name: {type: string}
               mtime: {type: integer, description: "Secondes Unix."}
+        system:
+          type: string
+          description: "Depuis l'agent 15. Sous-dossier du dossier roms qui contient `dir` (`win`), `\"\"` si `dir` est ce dossier (sauf `roms/<système>` déclaré lui-même)."
+        others:
+          type: array
+          description: "Depuis l'agent 15. Images et dossiers de jeu `*.pc` des dossiers roms déclarés et de leurs sous-dossiers directs, hors de `dir` ; dernière lecture connue."
+          items:
+            type: object
+            additionalProperties: false
+            required: [system, name]
+            properties:
+              system: {type: string}
+              name: {type: string}
     GamesDirRequest:
       type: object
       description: Les champs inconnus sont ignorés par l'agent.

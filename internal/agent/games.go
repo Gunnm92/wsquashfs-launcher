@@ -226,7 +226,7 @@ func (s *service) gamesDir(ctx context.Context) (dir string, set bool, code int,
 	return dir, false, code, msg
 }
 
-// gamesDirRefreshed : gamesDir pour la liste des jeux. Un dossier détecté avant cette demande et qui
+// gamesDirRefreshed : gamesDir pour la liste des jeux relue sur demande (refresh=1). Un dossier détecté avant cette demande et qui
 // n'a ni image ni envoi en cours est recherché de nouveau : des images ont pu arriver ailleurs.
 func (s *service) gamesDirRefreshed(ctx context.Context) (dir string, set bool, code int, msg string) {
 	asked := time.Now()
@@ -300,9 +300,15 @@ func (s *service) releaseUpload(name string) {
 	delete(s.uploads, name)
 }
 
-// gamesList : GET /v1/games/list. Dossier absent : listes vides, espace du premier parent existant.
+// gamesList : GET /v1/games/list[?refresh=1]. Dossier absent : listes vides, espace du premier parent
+// existant. Sans refresh (relecture périodique du manager), aucun autre dossier n'est parcouru.
 func (s *service) gamesList(w http.ResponseWriter, r *http.Request) {
-	dir, set, code, msg := s.gamesDirRefreshed(r.Context())
+	refresh := r.URL.Query().Get("refresh") == "1"
+	find := s.gamesDir
+	if refresh {
+		find = s.gamesDirRefreshed
+	}
+	dir, set, code, msg := find(r.Context())
 	if code != 0 {
 		writeDetail(w, code, msg)
 		return
@@ -325,7 +331,7 @@ func (s *service) gamesList(w http.ResponseWriter, r *http.Request) {
 		for _, e := range entries {
 			// Dossier de jeu `Jeu.pc` (lancé tel quel, sans image) : nom et date seulement, sans
 			// parcourir son contenu. Un lien n'est pas suivi.
-			if e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), gamesFolderExt) && !strings.HasPrefix(e.Name(), ".") {
+			if isGameFolder(e) {
 				if info, err := e.Info(); err == nil {
 					folders = append(folders, folderEntry{Name: e.Name(), MTime: info.ModTime().Unix()})
 				}
@@ -346,8 +352,10 @@ func (s *service) gamesList(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	roms := loadConfig().Roms
 	writeJSON(w, http.StatusOK, map[string]any{
 		"dir": dir, "set": set, "free": gamesFree(dir), "games": games, "parts": parts, "folders": folders,
+		"system": gamesSystem(roms, dir), "others": s.gamesOthers(r.Context(), roms, dir, refresh),
 	})
 }
 

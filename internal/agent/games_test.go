@@ -568,8 +568,8 @@ func TestGamesDetectionEnArrierePlan(t *testing.T) {
 }
 
 // TestGamesRechercheSurEvenement : le dossier trouvé sert sans limite de durée ; la recherche ne
-// repart que si les dossiers déclarés changent, si le dossier a disparu, ou si la liste est demandée
-// alors qu'il est vide.
+// repart que si les dossiers déclarés changent, si le dossier a disparu, ou si la liste est relue
+// sur demande alors qu'il est vide.
 func TestGamesRechercheSurEvenement(t *testing.T) {
 	g := newGamesRig(t)
 	oldDetect := gamesDetect
@@ -602,7 +602,7 @@ func TestGamesRechercheSurEvenement(t *testing.T) {
 	g.s.gamesMu.Lock()
 	g.s.gamesDetectedAt = time.Now().Add(-1000 * time.Hour)
 	g.s.gamesMu.Unlock()
-	check("résultat ancien", "/v1/games/list", a, 0)
+	check("résultat ancien", "/v1/games/list?refresh=1", a, 0)
 	check("résultat ancien", "/v1/info", a, 0)
 
 	// Désinstallations : le dossier ne change pas en cours de route, même si un autre a plus d'images.
@@ -628,9 +628,10 @@ func TestGamesRechercheSurEvenement(t *testing.T) {
 		t.Fatal(err)
 	}
 	mkImages(t, filepath.Join(vide, "pc"), 1)
-	check("envoi en cours", "/v1/games/list", filepath.Join(vide, "win"), 0)
+	check("envoi en cours", "/v1/games/list?refresh=1", filepath.Join(vide, "win"), 0)
 	if err := os.Remove(part); err != nil {
 		t.Fatal(err)
 	}
-	check("images arrivées ailleurs", "/v1/games/list", filepath.Join(vide, "pc"), 1)
+	check("relecture périodique", "/v1/games/list", filepath.Join(vide, "win"), 0)
+	check("images arrivées ailleurs", "/v1/games/list?refresh=1", filepath.Join(vide, "pc"), 1)
 }

@@ -13,6 +13,12 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-023 — 2026-12-10
+**What:** L'agent (version 15) liste les jeux de tous les systèmes du dossier roms déclaré, plus seulement ceux du dossier d'installation.
+**Decisions:** Un seul niveau de sous-dossiers, relu sur événement ; le manager compare par système et nom.
+
+---
+
 ## TASK-022 — 2026-12-10
 **What:** Cache de shaders NVIDIA limité à 20 Gio, à la fin d'une partie et à `--clean`.
 **Decisions:** Rien n'est retiré de ce qui a servi dans les 14 derniers jours.

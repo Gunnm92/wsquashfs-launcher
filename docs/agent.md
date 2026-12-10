@@ -162,13 +162,13 @@ L'agent relit ce réglage à chaque demande : pas de redémarrage. `--setup roms
 le plus de fichiers `.wsquashfs` ; à égalité, le premier par ordre alphabétique ; sans image, `win/` du
 premier dossier `roms` s'il existe, sinon ce dossier. Le résultat est gardé sans limite de durée ;
 la recherche ne repart qu'à un événement : démarrage de l'agent, dossiers `roms` changés, retour à la
-détection, dossier trouvé disparu, ou `GET /v1/games/list` quand il n'a ni image ni envoi en cours.
+détection, dossier trouvé disparu, ou `GET /v1/games/list?refresh=1` quand il n'a ni image ni envoi en cours.
 Elle tourne à part, une à la fois : les routes `/v1/games/*` l'attendent, et `GET /v1/info` rend
 `games_dir` vide après 1 s d'attente. L'agent ne crée aucun dossier.
 
 | Route | Rôle |
 |---|---|
-| `GET /v1/games/list` | `{dir, set, free, games: [{name, size, mtime}], parts: [{name, size}], folders: [{name, mtime}]}` : images installées, envois en cours (`.wsquashfs.part`) et, depuis l'agent 14, dossiers de jeu `*.pc` (nom et date, contenu non parcouru) ; `free` en octets (dossier absent : espace du premier parent existant, listes vides) |
+| `GET /v1/games/list` | `{dir, set, free, games: [{name, size, mtime}], parts: [{name, size}], folders: [{name, mtime}]}` : images installées, envois en cours (`.wsquashfs.part`) et, depuis l'agent 14, dossiers de jeu `*.pc` (nom et date, contenu non parcouru) ; depuis l'agent 15, `system` (sous-dossier du dossier `roms` où se trouve `dir`) et `others: [{system, name}]`, les jeux des autres sous-dossiers directs des dossiers `roms`, relus avec `?refresh=1` seulement ; `free` en octets (dossier absent : espace du premier parent existant, listes vides) |
 | `POST /v1/games/dir` `{dir}` | choisit le dossier (absolu, existant, dans un dossier `roms` : 400 sinon) ; `{"dir": ""}` revient à la détection. Réponse `{dir, set}` |
 | `GET /v1/games/part?name=` | `{part_size, installed, size}` : taille de l'envoi en cours (0 sans envoi), image installée ou non et sa taille |
 | `PUT /v1/games/file?name=&offset=` | en-tête `X-Wsq-Total-Size` (taille totale de l'image). Ajoute le corps au `<nom>.part`. Réponse `{part_size}`. 409 `{detail: "décalage", part_size}` si `offset` n'est pas la taille reçue (reprendre là) ; 409 `déjà installé` ; 409 `envoi en cours` (un envoi à la fois par nom) ; 507 `{detail: "espace insuffisant", free}` si l'espace ne couvre pas le reste plus 1 Gio ; 413 si le corps dépasse le total |

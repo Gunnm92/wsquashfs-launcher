@@ -1,5 +1,18 @@
 # Done
 
+## TASK-023: Agent : lister les jeux de tous les systèmes du dossier roms déclaré
+**Priority:** P1
+**Updated:** 2026-12-10 22:40
+
+SteamBox déclare `/userdata/roms`, mais `GET /v1/games/list` ne rend que le dossier d'installation (`win`). Dans le manager, SteamBox sélectionné n'affiche donc pas les jeux de segaalls, adrenaline, exaarcadia et pinballfx3, alors que le dossier est le même.
+
+### Plan
+
+- Agent 15, others.go : `GET /v1/games/list` rend aussi `system` et `others` (jeux des autres sous-dossiers directs du dossier roms déclaré).
+- Relus sur événement seulement (première demande, dossiers changés, `?refresh=1`), 2 s d'attente au plus.
+- Manager : présence comparée par système et nom ; installation et désinstallation limitées au dossier d'installation.
+
+---
 ## TASK-022: Cache de shaders NVIDIA : taille bornée
 **Priority:** P2
 **Updated:** 2026-12-10 21:49
