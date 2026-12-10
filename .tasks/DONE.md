@@ -1,5 +1,71 @@
 # Done
 
+## TASK-013: Agent : verrou du jeu pendant les transferts, clés de commande refusées
+**Priority:** P2
+**Updated:** 2026-12-10 13:15
+
+`savesGet`/`savesPut` tiennent le verrou du jeu pendant tout le transfert réseau. `PUT /v1/config/defaults` accepte PRE=, ATTACH= et CMD=, exécutés au lancement suivant, contrairement à docs/agent.md.
+
+### Plan
+
+Fait : jeu verrouillé seulement pour lire ou remplacer ses fichiers, transferts bornés à 10 min ; CMD, PRE, ATTACH et ATTACH_PROCESS refusés (422) ; docs et contrat à jour. Version de l'agent inchangée (14).
+
+---
+## TASK-012: --setup : garder la version installée si GitHub ne répond pas
+**Priority:** P2
+**Updated:** 2026-12-10 13:15
+
+API GitHub injoignable : `githubLatestTag` rend une version codée en dur, souvent plus ancienne que celle installée (GE-Proton, UMU-Proton, proton-cachyos, umu, OptiScaler) ; elle est alors téléchargée pour rien.
+
+### Plan
+
+Fait : `githubLatestTag` dit si GitHub a répondu ; sinon GE-Proton, UMU-Proton, proton-cachyos, umu-run et OptiScaler installés sont gardés, avec un message.
+
+---
+## TASK-011: Détecter le prefix d'une image sans unsquashfs
+**Priority:** P1
+**Updated:** 2026-12-10 13:15
+
+`detectImagePrefix` (image.go) prend toute erreur de `unsquashfs -cat` pour « pas de prefix » : sans l'outil, les écritures vont dans `game/` au lieu de `pfx/`, sans message. Lire l'image avec internal/imagefs.
+
+### Plan
+
+Fait : `imagefs.ReadFile` lit prefix et autorun.cmd sans outil externe ; unsquashfs en secours (lzo, lzma) ; image illisible : arrêt avec message.
+
+---
+## TASK-010: --clean : garder les scores quand l'image est inaccessible
+**Priority:** P1
+**Updated:** 2026-12-10 13:15
+
+`pruneOrphanSaves` (clean.go) supprime les sauvegardes d'un jeu dont l'image est introuvable si seul drive_c/users est vide : disque ou NAS non monté, les fichiers de `game/` (scores) sont perdus.
+
+### Plan
+
+Fait : un jeu sans image est gardé s'il a des fichiers dans `game/` ou si le dossier de l'image est absent ou vide ; --list signale l'image inaccessible. Limite : image vraiment retirée et scores écrits dans pfx/ hors users/ : toujours retirés.
+
+---
+## TASK-009: --clear : un ménage interrompu ne doit pas perdre les sauvegardes
+**Priority:** P1
+**Updated:** 2026-12-10 13:15
+
+`keepOnlyUsers` (clean.go) met drive_c/users de côté dans `.users` ; interrompu puis relancé, il commence par supprimer `.users`. Le renommage final n'est pas vérifié.
+
+### Plan
+
+Fait : `restoreUsersAside` remet `.users` en place au --clear, au --erase et au lancement ; deux dossiers présents : refus, rien supprimé ; erreurs de renommage affichées.
+
+---
+## TASK-008: Fin de partie : ne pas arrêter un jeu lancé par un nom relatif
+**Priority:** P1
+**Updated:** 2026-12-10 13:15
+
+`prefixWinProcs` (endwatch.go) ne reconnaît que les argv0 Windows absolus (`X:\…`). Un jeu démarré par son lanceur avec un nom relatif (`game.exe`) n'est pas vu : à la sortie du lanceur, Wine est arrêté après EXIT_GRACE, jeu compris. Reproduit avec Wine réel le 2026-12-10.
+
+### Plan
+
+Fait : processus Wine reconnu par /proc/PID/exe en plus de l'argv0 ; services de Wine par liste de noms, tout autre programme = jeu. Vérifié avec wine-ge 8-26 dans SteamBox (EXIT_GRACE=8) : 45/45 s au lieu de 13, --stop arrête aussi game.exe.
+
+---
 ## TASK-007: Sauvegardes du profil Public et dossiers .pc listés par l'agent (agent 14)
 **Priority:** P1 | **Tags:** sync, agent
 **Updated:** 2026-12-08 20:34

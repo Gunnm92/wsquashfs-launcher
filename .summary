@@ -6,8 +6,8 @@ Lancer les jeux Windows .wsquashfs de Batocera sur n'importe quel Linux
 (Pegasus, EmulationStation...).
 
 ## Fichier principal
-wsquashfs-launcher : binaire Go statique (affichage : lipgloss), versionné à la racine
-avec son empreinte (wsquashfs-launcher.sha256). Sources : cmd/wsquashfs-launcher/.
+wsquashfs-launcher : binaire Go statique (affichage : lipgloss), publié avec son
+empreinte (wsquashfs-launcher.sha256) dans les releases GitHub. Sources : cmd/wsquashfs-launcher/.
 
 ## Caractéristiques
 - Overlay comme Batocera : image en lecture seule + sauvegardes séparées
@@ -35,7 +35,7 @@ wsquashfs-launcher jeu.wsquashfs
 Pegasus : wsquashfs-launcher "{file.path}"
 
 ## Développement
-make build   compile le binaire et son empreinte (à committer ensemble)
+make build   compile le binaire et son empreinte (releases : .github/workflows/ci.yml)
 make lint    go vet, gofmt, shellcheck
 make test    tests Go, puis tests/run-tests.sh (FUSE requis)
 

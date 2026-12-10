@@ -25,6 +25,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-008 à TASK-013 — 2026-12-10
+**What:** Suites de l'audit : fin de partie (jeu à nom relatif), --clear interrompu, --clean sur disque non monté, prefix lu sans unsquashfs, --setup sans GitHub, verrou et commandes de l'agent.
+**Decisions:** Dans le doute, un programme Wine compte comme le jeu et un jeu sans image est gardé ; CMD/PRE/ATTACH refusés à distance.
+**Outcome:** Tests Go et run-tests.sh (SteamBox, 171 + 9) OK ; fin de partie vérifiée avec le vrai Wine. Publication : TASK-014.
+
+---
+
 ## TASK-005 — 2026-12-08
 **What:** `--update` relance l'agent en marche sur le nouveau binaire.
 **Decisions:** Pas de relance quand l'appelant est l'agent (POST /v1/update se relance déjà par exec).

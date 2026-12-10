@@ -43,13 +43,13 @@ En mode **copy**, le résultat de l'extraction est mis en cache — les relances
 
 ```bash
 # Sans sudo (recommandé)
-curl -fsSL https://raw.githubusercontent.com/Gunnm92/wsquashfs-launcher/main/wsquashfs-launcher \
+curl -fsSL https://github.com/Gunnm92/wsquashfs-launcher/releases/latest/download/wsquashfs-launcher \
   -o ~/.local/bin/wsquashfs-launcher && chmod +x ~/.local/bin/wsquashfs-launcher
 ```
 
 ```bash
 # Avec sudo (système)
-curl -fsSL https://raw.githubusercontent.com/Gunnm92/wsquashfs-launcher/main/wsquashfs-launcher \
+curl -fsSL https://github.com/Gunnm92/wsquashfs-launcher/releases/latest/download/wsquashfs-launcher \
   | sudo tee /usr/local/bin/wsquashfs-launcher > /dev/null \
   && sudo chmod +x /usr/local/bin/wsquashfs-launcher
 ```
@@ -132,12 +132,14 @@ sudo pacman -S mangohud lib32-mangohud
 
 ### Installation manuelle du lanceur
 
-Le lanceur est un binaire versionné à la racine du dépôt (voir
-« Lanceur (Go) » dans CONTRIBUTING.md pour le recompiler).
+Le binaire et son empreinte SHA-256 sont dans la
+[dernière release](https://github.com/Gunnm92/wsquashfs-launcher/releases/latest).
+Pour le compiler (Go requis, voir « Lanceur (Go) » dans CONTRIBUTING.md) :
 
 ```bash
 git clone https://github.com/Gunnm92/wsquashfs-launcher.git
 cd wsquashfs-launcher
+make build
 sudo cp wsquashfs-launcher /usr/local/bin/
 # ou sans sudo
 cp wsquashfs-launcher ~/.local/bin/
@@ -251,6 +253,8 @@ wsquashfs-launcher --pack MonJeu.pc            # → MonJeu.wsquashfs
 # cours exceptés. Ne garde que les 3 dernières archives de --erase par jeu.
 # Retire aussi les jeux sans image (renommée ou retirée) qui n'ont plus rien
 # d'écrit : overlay vide (dossiers et marqueurs seulement) et chemin mémorisé.
+# Gardés : un jeu qui a des fichiers dans game/ (scores), et un jeu dont le dossier
+# de l'image est absent ou vide (disque ou partage sans doute non monté).
 # Retire enfin les anciennes versions de GE-Proton, UMU-Proton et proton-cachyos installées par
 # --setup (~/.local/share/Steam/compatibilitytools.d) : la plus récente de
 # chaque famille est gardée, ainsi qu'un Proton en cours d'utilisation ; un
@@ -261,7 +265,8 @@ wsquashfs-launcher --clean
 # Plus profond : ne garder que drive_c/users (sauvegardes de partie) de tous
 # les jeux, ou d'un seul. Prefix recréé au lancement suivant ; scores et
 # réglages écrits ailleurs (jeux arcade, dossier du jeu, registre) perdus.
-# Aucune archive.
+# Aucune archive. Interrompu, il reprend sans perte (drive_c/users est remis en
+# place au --clear, au --erase ou au lancement suivant).
 wsquashfs-launcher --clear ["Nom du jeu"]
 
 # Tout effacer, de tous les jeux ou d'un seul : drive_c/users est archivé dans
@@ -409,7 +414,7 @@ Le fichier `autorun.cmd` à la racine du `.wsquashfs` configure l'exécution. Ut
 | `GAME_VERSION` | — | Version du jeu packagé (`1.04`, `v2.1.0 GOG`…), affichée au lancement, par `--info`, `--pack` et `--install`. Ignorée par Batocera, qui ne lit que les clés qu'il connaît : l'image reste compatible |
 | `PRE` | — | Commande lancée une fois **avant** le jeu, dans son dossier (DIR), avec l'utilisateur et l'environnement du jeu (`WINEPREFIX`…). Un échec arrête le lancement. Sert à préparer des fichiers que l'image ne peut pas contenir tels quels. Ligne de commande comme `CMD` : ses guillemets sont gardés | `sh pre.sh` |
 | `ATTACH` | — | Commande lancée **pendant** le jeu, une fois son processus trouvé dans le prefix du jeu (sans délai maximal) ; `GAME_PID` contient son PID. Elle accompagne le jeu jusqu'à la fin de tous ses processus Wine (lanceur intermédiaire compris), a ensuite 5 s pour finir seule, puis est arrêtée avec tout ce qu'elle a lancé | `sh attach.sh` |
-| `EXIT_GRACE` | `30` | Fin de partie : une fois tous les programmes du jeu terminés (tout `.exe` hors de `C:\windows` et des outils de Proton), délai en secondes avant d'arrêter ce qui reste de Wine dans le prefix (`umu.exe`, services, wineserver), puis la chaîne umu/Proton si elle ne rend pas la main. Sans cela, un `umu.exe` qui ne se termine pas laisse le jeu « en cours » et l'image montée indéfiniment. Rien n'est fait tant qu'un programme du jeu tourne, ni avant d'en avoir vu un. `0` : jamais (seul `--stop` arrête) | `60`, `0` |
+| `EXIT_GRACE` | `30` | Fin de partie : une fois tous les programmes du jeu terminés (tout programme Windows hors de `C:\windows`, des services de Wine et des outils de Proton), délai en secondes avant d'arrêter ce qui reste de Wine dans le prefix (`umu.exe`, services, wineserver), puis la chaîne umu/Proton si elle ne rend pas la main. Sans cela, un `umu.exe` qui ne se termine pas laisse le jeu « en cours » et l'image montée indéfiniment. Rien n'est fait tant qu'un programme du jeu tourne, ni avant d'en avoir vu un. `0` : jamais (seul `--stop` arrête) | `60`, `0` |
 | `ATTACH_PROCESS` | — | Nom du processus attendu par `ATTACH` (15 caractères au plus, comme le noyau). Défaut : l'exécutable de `CMD` ; à renseigner quand `CMD` est un lanceur qui démarre le vrai jeu | `Jeu.exe` |
 
 `PRE` et `ATTACH` exécutent des commandes Linux sur la machine, hors de Wine :
@@ -524,7 +529,7 @@ fichiers l'affiche en miniature :
 - le manager l'ajoute à chaque reconstruction (jaquette d'EmulationStation, sinon
   icône de l'exécutable de `CMD=`) ;
 - `--setup` installe `~/.local/share/thumbnailers/wsquashfs.thumbnailer`, qui la lit
-  avec `unsquashfs -cat`, sans monter l'image.
+  par le lecteur intégré au lanceur, sans monter l'image.
 
 Fonctionne avec Thunar (XFCE, par tumbler ; limite de 2 Gio levée pour tumbler 4.17 et
 plus récent), Nautilus, Nemo, Caja et Dolphin quand KIO lit les fichiers `.thumbnailer`
@@ -821,7 +826,7 @@ chaque montage noyau.
 
 ```
 wsquashfs-launcher/
-├── wsquashfs-launcher          # Binaire principal (Go, versionné)
+├── .github/workflows/ci.yml    # Vérifications, tests et publication des releases
 ├── go.mod, go.sum              # Module Go (racine du dépôt)
 ├── cmd/wsquashfs-launcher/     # Sources Go de l'exécutable et tests unitaires
 ├── internal/                   # Paquets Go : imagefs (lecteur squashfs, FUSE), ui (affichage, lipgloss), setup (installeur --setup), download (curl/wget, SHA-256), filetree (copie, recherche), savesync (synchro `--sync` des sauvegardes : cœur local, client HTTPS, dossiers déclarés, jeux Switch), agent (agent HTTPS de la machine : `--agent`, `--pair`, API `/v1/...`)

@@ -33,8 +33,10 @@ Merci de votre intérêt pour contribuer à WSquashFS Launcher !
 ### Lanceur (Go)
 
 Le lanceur est un binaire Go statique dont les sources sont dans
-`cmd/wsquashfs-launcher/`. Une seule dépendance tierce, **lipgloss** (v2), pour
-l'affichage ; toute autre dépendance doit être justifiée.
+`cmd/wsquashfs-launcher/` et `internal/`. Peu de dépendances tierces, toutes dans
+`go.mod` : affichage (lipgloss), lecture et montage des images (squashfs, go-fuse,
+décompresseurs), icône de zone de notification (systray, dbus). Une nouvelle
+dépendance doit être justifiée.
 
 - **Tout affichage destiné à un humain passe par `internal/ui/ui.go`**, qui porte les règles
   de présentation (en tête du fichier) et les composants : titre, étape,
@@ -44,10 +46,13 @@ l'affichage ; toute autre dépendance doit être justifiée.
 - Le JSON (`--doctor json`, `--trial`, agent) et le journal de l'agent
   restent hors de `internal/ui/ui.go`, sans couleur.
 
-- `make build` régénère le binaire versionné `wsquashfs-launcher` et son
-  empreinte `wsquashfs-launcher.sha256` ; à committer ensemble, avec les
-  sources. L'empreinte dépend de la version exacte de Go : elle se reproduit
-  avec go1.27.4 (ligne `toolchain` de `go.mod`, à la racine)
+- `make build` compile `wsquashfs-launcher` et son empreinte
+  `wsquashfs-launcher.sha256`. L'empreinte dépend de la version exacte de Go :
+  elle se reproduit avec go1.27.4 (ligne `toolchain` de `go.mod`, à la racine)
+- Publication : un push sur `main` lance `.github/workflows/ci.yml`, qui vérifie,
+  teste, compile, puis publie une release GitHub si le binaire a changé.
+  `--update` et `install.sh` lisent la dernière release. Ne plus committer le
+  binaire : celui du dépôt ne sert qu'aux lanceurs d'avant les releases
 - `make lint` lance `gofmt` et `go vet` (et `shellcheck` sur les scripts)
 - Les fonctions gardent les noms de l'ancienne version bash quand c'est possible,
   et les dates (JJ/MM) des commentaires renvoient aux constats qui ont motivé
@@ -128,15 +133,6 @@ Avant de soumettre une PR :
 2. Vérifiez que les scripts existants fonctionnent toujours
 3. Testez avec différents fichiers wsquashfs si possible
 4. Vérifiez la compatibilité Docker si vous modifiez cette partie
-
-## 🎯 Priorités actuelles
-
-- [ ] Support complet de Proton
-- [ ] Installation automatique de DXVK/VKD3D
-- [ ] Support de multiples versions de Wine dans Docker
-- [x] Tests automatisés (`make test`)
-- [ ] CI/CD avec GitHub Actions
-- [ ] Documentation améliorée
 
 ## 💡 Idées de contribution
 

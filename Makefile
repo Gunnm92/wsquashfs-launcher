@@ -20,13 +20,13 @@ help:
 	@echo "  make run-docker     Aide pour lancer un jeu via Docker"
 	@echo ""
 
-# Binaire Go statique (cmd/wsquashfs-launcher/), sans cgo (montage FUSE de l'image en Go pur). Le binaire
-# versionné à la racine est régénéré par cette cible.
+# Binaire Go statique (cmd/wsquashfs-launcher/), sans cgo (montage FUSE de l'image en Go pur). Publié
+# par les releases GitHub (.github/workflows/ci.yml), qui passent aussi par cette cible.
 build:
-	@command -v go >/dev/null || { echo "go absent (Go 1.26.7 ou plus récent ; go1.27.4 pour reproduire l'empreinte du binaire versionné)"; exit 1; }
+	@command -v go >/dev/null || { echo "go absent (Go 1.26.7 ou plus récent ; go1.27.4 pour reproduire l'empreinte du binaire publié)"; exit 1; }
 	@CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o wsquashfs-launcher ./cmd/wsquashfs-launcher
 	@sha256sum wsquashfs-launcher > wsquashfs-launcher.sha256
-	@echo "✓ wsquashfs-launcher compilé (empreinte : wsquashfs-launcher.sha256, à committer avec lui)"
+	@echo "✓ wsquashfs-launcher compilé (empreinte : wsquashfs-launcher.sha256)"
 
 # Le binaire du dépôt s'installe lui-même (install.sh ne sert qu'à le
 # télécharger sur une machine qui ne l'a pas encore).
@@ -44,9 +44,9 @@ test-update:
 	@tests/run-tests.sh --update
 
 lint:
-	@go vet ./... && test -z "`gofmt -l cmd`" && echo "✓ go vet, gofmt"
+	@go vet ./... && test -z "`gofmt -l cmd internal`" && echo "✓ go vet, gofmt"
 	@command -v shellcheck >/dev/null || { echo "shellcheck absent"; exit 1; }
-	@shellcheck install.sh tests/run-tests.sh && echo "✓ shellcheck"
+	@shellcheck install.sh run-docker.sh test-setup.sh tests/run-tests.sh && echo "✓ shellcheck"
 	@if command -v staticcheck >/dev/null; then staticcheck ./... && echo "✓ staticcheck"; else echo "staticcheck absent, ignoré"; fi
 	@if command -v govulncheck >/dev/null; then govulncheck ./... && echo "✓ govulncheck"; else echo "govulncheck absent, ignoré"; fi
 
@@ -55,7 +55,7 @@ deps:
 	@echo ""
 	@command -v wine          >/dev/null && echo "✓ wine"          || echo "✗ wine (requis)"
 	@command -v fusermount3   >/dev/null && echo "✓ fusermount3 (image montée par le lanceur)" || echo "- fusermount3 (fuse3, optionnel si unsquashfs présent)"
-	@command -v unsquashfs    >/dev/null && echo "✓ unsquashfs"    || echo "- unsquashfs (optionnel si fusermount3 présent)"
+	@command -v unsquashfs    >/dev/null && echo "✓ unsquashfs"    || echo "- unsquashfs (mode copy sans FUSE, --install ; optionnel si fusermount3 présent)"
 	@command -v fuse-overlayfs >/dev/null && echo "✓ fuse-overlayfs (mode overlay)" || echo "- fuse-overlayfs absent (mode copy utilisé)"
 	@echo ""
 	@command -v wine >/dev/null && (command -v fusermount3 >/dev/null || command -v unsquashfs >/dev/null) \
