@@ -281,15 +281,15 @@ func (a *trayApp) build() {
 	systray.AddSeparator()
 	a.doctor = add("Diagnostic", "wsquashfs-launcher --doctor", a.diagnose)
 	a.clean = add("Ménage", "wsquashfs-launcher --clean", func() { a.runAction("Ménage", "--clean") })
-	update := systray.AddMenuItem("Mettre à jour", "Le lanceur, ou Proton et umu")
+	update := systray.AddMenuItem("Mettre à jour", "Le lanceur, ou ses outils (Proton, umu, OptiScaler)")
 	a.update = newTrayItem(update, "Mettre à jour")
 	updSelf := update.AddSubMenuItem("Lanceur", "wsquashfs-launcher --update")
 	onClick(updSelf, a.updateLauncher)
 	a.updSelf = newTrayItem(updSelf, "Lanceur")
-	updRun := update.AddSubMenuItem("Proton et umu",
-		"umu et UMU-Proton, puis Proton-CachyOS et GE-Proton s'ils sont installés (wsquashfs-launcher --setup …) ; anciennes versions retirées")
+	updRun := update.AddSubMenuItem("Tools",
+		"umu et UMU-Proton, puis Proton-CachyOS, GE-Proton et OptiScaler s'ils sont installés (wsquashfs-launcher --setup …) ; anciennes versions de Proton retirées")
 	onClick(updRun, a.updateRunners)
-	a.updRun = newTrayItem(updRun, "Proton et umu")
+	a.updRun = newTrayItem(updRun, "Tools")
 
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quitter", "Ferme l'icône ; l'agent et les jeux restent en marche")
@@ -392,7 +392,7 @@ func (a *trayApp) refresh() {
 	a.setLong(a.clean, "Ménage")
 	a.setLong(a.update, "Mettre à jour")
 	a.setLong(a.updSelf, "Lanceur")
-	a.setLong(a.updRun, "Proton et umu")
+	a.setLong(a.updRun, "Tools")
 }
 
 // begin : réserve l'action longue ; faux (et notification) si une autre tourne déjà.
@@ -653,14 +653,22 @@ func (a *trayApp) updateLauncher() {
 	a.end()
 }
 
-// runnerStep : une mise à jour de runner (--setup <comp>).
+// runnerStep : une mise à jour d'outil (--setup <comp>).
 type runnerStep struct {
 	label string
 	comp  string
 }
 
-// runnerUpdateSteps : umu toujours (runtime de tous les Proton) ; Proton-CachyOS et GE-Proton
-// seulement s'ils sont déjà installés, pour ne rien installer d'office. installed : protonFamilyLatest.
+// toolInstalled : chemin d'un outil installé, "" sinon (Proton d'une famille, ou OptiScaler).
+func toolInstalled(comp string) string {
+	if comp == "optiscaler" {
+		return findOptiscalerDir()
+	}
+	return protonFamilyLatest(comp)
+}
+
+// runnerUpdateSteps : umu toujours (runtime de tous les Proton) ; Proton-CachyOS, GE-Proton et
+// OptiScaler seulement s'ils sont déjà installés, pour ne rien installer d'office. installed : toolInstalled.
 func runnerUpdateSteps(installed func(string) string) []runnerStep {
 	steps := []runnerStep{{"umu", "umu"}}
 	if installed("proton-cachyos") != "" {
@@ -668,6 +676,9 @@ func runnerUpdateSteps(installed func(string) string) []runnerStep {
 	}
 	if installed("ge-proton") != "" {
 		steps = append(steps, runnerStep{"GE-Proton", "ge-proton"})
+	}
+	if installed("optiscaler") != "" {
+		steps = append(steps, runnerStep{"OptiScaler", "optiscaler"})
 	}
 	return steps
 }
@@ -684,18 +695,18 @@ func runnerReport(steps []runnerStep, outs []string, errs []error) (string, stri
 			lines[i] = st.label + resultSuffix(nil)
 		}
 	}
-	title := "Proton et umu : à jour"
+	title := "Tools : à jour"
 	if failed > 0 {
-		title = fmt.Sprintf("Proton et umu : %d échec(s)", failed)
+		title = fmt.Sprintf("Tools : %d échec(s)", failed)
 	}
 	return title, ui.Truncate(strings.Join(lines, "\n"), 500)
 }
 
-// updateRunners : met à jour umu et les Proton installés. Refusé pendant une partie : le ménage
+// updateRunners : met à jour umu, les Proton et OptiScaler installés. Refusé pendant une partie : le ménage
 // des anciennes versions pourrait retirer le Proton en usage.
 func (a *trayApp) updateRunners() {
 	if games := runningStopGames(); len(games) > 0 {
-		notify("Proton et umu : pas maintenant", "Quitte d'abord "+strings.Join(games, ", ")+
+		notify("Tools : pas maintenant", "Quitte d'abord "+strings.Join(games, ", ")+
 			" : la mise à jour retire les anciennes versions de Proton.")
 		return
 	}
@@ -703,8 +714,8 @@ func (a *trayApp) updateRunners() {
 		return
 	}
 	defer a.end()
-	notify("Proton et umu", "Mise à jour en cours (téléchargements possibles)…")
-	steps := runnerUpdateSteps(protonFamilyLatest)
+	notify("Tools", "Mise à jour en cours (téléchargements possibles)…")
+	steps := runnerUpdateSteps(toolInstalled)
 	outs := make([]string, len(steps))
 	errs := make([]error, len(steps))
 	for i, st := range steps {

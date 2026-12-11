@@ -13,6 +13,12 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-024 — 2026-12-11
+**What:** `--setup fsr4` (DLL de FSR4 pour Wine), messages corrigés ; icône : « Tools » met aussi OptiScaler à jour.
+**Decisions:** Proton télécharge sa propre DLL : rien à copier pour lui, `FSR4=1` lui est transmis. Même source et même cache que Proton.
+
+---
+
 ## TASK-023 — 2026-12-10
 **What:** L'agent (version 15) liste les jeux de tous les systèmes du dossier roms déclaré, plus seulement ceux du dossier d'installation.
 **Decisions:** Un seul niveau de sous-dossiers, relu sur événement ; le manager compare par système et nom.

@@ -194,9 +194,9 @@ func runDoctorChecks() bool {
 			doctorNote("RADV absent : vulkan-radeon (Arch) ou mesa-vulkan-drivers (Debian)")
 		}
 		if d := findFsr4Dll(); d != "" {
-			doctorOK("FSR4 : " + d + " (FSR4=1 pour l'activer, défaut désactivé)")
+			doctorOK("FSR4 pour Wine : " + d + " (FSR4=1 pour l'activer, défaut désactivé) ; Proton a le sien")
 		} else {
-			doctorNote("FSR4 : amdxcffx64.dll absente (--setup peut la copier depuis proton-cachyos)")
+			doctorNote("FSR4 : géré par Proton ; absent pour les jeux sous Wine (--setup fsr4)")
 		}
 	}
 	if d := findOptiscalerDir(); d != "" {

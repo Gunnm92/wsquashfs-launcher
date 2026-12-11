@@ -570,62 +570,15 @@ func checkOptiscaler() {
 	downloadOptiscaler()
 }
 
-// findCachyosFSR4 : première amdxcffx64.dll d'un proton-cachyos installé.
-func findCachyosFSR4() string {
-	home := os.Getenv("HOME")
-	for _, root := range []string{
-		filepath.Join(home, ".local/share/Steam/compatibilitytools.d"),
-		filepath.Join(home, ".steam/root/compatibilitytools.d"),
-		filepath.Join(home, ".config/heroic/tools/proton"),
-		"/usr/share/steam/compatibilitytools.d",
-	} {
-		if st, err := os.Stat(root); err != nil || !st.IsDir() {
-			continue
-		}
-		if dll := filetree.Find([]string{root}, 4, func(p string) bool {
-			return strings.EqualFold(filepath.Base(p), "amdxcffx64.dll") && strings.Contains(p, "cachyos")
-		}); dll != "" {
-			return dll
-		}
-	}
-	return ""
-}
-
-// checkAMD : RADV (pilote Mesa, fourni par le système) et FSR4 (DLL copiée
-// depuis proton-cachyos sur demande, jamais activée par défaut).
+// checkAMD : RADV (pilote Mesa, fourni par le système) et FSR4 pour Wine (sur
+// demande, jamais activé par défaut).
 func checkAMD() {
 	if icds, _ := filepath.Glob("/usr/share/vulkan/icd.d/radeon_icd*.json"); len(icds) > 0 {
 		setupHave("RADV (pilote Vulkan Mesa) : présent")
 	} else {
 		setupFail("RADV absent : installer vulkan-radeon (Arch) ou mesa-vulkan-drivers (Debian)")
 	}
-	for _, dll := range []string{"/usr/share/fsr4/amdxcffx64.dll", filepath.Join(fsr4Dir, "amdxcffx64.dll")} {
-		if isFile(dll) {
-			setupHave("FSR4 : " + dll)
-			return
-		}
-	}
-	src := findCachyosFSR4()
-	if src == "" {
-		setupSkip("FSR4 : aucun proton-cachyos installé, rien à copier (FSR4 reste désactivé)")
-		return
-	}
-	ui.Note("Carte AMD détectée. FSR4 n'est activé que sur demande (FSR4=1 dans autorun.cmd)",
-		"et seulement sur une carte RDNA 3 ou plus récente. DLL trouvée : "+src)
-	if !askYesNo("Copier amdxcffx64.dll dans "+fsr4Dir+" ?", false) {
-		setupSkip("Ignoré : FSR4 non copié")
-		return
-	}
-	if dryRun {
-		simLine("copie de " + src + " vers " + fsr4Dir)
-		return
-	}
-	dst := filepath.Join(fsr4Dir, "amdxcffx64.dll")
-	if os.MkdirAll(fsr4Dir, 0o755) == nil && filetree.CopyFile(src, dst, 0o644) == nil {
-		setupDone("FSR4 copié : " + dst)
-	} else {
-		setupFail("Copie de FSR4 échouée")
-	}
+	checkFsr4()
 }
 
 // checkRendering : DXVK, VKD3D-Proton et d7vk, traduisent Direct3D en Vulkan.

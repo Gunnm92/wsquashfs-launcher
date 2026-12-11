@@ -1,5 +1,19 @@
 # Done
 
+## TASK-024: FSR4 : message faux de --setup, DLL introuvable ; menu « Tools » avec OptiScaler
+**Priority:** P2
+**Updated:** 2026-12-11 01:29
+
+`--setup` dit « aucun proton-cachyos installé » alors qu'il l'est : proton-cachyos n'embarque plus `amdxcffx64.dll`, il la télécharge lui-même au lancement (protonfixes). La copie du lanceur ne sert qu'aux jeux sous Wine. Dans l'icône, sous-menu « Mettre à jour » : « Proton et umu » devient « Tools » et met aussi OptiScaler à jour.
+
+### Plan
+
+- `--setup fsr4` et étape AMD de `--setup` : `amdxcffx64.dll` prise dans le cache de Proton, sinon à la source de Proton (loathingkernel.github.io/proton-upscalers), MD5 vérifié, version installée gardée hors ligne ; recherche dans proton-cachyos retirée
+- Sous Proton, `FSR4=1` → `PROTON_FSR4_UPGRADE=1`, plus d'avertissement faux
+- Icône : « Mettre à jour » › « Lanceur » et « Tools » (umu, Proton installés, OptiScaler s'il est installé)
+- Essai réel : téléchargement dans SteamBox (HOME jetable), messages sur aibox
+
+---
 ## TASK-023: Agent : lister les jeux de tous les systèmes du dossier roms déclaré
 **Priority:** P1
 **Updated:** 2026-12-10 22:40

@@ -544,7 +544,7 @@ func pathExists(p string) bool {
 
 // ── Point d'entrée (section 10) ────────────────────────────────────────
 
-const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstall] [proton-cachyos] [ge-proton] [umu] [optiscaler] [gxvk] [help]
+const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstall] [proton-cachyos] [ge-proton] [umu] [optiscaler] [fsr4] [gxvk] [help]
         wsquashfs-launcher --setup roms [DOSSIER]...
 
   --setup            installe wsquashfs-launcher et ce dont il a besoin
@@ -569,6 +569,9 @@ const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstal
   optiscaler         installe ou met à jour seulement OptiScaler (release
                      GitHub, somme SHA-256 vérifiée), activé jeu par jeu par
                      OPTISCALER=1 hors de l'image (surcharge, dossier, machine)
+  fsr4               installe ou met à jour seulement la DLL de FSR4 des jeux
+                     lancés avec Wine (carte AMD, FSR4=1) ; Proton s'en passe,
+                     il télécharge la sienne
   gxvk               installe ou met à jour seulement GXVK (jeux 3dfx Glide en
                      Vulkan, release GitHub, somme SHA-256 vérifiée), activé jeu
                      par jeu par GXVK=1
@@ -697,12 +700,12 @@ func Run(args []string, e Env) int {
 			dryRun = true
 		case "uninstall":
 			action = "uninstall"
-		case "ge-proton", "proton-cachyos", "optiscaler", "gxvk", "umu":
+		case "ge-proton", "proton-cachyos", "optiscaler", "fsr4", "gxvk", "umu":
 			action = a
 		case "help":
 			action = "help"
 		default:
-			ui.Error("Option inconnue pour --setup : " + a + " (yes, dry-run, uninstall, proton-cachyos, ge-proton, umu, optiscaler, gxvk, help, ou roms DOSSIER seul)")
+			ui.Error("Option inconnue pour --setup : " + a + " (yes, dry-run, uninstall, proton-cachyos, ge-proton, umu, optiscaler, fsr4, gxvk, help, ou roms DOSSIER seul)")
 			ui.Help(setupUsage)
 			return 1
 		}
@@ -755,6 +758,14 @@ func Run(args []string, e Env) int {
 		setupStage("OptiScaler")
 		if !downloadOptiscaler() {
 			return setupEnd("OptiScaler non installé")
+		}
+		return setupEnd("")
+	case "fsr4":
+		checkRoot()
+		stageTotal = 1
+		setupStage("FSR4 pour Wine")
+		if !downloadFsr4() {
+			return setupEnd("FSR4 non installé")
 		}
 		return setupEnd("")
 	case "gxvk":

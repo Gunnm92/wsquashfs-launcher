@@ -362,8 +362,8 @@ export WSQUASHFS_VKREFLEX=auto # couche Reflex de dxvk-nvapi. auto (défaut) : a
                                # si NVAPI l'est et la couche installée ; 1 force
                                # NVAPI ; 0 coupe (aussi par jeu : VKREFLEX=)
 export WSQUASHFS_FSR=1         # FSR de Wine en plein écran (défaut 0 ; par jeu : FSR=1)
-export WSQUASHFS_FSR4=1        # FSR4 (carte AMD, amdxcffx64.dll copiée par --setup) :
-                               # DLL posée dans le prefix, le jeu décide de l'utiliser
+export WSQUASHFS_FSR4=1        # FSR4 (carte AMD) : Proton télécharge sa DLL, Wine
+                               # utilise celle de --setup fsr4 ; le jeu décide
                                # (défaut 0 ; par jeu : FSR4=1)
 export WSQUASHFS_OPTISCALER=1  # OptiScaler (--setup optiscaler) relié dans le dossier
                                # de l'exe (défaut 0 ; par jeu : OPTISCALER=, voir plus bas)

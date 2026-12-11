@@ -416,7 +416,8 @@ func findFsr4Dll() string {
 	return ""
 }
 
-// resolveFsr4 : FSR4 seulement si FSR4=1, une carte AMD et la DLL présentes.
+// resolveFsr4 : FSR4 seulement si FSR4=1 et une carte AMD. Proton télécharge et pose lui-même sa DLL ;
+// Wine utilise celle de --setup fsr4.
 func resolveFsr4() {
 	launch.fsr4On = "0"
 	if launch.fsr4 != "1" {
@@ -424,8 +425,12 @@ func resolveFsr4() {
 	}
 	if launch.hasAMD != "1" {
 		ui.Warn("FSR4=1 ignoré : aucune carte AMD détectée")
+	} else if launch.umuRun != "" {
+		if os.Getenv("PROTON_FSR4_UPGRADE") == "" {
+			os.Setenv("PROTON_FSR4_UPGRADE", "1")
+		}
 	} else if findFsr4Dll() == "" {
-		ui.Warn("FSR4=1 ignoré : amdxcffx64.dll introuvable (--setup propose de la copier depuis proton-cachyos)")
+		ui.Warn("FSR4=1 ignoré : amdxcffx64.dll introuvable (wsquashfs-launcher --setup fsr4)")
 	} else {
 		launch.fsr4On = "1"
 	}

@@ -337,7 +337,7 @@ func TestRunnerUpdateSteps(t *testing.T) {
 		t.Fatalf("GE seul : %+v", got)
 	}
 	all := func(string) string { return "/x" }
-	if got := runnerUpdateSteps(all); len(got) != 3 || got[1].comp != "proton-cachyos" {
+	if got := runnerUpdateSteps(all); len(got) != 4 || got[1].comp != "proton-cachyos" || got[3].comp != "optiscaler" {
 		t.Fatalf("tout : %+v", got)
 	}
 }
@@ -345,14 +345,14 @@ func TestRunnerUpdateSteps(t *testing.T) {
 func TestRunnerReport(t *testing.T) {
 	steps := []runnerStep{{"umu", "umu"}, {"GE-Proton", "ge-proton"}}
 	title, body := runnerReport(steps, []string{"ok", "réseau\nindisponible"}, []error{nil, errors.New("x")})
-	if title != "Proton et umu : 1 échec(s)" {
+	if title != "Tools : 1 échec(s)" {
 		t.Fatalf("titre : %q", title)
 	}
 	if !strings.Contains(body, "umu : terminé") || !strings.Contains(body, "GE-Proton : échec — réseau · indisponible") {
 		t.Fatalf("corps : %q", body)
 	}
 	title, _ = runnerReport(steps[:1], []string{""}, []error{nil})
-	if title != "Proton et umu : à jour" {
+	if title != "Tools : à jour" {
 		t.Fatalf("titre : %q", title)
 	}
 }
