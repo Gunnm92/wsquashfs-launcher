@@ -53,14 +53,18 @@ func TestTrayItem(t *testing.T) {
 	}
 }
 
-// TestTrayRefreshAuRepos : le vrai menu, rafraîchi sans changement, n'envoie rien ; un jeu apparu ou
+// TestTrayRefreshAuRepos : le vrai menu, rafraîchi sans changement, n'envoie rien ; un jeu lancé ou
 // une action en cours envoie ce qu'il faut.
 func TestTrayRefreshAuRepos(t *testing.T) {
 	trayRig(t)
 	conf.savesDir, conf.cacheDir = t.TempDir(), t.TempDir()
 	addGame := func(name string) {
 		t.Helper()
-		if err := os.MkdirAll(filepath.Join(conf.cacheDir, "wine", name), 0o755); err != nil {
+		images := filepath.Join(conf.savesDir, ".images")
+		if err := os.MkdirAll(images, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(images, name), []byte("/roms/"+name+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -70,12 +74,10 @@ func TestTrayRefreshAuRepos(t *testing.T) {
 	a.build()
 	var got []string
 	items := []*trayItem{a.status, a.agent, a.syncItem, a.auto, a.manager, a.pair, a.forget, a.gamesMenu,
-		a.gamesMore, a.doctor, a.clean, a.update, a.updSelf, a.updRun}
+		a.doctor, a.clean, a.update, a.updSelf, a.updRun}
 	items = append(items, a.stopOne...)
 	items = append(items, a.forgetOne...)
-	for _, g := range a.gameSlots {
-		items = append(items, g.menu, g.save)
-	}
+	items = append(items, a.gameSlots...)
 	for _, it := range items {
 		it.menu = spyMenu{&got}
 	}
@@ -91,8 +93,8 @@ func TestTrayRefreshAuRepos(t *testing.T) {
 	}
 	addGame("Celeste")
 	a.refresh()
-	if !slices.Contains(got, "title Jeux (2)") || !slices.Contains(got, "show") {
-		t.Fatalf("jeu ajouté : envois %q", got)
+	if !slices.Contains(got, "title Celeste") || !slices.Contains(got, "show") {
+		t.Fatalf("jeu lancé : envois %q", got)
 	}
 	got = nil
 	a.busy.Store(true)

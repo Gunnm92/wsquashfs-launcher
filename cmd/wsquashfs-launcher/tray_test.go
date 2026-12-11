@@ -84,7 +84,7 @@ func TestTrayState(t *testing.T) {
 	}
 }
 
-// TestTrayStateLimites : au plus 40 jeux et 16 machines ; le reste est compté.
+// TestTrayStateLimites : au plus trayMaxGames jeux et trayMaxMachines machines.
 func TestTrayStateLimites(t *testing.T) {
 	var games, machines []string
 	for i := 0; i < trayMaxGames+5; i++ {
@@ -94,8 +94,8 @@ func TestTrayStateLimites(t *testing.T) {
 		machines = append(machines, fmt.Sprintf("machine %02d", i))
 	}
 	got := trayState(savesync.Config{}, false, machines, games)
-	if len(got.Games) != trayMaxGames || got.GamesMore != 5 {
-		t.Fatalf("jeux : %d affichés, %d en plus ; voulu %d et 5", len(got.Games), got.GamesMore, trayMaxGames)
+	if len(got.Games) != trayMaxGames {
+		t.Fatalf("jeux : %d affichés ; voulu %d", len(got.Games), trayMaxGames)
 	}
 	if len(got.Machines) != trayMaxMachines {
 		t.Fatalf("machines : %d affichées ; voulu %d", len(got.Machines), trayMaxMachines)
@@ -261,13 +261,32 @@ func TestParseArgsTray(t *testing.T) {
 	}
 }
 
-func TestByLastLaunch(t *testing.T) {
+// TestLastGames : seulement les jeux lancés ici, le plus récent d'abord ; les sauvegardes seules, les
+// fichiers cachés et les dossiers ne comptent pas.
+func TestLastGames(t *testing.T) {
+	trayRig(t)
+	conf.savesDir = t.TempDir()
+	if got := lastGames(); len(got) != 0 {
+		t.Fatalf("aucun lancement : %v", got)
+	}
+	images := filepath.Join(conf.savesDir, ".images")
+	for _, d := range []string{"Reçu par synchro/pfx", ".images/dossier"} {
+		if err := os.MkdirAll(filepath.Join(conf.savesDir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	base := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
-	when := map[string]time.Time{"B": base, "C": base.Add(time.Hour)}
-	got := byLastLaunch([]string{"A", "B", "C", "D"}, func(g string) time.Time { return when[g] })
-	want := []string{"C", "B", "A", "D"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("byLastLaunch = %v, attendu %v", got, want)
+	for name, at := range map[string]time.Time{"Ancien": base, "Récent": base.Add(2 * time.Hour), "Milieu": base.Add(time.Hour), ".tmp": base.Add(3 * time.Hour)} {
+		f := filepath.Join(images, name)
+		if err := os.WriteFile(f, []byte("/roms/"+name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(f, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := strings.Join(lastGames(), ","); got != "Récent,Milieu,Ancien" {
+		t.Fatalf("lastGames = %s", got)
 	}
 }
 

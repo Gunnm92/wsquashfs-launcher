@@ -13,6 +13,11 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-025 — 2026-12-11
+**What:** Icône : « Derniers jeux », les 15 derniers lancés sur la machine, au lieu de tous les jeux connus ; un clic lance le jeu, « Copier les sauvegardes » retiré (synchro par le manager).
+
+---
+
 ## TASK-024 — 2026-12-11
 **What:** `--setup fsr4` (DLL de FSR4 pour Wine), messages corrigés ; icône : « Tools » met aussi OptiScaler à jour.
 **Decisions:** Proton télécharge sa propre DLL : rien à copier pour lui, `FSR4=1` lui est transmis. Même source et même cache que Proton.

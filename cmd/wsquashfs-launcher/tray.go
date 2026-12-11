@@ -14,7 +14,6 @@ package main
 
 import (
 	"bufio"
-	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -45,7 +44,7 @@ var trayIcon []byte
 const trayUsage = "wsquashfs-launcher --tray  |  --tray stop  |  --tray on | off"
 
 const (
-	trayMaxGames    = 40 // jeux proposés dans le menu (emplacements créés d'avance)
+	trayMaxGames    = 15 // derniers jeux lancés proposés dans le menu (emplacements créés d'avance)
 	trayMaxMachines = 16 // machines proposées par « Oublier »
 	trayMaxRunning  = 4  // jeux en cours proposés par « Quitter » (emplacements créés d'avance)
 	trayRefresh     = 10 * time.Second
@@ -90,12 +89,11 @@ type trayView struct {
 	AutoSync     bool
 	ManagerURL   string   // interface du manager, "" sans manager ou sans adresse donnée
 	Machines     []string // machines associées à l'agent, au plus trayMaxMachines
-	Games        []string // jeux connus, au plus trayMaxGames
-	GamesMore    int      // jeux non proposés
+	Games        []string // derniers jeux lancés, au plus trayMaxGames
 }
 
 // trayState : état affiché à partir de valeurs déjà lues (agent, sync.json, machines de l'agent,
-// jeux connus). Ne lit rien, pour être testée seule.
+// derniers jeux). Ne lit rien, pour être testée seule.
 func trayState(cfg savesync.Config, agentRunning bool, machines, games []string) trayView {
 	v := trayView{AgentRunning: agentRunning, AutoSync: cfg.Auto}
 	if p, ok := savesync.ManagerPeer(cfg); ok {
@@ -103,43 +101,26 @@ func trayState(cfg savesync.Config, agentRunning bool, machines, games []string)
 	}
 	v.Machines = machines[:min(len(machines), trayMaxMachines)]
 	v.Games = games[:min(len(games), trayMaxGames)]
-	v.GamesMore = len(games) - len(v.Games)
 	return v
 }
 
-// lastLaunch : date du dernier lancement d'un jeu (savesDir/.images/<jeu>, réécrit à chaque
-// lancement par prepareMountDirs) ; zéro si inconnue.
-func lastLaunch(name string) time.Time {
-	if fi, err := os.Stat(filepath.Join(conf.savesDir, ".images", name)); err == nil {
-		return fi.ModTime()
-	}
-	return time.Time{}
-}
-
-// byLastLaunch : jeux du plus récemment lancé au plus ancien, puis les jamais lancés par nom (le
-// menu n'en montre que trayMaxGames).
-func byLastLaunch(games []string, when func(string) time.Time) []string {
-	out := append([]string(nil), games...)
-	at := make(map[string]time.Time, len(out))
-	for _, g := range out {
-		at[g] = when(g)
-	}
-	slices.SortStableFunc(out, func(x, y string) int {
-		if !at[x].Equal(at[y]) {
-			if at[x].After(at[y]) {
-				return -1
-			}
-			return 1
+// lastGames : jeux lancés sur cette machine, du plus récent au plus ancien, d'après
+// savesDir/.images/<jeu> (réécrit à chaque lancement par prepareMountDirs). Un jeu dont il n'y a que
+// des sauvegardes, reçues d'une autre machine par exemple, n'y est pas.
+func lastGames() []string {
+	entries, _ := os.ReadDir(filepath.Join(conf.savesDir, ".images"))
+	at := make(map[string]time.Time, len(entries))
+	var out []string
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() || strings.HasPrefix(e.Name(), ".") {
+			continue
 		}
-		return cmp.Compare(x, y)
-	})
+		at[e.Name()] = info.ModTime()
+		out = append(out, e.Name())
+	}
+	slices.SortStableFunc(out, func(x, y string) int { return at[y].Compare(at[x]) })
 	return out
-}
-
-// trayGameSlot : un jeu du sous-menu (emplacement fixe, affiché ou caché).
-type trayGameSlot struct {
-	menu *trayItem
-	save *trayItem
 }
 
 // trayApp : le menu et son état. Les clics arrivent chacun dans leur goroutine ; mu protège les
@@ -168,8 +149,7 @@ type trayApp struct {
 	forget    *trayItem
 	forgetOne []*trayItem
 	gamesMenu *trayItem
-	gamesMore *trayItem
-	gameSlots []trayGameSlot
+	gameSlots []*trayItem
 	doctor    *trayItem
 	clean     *trayItem
 	update    *trayItem // sous-menu « Mettre à jour »
@@ -263,20 +243,14 @@ func (a *trayApp) build() {
 	}
 
 	systray.AddSeparator()
-	games := systray.AddMenuItem("Jeux", "Derniers lancés d'abord : lancer un jeu ou copier ses sauvegardes")
-	a.gamesMenu = newTrayItem(games, "Jeux")
+	games := systray.AddMenuItem("Derniers jeux", "Relancer un jeu")
+	a.gamesMenu = newTrayItem(games, "Derniers jeux")
 	for i := 0; i < trayMaxGames; i++ {
 		g := games.AddSubMenuItem("", "")
-		launchItem := g.AddSubMenuItem("Lancer", "")
-		save := g.AddSubMenuItem("Copier les sauvegardes", "")
-		a.gameSlots = append(a.gameSlots, trayGameSlot{menu: newTrayItem(g, ""), save: newTrayItem(save, "Copier les sauvegardes")})
-		a.gameSlots[i].menu.Hide()
-		onClick(launchItem, func() { a.launchGame(i) })
-		onClick(save, func() { a.saveGame(i) })
+		a.gameSlots = append(a.gameSlots, newTrayItem(g, ""))
+		a.gameSlots[i].Hide()
+		onClick(g, func() { a.launchGame(i) })
 	}
-	a.gamesMore = newTrayItem(games.AddSubMenuItem("", ""), "")
-	a.gamesMore.Disable()
-	a.gamesMore.Hide()
 
 	systray.AddSeparator()
 	a.doctor = add("Diagnostic", "wsquashfs-launcher --doctor", a.diagnose)
@@ -317,7 +291,7 @@ func (a *trayApp) refresh() {
 	defer a.mu.Unlock()
 
 	_, running := agentSrv().Running()
-	v := trayState(savesync.LoadConfig(), running, agentNames(), byLastLaunch(knownGames(), lastLaunch))
+	v := trayState(savesync.LoadConfig(), running, agentNames(), lastGames())
 	if running {
 		a.status.SetTitle("Agent : actif")
 		a.setLong(a.agent, "Arrêter l'agent")
@@ -360,21 +334,18 @@ func (a *trayApp) refresh() {
 	}
 
 	a.games = v.Games
-	a.gamesMenu.SetTitle(fmt.Sprintf("Jeux (%d)", len(v.Games)+v.GamesMore))
+	if len(v.Games) == 0 {
+		a.gamesMenu.Disable()
+	} else {
+		a.gamesMenu.Enable()
+	}
 	for i, g := range a.gameSlots {
 		if i >= len(v.Games) {
-			g.menu.Hide()
+			g.Hide()
 			continue
 		}
-		g.menu.SetTitle(v.Games[i])
-		g.menu.Show()
-		a.setLong(g.save, "Copier les sauvegardes")
-	}
-	if v.GamesMore > 0 {
-		a.gamesMore.SetTitle(fmt.Sprintf("… %d autres (voir --list)", v.GamesMore))
-		a.gamesMore.Show()
-	} else {
-		a.gamesMore.Hide()
+		g.SetTitle(v.Games[i])
+		g.Show()
 	}
 
 	a.running = runningStopGames()
@@ -590,15 +561,6 @@ func (a *trayApp) launchGame(i int) {
 		return
 	}
 	notify("Jeu lancé", name)
-}
-
-// saveGame : --save <jeu> de la ligne i.
-func (a *trayApp) saveGame(i int) {
-	name := a.gameAt(i)
-	if name == "" {
-		return
-	}
-	a.runAction("Sauvegardes : "+name, "--save", name)
 }
 
 // diagnose : --doctor json ; s'il y a des problèmes, le rapport s'ouvre dans un terminal.

@@ -1,5 +1,18 @@
 # Done
 
+## TASK-025: Icône : seulement les derniers jeux lancés
+**Priority:** P3
+**Updated:** 2026-12-11 01:47
+
+Le sous-menu « Jeux » proposait jusqu'à 40 jeux connus, même jamais lancés ici.
+
+### Plan
+
+- Sous-menu « Derniers jeux » : les 15 derniers lancés sur la machine, lus dans `savesDir/.images` (et non plus `knownGames`) ; un clic lance le jeu ; grisé sans jeu lancé
+- « Copier les sauvegardes » retiré de l'icône (synchro par le manager) ; `--save` reste en ligne de commande
+- Compteur et ligne « … N autres » retirés ; `--list` garde la liste complète
+
+---
 ## TASK-024: FSR4 : message faux de --setup, DLL introuvable ; menu « Tools » avec OptiScaler
 **Priority:** P2
 **Updated:** 2026-12-11 01:29
