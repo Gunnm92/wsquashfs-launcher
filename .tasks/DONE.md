@@ -1,5 +1,18 @@
 # Done
 
+## TASK-026: Icône : « Ouvrir le manager » par le portail du bureau
+**Priority:** P2
+**Updated:** 2026-12-11 03:04
+
+Le lien dépend de l'environnement de l'icône : relancée sans `KDE_SESSION_VERSION`, `xdg-open` appelle `kfmclient` (absent), sort en code 0 et rien ne s'affiche (SteamBox et aibox, 11/12). Le portail OpenURI (D-Bus) tourne dans la session et convient à KDE, GNOME et XFCE.
+
+### Plan
+
+- `openURL` (`tray_url.go`) : portail `org.freedesktop.portal.OpenURI`, résultat attendu par le signal Response ; `xdg-open` en secours, échec rapide rendu en notification
+- Tests : faux portail sur un bus privé (sautés sans dbus-daemon, passés dans SteamBox), faux `xdg-open` ; essai réel sur aibox sans `KDE_SESSION_VERSION`
+- Limite : `xdg-open` peut sortir en code 0 sans avoir rien ouvert
+
+---
 ## TASK-025: Icône : seulement les derniers jeux lancés
 **Priority:** P3
 **Updated:** 2026-12-11 01:47

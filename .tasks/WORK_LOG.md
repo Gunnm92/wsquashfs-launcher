@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-026 — 2026-12-11
+**What:** Icône : « Ouvrir le manager » passe par le portail du bureau (D-Bus), `xdg-open` en secours, échec en notification.
+**Decisions:** Aucune variable propre à un bureau dans le code ; le portail ne dépend pas de l'environnement de l'icône.
+**Outcome:** Vérifié sur aibox sans `KDE_SESSION_VERSION`. Limite : `xdg-open` peut rendre le code 0 sans avoir rien ouvert.
+
+---
+
 ## TASK-025 — 2026-12-11
 **What:** Icône : « Derniers jeux », les 15 derniers lancés sur la machine, au lieu de tous les jeux connus ; un clic lance le jeu, « Copier les sauvegardes » retiré (synchro par le manager).
 

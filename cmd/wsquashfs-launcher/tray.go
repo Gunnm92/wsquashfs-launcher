@@ -474,14 +474,14 @@ func (a *trayApp) toggleAuto() {
 	a.refresh()
 }
 
-// openManager : ouvre l'interface du manager déclaré (xdg-open), adresse donnée par sa déclaration.
+// openManager : ouvre l'interface du manager déclaré (openURL), adresse donnée par sa déclaration.
 func (a *trayApp) openManager() {
 	p, ok := savesync.ManagerPeer(savesync.LoadConfig())
 	if !ok || p.UI == "" {
 		notify("Adresse du manager inconnue", "Le manager la donne en déclarant la machine")
 		return
 	}
-	if err := startDetached("xdg-open", p.UI); err != nil {
+	if err := openURL(p.UI); err != nil {
 		notify("Ouverture du manager impossible", err.Error())
 	}
 }

@@ -520,7 +520,7 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
 
 `wsquashfs-launcher --tray` affiche une icône dans la zone de notification (KDE, XFCE,
 Cinnamon… ; sous GNOME, l'extension AppIndicator). Son menu montre si l'agent tourne, le
-démarre ou l'arrête, lance une synchro, ouvre le manager (si celui-ci a donné l'adresse de son interface), associe une machine (le code
+démarre ou l'arrête, lance une synchro, ouvre le manager (si celui-ci a donné l'adresse de son interface ; par le portail du bureau, `xdg-open` en secours), associe une machine (le code
 `wsq://…` part dans le presse-papiers), quitte un jeu en cours (« Quitter : <jeu> », visible seulement pendant une partie, comme `--stop`), relance un des quinze derniers jeux lancés sur la machine, fait le
 diagnostic, le ménage et la mise à jour. Les résultats arrivent en notifications. À son lancement, l'icône démarre l'agent s'il ne tourne pas : avec `--tray on`, l'agent est donc lancé à chaque ouverture de session.
 
