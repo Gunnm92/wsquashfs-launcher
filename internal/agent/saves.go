@@ -254,12 +254,29 @@ func stateKeysOf(machine string) []string {
 // les fichiers du périmètre partent, puis les dossiers devenus vides ; caches et autres fichiers
 // restent. L'état de synchro de la machine appelante pour ce jeu est effacé ; ceux des autres machines
 // restent.
+//
+// discard=1 (agent 16, suppression définitive : le manager garde sa propre copie) : pas d'archive de
+// sécurité, et les archives d'effacement déjà présentes pour ce jeu sont supprimées (`dropped`), même
+// s'il n'y a plus de sauvegarde.
 func (s *service) savesDelete(w http.ResponseWriter, r *http.Request) {
 	game := r.URL.Query().Get("game")
+	discard := r.URL.Query().Get("discard") == "1"
+	reply := func(archived string, removed int) {
+		body := map[string]any{"archived": archived, "removed": removed}
+		if discard {
+			dropped, err := s.env.Syncer().DropBackups(game)
+			if err != nil {
+				writeDetail(w, http.StatusInternalServerError, "archives d'effacement non supprimées ("+err.Error()+")")
+				return
+			}
+			body["dropped"] = dropped
+		}
+		writeJSON(w, http.StatusOK, body)
+	}
 	t, err := s.env.Syncer().TargetOf(game)
 	if errors.Is(err, savesync.ErrAbsent) {
 		// Rien de déclaré ici : rien à supprimer (comme un jeu sans sauvegarde).
-		writeJSON(w, http.StatusOK, map[string]any{"archived": "", "removed": 0})
+		reply("", 0)
 		return
 	}
 	if err != nil {
@@ -281,13 +298,15 @@ func (s *service) savesDelete(w http.ResponseWriter, r *http.Request) {
 			writeDetail(w, http.StatusInternalServerError, "état de synchro non supprimé")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"archived": "", "removed": 0})
+		reply("", 0)
 		return
 	}
-	archived, err := t.ArchiveLocal()
-	if err != nil {
-		writeDetail(w, http.StatusInternalServerError, "archivage impossible, rien supprimé")
-		return
+	archived := ""
+	if !discard {
+		if archived, err = t.ArchiveLocal(); err != nil {
+			writeDetail(w, http.StatusInternalServerError, "archivage impossible, rien supprimé")
+			return
+		}
 	}
 	removed, err := t.RemoveFiles(files)
 	if err != nil {
@@ -298,7 +317,7 @@ func (s *service) savesDelete(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusInternalServerError, "état de synchro non supprimé, archive : "+archived)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"archived": archived, "removed": removed})
+	reply(archived, removed)
 }
 
 // removeStateKeys : efface l'état de synchro d'un appelant pour ce jeu (toutes ses clés, voir stateKeysOf).

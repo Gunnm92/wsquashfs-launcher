@@ -585,6 +585,15 @@ func (t Target) Lock() (*os.File, bool) {
 	return nil, true
 }
 
+// DropBackups : supprime les archives d'effacement d'un jeu (suppression définitive, agent 16).
+// Nombre d'archives supprimées ; sans crochet DropBackups : 0.
+func (s *Syncer) DropBackups(game string) (int, error) {
+	if s == nil || s.env.DropBackups == nil {
+		return 0, nil
+	}
+	return s.env.DropBackups(game)
+}
+
 // archiveLocal : met de côté le dossier de la cible dans le dossier des backups.
 func (t Target) ArchiveLocal() (string, error) {
 	if t.s == nil || t.s.env.ArchiveUsers == nil {

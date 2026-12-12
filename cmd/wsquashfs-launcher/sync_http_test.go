@@ -585,6 +585,65 @@ func TestSyncDeleteNoSaves(t *testing.T) {
 	}
 }
 
+// plantBackups : archives d'effacement factices dans le dossier des backups (noms donnés).
+func plantBackups(t *testing.T, dir string, names ...string) {
+	t.Helper()
+	for _, n := range names {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestSyncDeleteSavesDiscard : suppression définitive (agent 16, discard=1) : les fichiers du
+// périmètre partent sans archive de sécurité, et les archives d'effacement existantes de ce jeu
+// (et seulement de ce jeu) sont supprimées.
+func TestSyncDeleteSavesDiscard(t *testing.T) {
+	r := newSyncRig(t)
+	plantBackups(t, r.backups, syncRigGame+"-20261201-101010.tar.zst", syncRigGame+"-20261202-101010-2.tar.gz",
+		syncRigGame+" 2-20261201-101010.tar.zst", "Autre-20261201-101010.tar.zst")
+	rec := doSync(r.h, http.MethodDelete, "/v1/saves/tar?game="+syncRigGame+"&discard=1", "client-machine-01", nil)
+	var body map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE discard : code %d, %v", rec.Code, body)
+	}
+	if body["archived"] != "" || body["removed"] != float64(2) || body["dropped"] != float64(2) {
+		t.Errorf("réponse %v, attendu archived \"\", removed 2, dropped 2", body)
+	}
+	if _, err := os.Stat(filepath.Join(r.users, "steamuser", "Documents", "Game", "save1.sav")); !os.IsNotExist(err) {
+		t.Errorf("sauvegarde encore présente (%v)", err)
+	}
+	var left []string
+	entries, _ := os.ReadDir(r.backups)
+	for _, e := range entries {
+		left = append(left, e.Name())
+	}
+	want := "Autre-20261201-101010.tar.zst|" + syncRigGame + " 2-20261201-101010.tar.zst"
+	if strings.Join(left, "|") != want {
+		t.Errorf("backups restants %v, attendu %s (aucune archive neuve, autres jeux gardés)", left, want)
+	}
+}
+
+// TestSyncDeleteDiscardNothingSaved : sans sauvegarde, discard=1 supprime quand même les archives
+// d'effacement du jeu.
+func TestSyncDeleteDiscardNothingSaved(t *testing.T) {
+	r := newSyncRig(t)
+	if err := os.RemoveAll(filepath.Join(r.users, "steamuser")); err != nil {
+		t.Fatal(err)
+	}
+	plantBackups(t, r.backups, syncRigGame+"-20261201-101010.tar.zst")
+	rec := doSync(r.h, http.MethodDelete, "/v1/saves/tar?game="+syncRigGame+"&discard=1", "client-machine-01", nil)
+	var body map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if rec.Code != http.StatusOK || body["removed"] != float64(0) || body["dropped"] != float64(1) {
+		t.Errorf("sans sauvegarde : code %d, %v (attendu removed 0, dropped 1)", rec.Code, body)
+	}
+	if entries, _ := os.ReadDir(r.backups); len(entries) != 0 {
+		t.Errorf("archive d'effacement restante : %d", len(entries))
+	}
+}
+
 func TestSyncDeleteRefusals(t *testing.T) {
 	r := newSyncRig(t)
 	if code, _ := deleteSaves(t, r, "..%2Fx", "client-machine-01"); code != http.StatusBadRequest {

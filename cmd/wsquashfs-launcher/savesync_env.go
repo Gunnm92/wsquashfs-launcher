@@ -29,6 +29,7 @@ func syncEnv() savesync.Env {
 		GameUsesSaveDir: gameUsesSaveDir,
 		ArchiveUsers:    archiveUsers,
 		CopyUsersStash:  copyUsersStash,
+		DropBackups:     dropBackups,
 		BackupDir:       backupDir,
 		AgentRunning: func() bool {
 			_, running := agentSrv().Running()

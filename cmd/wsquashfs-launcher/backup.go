@@ -109,3 +109,29 @@ func archiveUsers(name, parent, member string) (string, error) {
 	chownToTarget(dir)
 	return out, nil
 }
+
+// dropBackups : supprime toutes les archives d'effacement d'un jeu (suppression définitive demandée par
+// le manager, qui garde lui-même une copie). Le nom est celui des archives : « : » devient « - »,
+// comme ArchiveLocal. Correspondance exacte du nom : un autre jeu au nom qui commence pareil garde
+// les siennes. Retourne le nombre d'archives supprimées ; dossier absent : 0.
+func dropBackups(name string) (int, error) {
+	name = strings.ReplaceAll(name, ":", "-")
+	dir := backupDir()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	n := 0
+	for _, e := range entries {
+		if m := backupNameRe.FindStringSubmatch(e.Name()); m != nil && e.Type().IsRegular() && m[1] == name {
+			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !os.IsNotExist(err) {
+				return n, err
+			}
+			n++
+		}
+	}
+	return n, nil
+}

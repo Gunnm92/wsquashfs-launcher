@@ -27,6 +27,7 @@ type Env struct {
 	GameUsesSaveDir func(name string) bool                            // le jeu déclare SAVEDIR/SAVEFILES (non synchronisé) ; absent : faux
 	ArchiveUsers    func(name, parent, member string) (string, error) // archive <parent>/<member> dans le dossier des backups ; absent : erreur
 	CopyUsersStash  func(name string) string                          // mise de côté de drive_c/users en mode copy ; absent : aucune
+	DropBackups     func(name string) (int, error)                    // supprime les archives d'effacement d'un jeu ; absent : aucune
 	BackupDir       func() string                                     // dossier des backups (affiché)
 	AgentRunning    func() bool                                       // l'agent de cette machine tourne-t-il ?
 	CertFingerprint func() (string, error)                            // empreinte du certificat de l'agent de cette machine

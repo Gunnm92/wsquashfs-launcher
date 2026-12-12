@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "15"
+  version: "16"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -477,11 +477,22 @@ paths:
         la machine appelante pour ce jeu est effacé. Sans sauvegarde ou nom non déclaré ici :
         200 avec `removed: 0` et `archived: ""`. Un agent d'avant la version 5 répond 404 ou 405
         en texte brut.
+
+        `discard=1` (depuis l'agent 16, suppression définitive : le manager garde sa propre
+        copie) : aucune archive de sécurité (`archived: ""`), et les archives d'effacement déjà
+        présentes pour ce jeu sont supprimées, même sans sauvegarde ; leur nombre est rendu dans
+        `dropped`. Un agent plus ancien ignore le paramètre et archive comme d'habitude (pas de
+        `dropped`).
       x-since-agent: 5
       x-served-by: [agent]
       parameters:
         - $ref: "#/components/parameters/MachineRequired"
         - $ref: "#/components/parameters/Game"
+        - name: discard
+          in: query
+          required: false
+          description: "`1` (depuis l'agent 16) : suppression définitive, voir la description."
+          schema: {type: string}
       responses:
         "200":
           description: Suppression faite.
@@ -1288,6 +1299,7 @@ components:
       properties:
         archived: {type: string, description: "Chemin de l'archive, `\"\"` si rien n'a été supprimé."}
         removed: {type: integer, minimum: 0, description: "Nombre de fichiers supprimés."}
+        dropped: {type: integer, minimum: 0, description: "Depuis l'agent 16, avec `discard=1` seulement : archives d'effacement du jeu supprimées."}
 
     StateRequest:
       type: object
