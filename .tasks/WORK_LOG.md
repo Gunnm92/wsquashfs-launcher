@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-028 — 2026-12-12
+**What:** Règle de nommage côté lanceur : contexte d'un jeu au nom technique (`TechName`, contrat names.yaml), identité `saves/.games/<clé>.json`, numéro Steam lu dans l'image, migration seule des anciens dossiers, surcharge `.autorun` par voisin de même clé, agent 17 (name/label/appid).
+**Decisions:** Une clé déjà en place n'est jamais renommée ; un dossier listé à l'ancien nom reste servi tel quel jusqu'à sa migration ; préfixe de système seulement sous `roms/<système>/`.
+**Outcome:** Non publié : `make build` + push à faire avec accord.
+
+---
+
 ## TASK-027 — 2026-12-12
 **What:** Agent 16 : `DELETE /v1/saves/tar?discard=1`, suppression sans copie de secours et retrait des archives d'effacement du jeu (`dropped`).
 **Decisions:** Archives retrouvées par nom exact (backupNameRe) ; utilisé par l'archivage du manager.

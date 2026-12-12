@@ -1,5 +1,16 @@
 # Done
 
+## TASK-028: Règle de nommage : sauvegardes au nom technique (lanceur, agent 17)
+**Priority:** P1
+**Updated:** 2026-12-12 14:03
+
+Renommer une image ou un dossier .pc (retouche de forme) sans perdre son contexte. Spec : wsquashfs-manager/docs/superpowers/specs/2026-12-12-regle-de-nommage-design.md ; plan : …/plans/2026-12-12-regle-de-nommage.md (tâches 1 à 4).
+
+### Plan
+
+Fait (branche feat/regle-nommage, 13 commits) : `TechName` + table `tech` (names.yaml, kana voisé gardé, minuscules finales) ; gamekey.go (identité saves/.games, `ContextKey` numéro Steam → clé → clé<numéro>, migration idempotente sans effacement, clé en place jamais renommée, arcade/PC séparés) ; lancement et commandes par clé, numéro Steam lu avant montage, `neighborFile` (ambigu ou voisin d'une autre image → aucun) ; agent 17 (name = dossier, la clé une fois migré ; label ; appid ; noms d'affichage acceptés). go test/vet/gofmt verts. Non publié.
+
+---
 ## TASK-027: Agent 16 : suppression définitive des sauvegardes (DELETE /v1/saves/tar?discard=1)
 **Priority:** P1
 **Updated:** 2026-12-12 02:33
