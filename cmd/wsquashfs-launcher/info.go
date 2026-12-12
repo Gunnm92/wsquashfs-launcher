@@ -117,7 +117,8 @@ func showInfo(args []string) int {
 		version = "non renseignée (GAME_VERSION= dans l'autorun.cmd)"
 	}
 	pairs := []ui.Pair{{"Version", version}, {"Type", typ}}
-	if cmdLine, ok := overrideVar(strings.TrimSuffix(src, "/")+".autorun", "CMD"); ok {
+	override := neighborFile(src, ".autorun")
+	if cmdLine, ok := overrideVar(override, "CMD"); ok {
 		pairs = append(pairs, ui.Pair{"Commande", cmdLine})
 	} else if autorun != "" {
 		pairs = append(pairs, ui.Pair{"Commande", keyLine(autorun, "CMD")})
@@ -125,8 +126,7 @@ func showInfo(args []string) int {
 		pairs = append(pairs, ui.Pair{"Commande", "aucun autorun.cmd"})
 	}
 	pairs = append(pairs, ui.Pair{"Runner", infoRunner(autorun, joined)})
-	if isFile(strings.TrimSuffix(src, "/") + ".autorun") {
-		override := strings.TrimSuffix(src, "/") + ".autorun"
+	if override != "" {
 		pairs = append(pairs, ui.Pair{"Surcharge", filepath.Base(override) + " (" + overrideKeys(override) + ") — non lue par Batocera"})
 	}
 	pairs = append(pairs, ui.Pair{"Taille", duHuman(src)})
@@ -212,10 +212,8 @@ func cmdShow(args []string) int {
 	}
 	launch.wsquashfsFile = src
 	launch.gameName = savesync.GameNameOf(src)
-	launch.autorunOverride = strings.TrimSuffix(src, "/") + ".autorun"
-	if !isFile(launch.autorunOverride) {
-		launch.autorunOverride = ""
-	}
+	launch.saveKey = imageKey(src)
+	launch.autorunOverride = neighborFile(src, ".autorun")
 	loadLayers(imageAutorun(src))
 
 	ui.Title(launch.gameName)
@@ -227,9 +225,9 @@ func cmdShow(args []string) int {
 	if folder == "" {
 		folder = filepath.Dir(src) + "/_defaults.autorun (absent)"
 	}
-	surcharge := strings.TrimSuffix(src, "/") + ".autorun"
-	if launch.autorunOverride == "" {
-		surcharge += " (absent)"
+	surcharge := launch.autorunOverride
+	if surcharge == "" {
+		surcharge = strings.TrimSuffix(src, "/") + ".autorun (absent)"
 	}
 	couches := []ui.Pair{{"machine", machine}, {"dossier", folder}, {"image", "autorun.cmd"}, {"surcharge", surcharge}}
 	if len(launch.setArgs) > 0 {
@@ -289,7 +287,7 @@ func cmdShow(args []string) int {
 	key := layers.lookupVal
 	layerLookup("SAVEFILES", "")
 	sysdir, ok := batoceraSavesDir()
-	overlay := ui.Pair{"Overlay", conf.savesDir + "/" + launch.gameName}
+	overlay := ui.Pair{"Overlay", conf.savesDir + "/" + launch.saveKey}
 	sauvegardes := ui.Pair{"Sauvegardes", "dans l'overlay ; --save <jeu> les copie dans " + sysdir}
 	switch {
 	case !ok:

@@ -28,7 +28,7 @@ func TestImagePrefixWithoutUnsquashfs(t *testing.T) {
 
 	launch.wsquashfsFile = batocera
 	initGamePaths()
-	if !launch.packagedPrefix || !launch.protonPrefix || launch.savePoint != savesPrefixDir("Jeu") {
+	if !launch.packagedPrefix || !launch.protonPrefix || launch.savePoint != savesPrefixDir("jeu") {
 		t.Errorf("prefix de l'image non vu : packagé %v, proton %v, sauvegardes %s", launch.packagedPrefix, launch.protonPrefix, launch.savePoint)
 	}
 	if got := squashfsCat(batocera, "autorun.cmd"); got != "CMD=jeu.exe\r\n" {
@@ -36,7 +36,7 @@ func TestImagePrefixWithoutUnsquashfs(t *testing.T) {
 	}
 	launch.wsquashfsFile = alone
 	initGamePaths()
-	if launch.packagedPrefix || launch.protonPrefix || launch.savePoint != savesGameDir("Jeu") {
+	if launch.packagedPrefix || launch.protonPrefix || launch.savePoint != savesGameDir("jeu") {
 		t.Errorf("jeu seul vu comme un prefix : sauvegardes %s", launch.savePoint)
 	}
 }

@@ -132,7 +132,7 @@ func cmdList() {
 		if isDirPath(conf.savesDir + "/" + g) {
 			size = duHuman(conf.savesDir + "/" + g)
 		}
-		rows = append(rows, []string{ui.Truncate(g, ui.NameMax), gameState(g), version, size, image})
+		rows = append(rows, []string{ui.Truncate(shownName(g), ui.NameMax), gameState(g), version, size, image})
 	}
 	// Taille totale : sur la ligne « Sauvegardes » en fin de liste.
 	ui.Title("Jeux connus", ui.Plural(len(rows), "jeu", "jeux"))
@@ -147,14 +147,14 @@ func cmdList() {
 	if len(unavailable) > 0 {
 		ui.Note(ui.Plural(len(unavailable), "jeu", "jeux") + " à l'image inaccessible, non listé(s), gardé(s) (disque non monté ? jeu retiré : --erase) :")
 		for _, g := range unavailable {
-			ui.Note("  " + g + " (" + filepath.Dir(gameImage(g)) + ")")
+			ui.Note("  " + shownName(g) + " (" + filepath.Dir(gameImage(g)) + ")")
 		}
 	}
 	if len(orphanSaves) > 0 {
 		ui.Note(ui.Plural(len(orphanSaves), "jeu", "jeux") + " sans image mais avec des sauvegardes, non listé(s) : réinstaller le jeu (ou --erase pour tout effacer) :")
 		for _, g := range orphanSaves {
-			line := "  " + g
-			if near := nearImages(g, recordedImage(g)); len(near) > 0 {
+			line := "  " + shownName(g)
+			if near := nearImages(shownName(g), recordedImage(g)); len(near) > 0 {
 				line += " (image proche : " + near[0] + ")"
 			}
 			ui.Note(line)

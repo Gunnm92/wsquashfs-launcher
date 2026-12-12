@@ -14,26 +14,28 @@ import (
 
 // ── --save et --saves (06/11) ─────────────────────────────────────────────────────
 
-// copyGameSaves : copie les sauvegardes de partie de l'overlay dans la
-// ludothèque (saves/<système>/<jeu>/), sens unique.
-func copyGameSaves(name string, g ui.Games) {
-	img := gameImage(name)
+// copyGameSaves : copie les sauvegardes de partie de l'overlay (saves/<clé>) dans la
+// ludothèque (saves/<système>/<jeu>/, au nom exact de l'image), sens unique.
+func copyGameSaves(key string, g ui.Games) {
+	name := shownName(key)
+	img := gameImage(key)
 	if img == "" {
 		g.Line(ui.Skip, name, "image inconnue (aucun lancement enregistré), ignoré")
 		return
 	}
 	launch.wsquashfsFile = img
-	launch.gameName = name
+	launch.gameName = savesync.GameNameOf(img)
+	launch.saveKey = key
 	dest, ok := batoceraSavesDir()
 	if !ok {
 		g.Line(ui.Skip, name, "hors d'un dossier roms/<système>/ (définir WSQUASHFS_BATOCERA_SAVES), ignoré")
 		return
 	}
-	if gameUsesSaveDir(name) {
+	if gameUsesSaveDir(key) {
 		g.Line(ui.Skip, name, "déjà dans "+dest+" (SAVEDIR/SAVEFILES)")
 		return
 	}
-	users := savesPrefixDir(name) + "/drive_c/users"
+	users := savesPrefixDir(key) + "/drive_c/users"
 	if !isDirPath(users) {
 		g.Line(ui.Skip, name, "aucune sauvegarde de partie dans l'overlay")
 		return
@@ -79,13 +81,15 @@ func copyPreserve(src, dst string) error {
 	return nil
 }
 
-// cmdSave : --save <jeu>, les sauvegardes d'un seul jeu vers la ludothèque.
+// cmdSave : --save <jeu>, les sauvegardes d'un seul jeu vers la ludothèque. Le jeu est désigné par
+// son nom (d'image ou d'affichage) ou par sa clé.
 func cmdSave(args []string) int {
 	name := savesync.GameNameOf(args[0])
-	if !isDirPath(conf.savesDir + "/" + name) {
+	key := gameKey(name)
+	if !isDirPath(conf.savesDir + "/" + key) {
 		return fail("aucune sauvegarde pour " + name)
 	}
-	return copySavesTo([]string{name})
+	return copySavesTo([]string{key})
 }
 
 // cmdSaves : --saves, les sauvegardes de tous les jeux (sans argument).
@@ -98,16 +102,16 @@ func cmdSaves() int {
 	return copySavesTo(targets)
 }
 
-// copySavesTo : copie les sauvegardes des jeux donnés (--save et --saves).
+// copySavesTo : copie les sauvegardes des jeux donnés par leur clé (--save et --saves).
 func copySavesTo(targets []string) int {
 	ui.Title("Copie des sauvegardes de partie", "vers la ludothèque (saves/<système>/<jeu>/)")
-	g := ui.NewGames(targets)
-	for _, name := range targets {
-		if gameRunning(name) {
-			g.Line(ui.Skip, name, "en cours, ignoré")
+	g := ui.NewGames(shownNames(targets))
+	for _, key := range targets {
+		if gameRunning(key) {
+			g.Line(ui.Skip, shownName(key), "en cours, ignoré")
 			continue
 		}
-		copyGameSaves(name, g)
+		copyGameSaves(key, g)
 	}
 	ui.Out("")
 	ui.Note("Restauration (jeu arrêté) : recopier <ludothèque>/saves/<système>/<jeu>/drive_c")

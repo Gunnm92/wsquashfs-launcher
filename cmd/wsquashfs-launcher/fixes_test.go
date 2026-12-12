@@ -160,7 +160,7 @@ func TestLockIdleGameRefusesLockedGame(t *testing.T) {
 		t.Fatalf("jeu arrêté non verrouillé (idle=%v)", idle)
 	}
 	// Un lancement pendant la maintenance : verrou refusé (« déjà lancé »).
-	launch.gameName = "Jeu"
+	launch.gameName, launch.saveKey = "Jeu", "jeu"
 	if acquireGameLock() {
 		t.Error("lancement accepté pendant une maintenance")
 	}
@@ -312,7 +312,7 @@ func TestCopyUsersStashAndRestore(t *testing.T) {
 	isolateState(t)
 	dir := t.TempDir()
 	conf.cacheDir = filepath.Join(dir, "cache")
-	launch.gameName = "Jeu"
+	launch.gameName, launch.saveKey = "Jeu", "Jeu"
 	launch.winePoint = filepath.Join(conf.cacheDir, "wine", "Jeu")
 	launch.gamePoint = launch.winePoint
 	save := launch.winePoint + "/drive_c/users/u/Documents/slot.sav"

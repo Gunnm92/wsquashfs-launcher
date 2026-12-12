@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"wsquashfs-launcher/internal/savesync"
 	"wsquashfs-launcher/internal/ui"
 )
 
@@ -388,7 +389,7 @@ func printSummary() {
 		}
 	}
 	if launch.mountMode == "overlay" || launch.winePoint != launch.gamePoint {
-		pairs = append(pairs, ui.Pair{"Sauvegardes", filepath.Join(conf.savesDir, launch.gameName)})
+		pairs = append(pairs, ui.Pair{"Sauvegardes", filepath.Join(conf.savesDir, launch.saveKey)})
 	}
 	pairs = append(pairs, ui.Pair{"Manettes", launch.hidrawMsg})
 	if launch.dxvk == "1" {
@@ -680,7 +681,7 @@ func runGame() {
 	}
 	if tracked {
 		removeSession(launch.gameName)
-		autoSyncAfterGame(launch.gameName)
+		autoSyncAfterGame(launch.saveKey)
 		notifyGameExit(launch.gameName, started, code)
 	}
 	ui.Rule("")
@@ -702,15 +703,20 @@ func launchGame() {
 	checkLauncherDeps()
 	initGamePaths()
 	if launch.nsStage != "" {
-		// Relancé dans le namespace : verrou hérité, dossiers préparés par l'hôte.
-		launch.lockedGame = launch.gameName
+		// Relancé dans le namespace : verrou hérité, contexte résolu et dossiers préparés par l'hôte.
+		if key := os.Getenv("WSQUASHFS_NS_KEY"); key != launch.saveKey && savesync.ValidGame(key) {
+			launch.saveKey = key
+			setGamePaths()
+		}
+		launch.lockedGame = launch.saveKey
 		useKernelOverlay()
 	} else {
 		printLauncherHeader()
 		if !acquireGameLock() {
 			die(launch.gameName + " est déjà lancé")
 		}
-		if err := restoreUsersAside(filepath.Join(conf.savesDir, launch.gameName)); err != nil {
+		resolveGameContext()
+		if err := restoreUsersAside(filepath.Join(conf.savesDir, launch.saveKey)); err != nil {
 			ui.Warn("sauvegardes mises de côté non remises en place : " + err.Error())
 		}
 		if launch.dirMode {

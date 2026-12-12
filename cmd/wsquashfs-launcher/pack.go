@@ -69,7 +69,7 @@ func packPrefix(args []string) int {
 		}
 		out = filepath.Dir(src) + "/" + base + ".wsquashfs"
 	}
-	saves := conf.savesDir + "/" + strings.TrimSuffix(filepath.Base(out), ".wsquashfs")
+	saves := conf.savesDir + "/" + imageKey(out) // contexte de l'image (clé)
 	resetSaves := false
 	if pathExists(out) {
 		if !isTerminal() {

@@ -26,7 +26,7 @@ func maintenanceMain() int {
 		return cmdErase(launch.cmdArgs)
 	case "umount":
 		if len(launch.cmdArgs) > 0 {
-			umountGame(savesync.GameNameOf(launch.cmdArgs[0]))
+			umountGame(gameKey(savesync.GameNameOf(launch.cmdArgs[0])))
 			return 0
 		}
 		entries, _ := os.ReadDir(conf.cacheDir + "/wine")

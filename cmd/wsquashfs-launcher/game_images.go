@@ -8,17 +8,24 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"wsquashfs-launcher/internal/savesync"
 )
 
-// gameImage : image du jeu d'après savesDir/.images/<jeu> (dernier lancement) ; "" si inconnue.
-func gameImage(name string) string {
-	recorded := recordedImage(name)
+// gameImage : image du jeu de clé key d'après savesDir/.images/<clé> (dernier lancement) ; "" si
+// inconnue.
+func gameImage(key string) string {
+	recorded := recordedImage(key)
 	if recorded != "" && pathExists(recorded) {
 		return recorded
 	}
 	// Rien de mémorisé (sauvegardes reçues par --sync, jeu jamais lancé ici) ou image déplacée :
-	// <jeu>.wsquashfs dans un dossier de système des roms/.
-	if found := romsIndex(recorded).exact[name]; found != "" {
+	// une image des roms/ de même clé (nom technique, préfixe du système), sinon au nom exact.
+	idx := romsIndex(recorded)
+	if found := idx.key[key]; found != "" {
+		return found
+	}
+	if found := idx.exact[key]; found != "" {
 		return found
 	}
 	return recorded
@@ -32,10 +39,12 @@ func recordedImage(name string) string {
 	return ""
 }
 
-// imagesIndex : images des dossiers roms/ : nom exact du jeu → .wsquashfs, et nom rapproché (sans
-// casse, ponctuation ni passages entre parenthèses ou crochets) → .wsquashfs ou .squashfs.
+// imagesIndex : images des dossiers roms/ : nom exact du jeu → .wsquashfs, clé (nom technique
+// préfixé du système) → .wsquashfs, et nom rapproché (sans casse, ponctuation ni passages entre
+// parenthèses ou crochets) → .wsquashfs ou .squashfs.
 type imagesIndex struct {
 	exact map[string]string
+	key   map[string]string
 	loose map[string][]string
 }
 
@@ -65,7 +74,7 @@ func romsIndex(recorded string) imagesIndex {
 	if idx, ok := romsIndexDone[key]; ok {
 		return idx
 	}
-	idx := imagesIndex{exact: map[string]string{}, loose: map[string][]string{}}
+	idx := imagesIndex{exact: map[string]string{}, key: map[string]string{}, loose: map[string][]string{}}
 	seen := map[string]bool{}
 	for _, root := range roots {
 		if seen[root] {
@@ -101,6 +110,9 @@ func romsIndex(recorded string) imagesIndex {
 					if idx.exact[n] == "" {
 						idx.exact[n] = full
 					}
+					if k := savesync.TechName(n, sys.Name()); idx.key[k] == "" {
+						idx.key[k] = full
+					}
 					idx.loose[looseGameName(n)] = append(idx.loose[looseGameName(n)], full)
 				case strings.HasSuffix(f.Name(), ".squashfs"):
 					n := strings.TrimSuffix(f.Name(), ".squashfs")
@@ -124,18 +136,19 @@ func nearImages(name, recorded string) []string {
 
 // gameUsesSaveDir : le jeu déclare SAVEDIR ou SAVEFILES (sauvegardes hors du prefix, déjà à leur
 // place : ni la copie vers la ludothèque ni la synchro ne les touchent). Image inconnue : faux.
-// Pose wsquashfsFile, gameName, autorunOverride et les couches du jeu.
-func gameUsesSaveDir(name string) bool {
-	img := gameImage(name)
-	if img == "" {
-		return false
+// Pose wsquashfsFile, gameName, saveKey, autorunOverride et les couches du jeu.
+func gameUsesSaveDir(key string) bool {
+	img := gameImage(key)
+	if img == "" { // nom reçu par la synchro : ancien nom exact, ou nom d'affichage
+		key = gameKey(key)
+		if img = gameImage(key); img == "" {
+			return false
+		}
 	}
 	launch.wsquashfsFile = img
-	launch.gameName = name
-	launch.autorunOverride = strings.TrimSuffix(img, "/") + ".autorun"
-	if !isFile(launch.autorunOverride) {
-		launch.autorunOverride = ""
-	}
+	launch.gameName = savesync.GameNameOf(img)
+	launch.saveKey = key
+	launch.autorunOverride = neighborFile(img, ".autorun")
 	if pathExists(img) {
 		loadLayers(imageAutorun(img))
 	} else {

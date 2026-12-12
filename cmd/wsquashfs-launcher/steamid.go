@@ -4,64 +4,132 @@ package main
 // réglages internes) d'après ce numéro, que Steam lui donne au lancement.
 
 import (
-	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"wsquashfs-launcher/internal/imagefs"
 )
 
-var steamIDRe = regexp.MustCompile(`^[1-9][0-9]*$`)
+var (
+	steamIDRe    = regexp.MustCompile(`^[1-9][0-9]*$`)
+	steamIniIDRe = regexp.MustCompile(`(?im)^[ \t]*appid[ \t]*=[ \t]*([^\s;#]*)`)
+)
 
-// readSteamID : numéro d'un steam_appid.txt, "" s'il n'en donne pas. 480 est
-// Spacewar, le jeu de test de Steam : il ne désigne aucun jeu.
-func readSteamID(file string) string {
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return ""
+// steamIDSource : fichier qui donne le numéro Steam (casse du nom ignorée) : steam_appid.txt (Steam,
+// et steam_settings/ de l'émulateur Steam), AppId= de steam_api.ini ou steam_emu.ini.
+func steamIDSource(name string) bool {
+	switch strings.ToLower(name) {
+	case "steam_appid.txt", "steam_api.ini", "steam_emu.ini":
+		return true
 	}
+	return false
+}
+
+// parseSteamID : numéro donné par le contenu d'un fichier source (nom de base name), "" s'il n'en
+// donne pas. 480 est Spacewar, le jeu de test de Steam : il ne désigne aucun jeu.
+func parseSteamID(name string, data []byte) string {
 	id := strings.TrimSpace(string(data))
+	if strings.HasSuffix(strings.ToLower(name), ".ini") {
+		m := steamIniIDRe.FindSubmatch(data)
+		if m == nil {
+			return ""
+		}
+		id = string(m[1])
+	}
 	if id == "480" || !steamIDRe.MatchString(id) {
 		return ""
 	}
 	return id
 }
 
-// steamAppID : numéro Steam du jeu, "" s'il est inconnu. Cherché du dossier de
-// l'exécutable à la racine du jeu (steam_settings/ : émulateur Steam), puis
-// partout, à condition que tous les fichiers donnent le même.
-func steamAppID(game, exe string) string {
-	for dir := filepath.Dir(exe); isUnder(dir, game); dir = filepath.Dir(dir) {
-		for _, f := range []string{"steam_appid.txt", "steam_settings/steam_appid.txt"} {
-			if id := readSteamID(dir + "/" + f); id != "" {
-				return id
+// dirSteamID : numéro donné par les fichiers sources du dossier dir (et de dir/steam_settings),
+// "" sinon. Le premier qui en donne un l'emporte.
+func dirSteamID(dir string) string {
+	for _, d := range []string{dir, filepath.Join(dir, "steam_settings")} {
+		entries, _ := os.ReadDir(d)
+		for _, e := range entries {
+			if !e.IsDir() && steamIDSource(e.Name()) {
+				data, _ := os.ReadFile(filepath.Join(d, e.Name()))
+				if id := parseSteamID(e.Name(), data); id != "" {
+					return id
+				}
 			}
 		}
 	}
-	found, errDiffer := "", errors.New("numéros différents")
-	err := filepath.WalkDir(game, func(p string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return nil
-		case d.IsDir() && p == game+"/runners": // Proton joint à l'image
-			return filepath.SkipDir
-		case d.IsDir() || !strings.EqualFold(d.Name(), "steam_appid.txt"):
-			return nil
-		}
-		id := readSteamID(p)
-		if id != "" && found != "" && id != found {
-			return errDiffer
-		}
-		if id != "" {
+	return ""
+}
+
+// steamIDSkip : dossiers jamais parcourus (chemin relatif à la racine du jeu) : Proton joint
+// (runners/) et Windows d'un prefix empaqueté (des milliers de fichiers, aucun jeu).
+func steamIDSkip(rel string) bool {
+	return rel == "runners" || strings.EqualFold(rel, "drive_c/windows")
+}
+
+// imageSteamID : numéro Steam du jeu, cherché partout dans root (dossier du jeu, ou image .wsquashfs
+// lue sans la monter, avant tout montage), sauf steamIDSkip, à condition que tous les fichiers
+// sources donnent le même ; "" sinon. Seul lecteur du numéro : rattachement du contexte et Proton.
+func imageSteamID(root string) string {
+	found, agree := "", true
+	note := func(name string, data []byte) {
+		if id := parseSteamID(name, data); id != "" {
+			if found != "" && id != found {
+				agree = false
+			}
 			found = id
 		}
-		return nil
-	})
-	if err != nil {
+	}
+	if st, err := os.Stat(root); err == nil && st.Mode().IsRegular() {
+		var files []string
+		err := imagefs.Walk(root, func(p string, dir bool) bool {
+			if dir {
+				return !steamIDSkip(p)
+			}
+			if steamIDSource(path.Base(p)) {
+				files = append(files, p)
+			}
+			return true
+		})
+		if err != nil {
+			return ""
+		}
+		for _, f := range files {
+			data, _ := imageReadFile(root, f)
+			note(path.Base(f), data)
+		}
+	} else {
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			switch {
+			case err != nil:
+				return nil
+			case d.IsDir() && p != root && steamIDSkip(filepath.ToSlash(strings.TrimPrefix(p, root+"/"))):
+				return filepath.SkipDir
+			case d.IsDir() || !steamIDSource(d.Name()):
+				return nil
+			}
+			data, _ := os.ReadFile(p)
+			note(d.Name(), data)
+			return nil
+		})
+	}
+	if !agree {
 		return ""
 	}
 	return found
+}
+
+// steamAppID : numéro Steam du jeu pour Proton, "" s'il est inconnu. Cherché du dossier de
+// l'exécutable à la racine du jeu (steam_settings/ : émulateur Steam), puis partout (imageSteamID).
+func steamAppID(game, exe string) string {
+	for dir := filepath.Dir(exe); isUnder(dir, game); dir = filepath.Dir(dir) {
+		if id := dirSteamID(dir); id != "" {
+			return id
+		}
+	}
+	return imageSteamID(game)
 }
 
 // umuGameID : GAMEID pour umu-run. protonfixes ne reconnaît un jeu Steam que par

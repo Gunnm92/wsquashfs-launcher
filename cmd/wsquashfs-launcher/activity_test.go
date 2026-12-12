@@ -94,7 +94,7 @@ func TestPlayingGamesKeepsOnlyRunning(t *testing.T) {
 	writeSession("Running", started)
 	writeSession("Stale", started)
 	_ = os.MkdirAll(filepath.Join(conf.cacheDir, "locks"), 0o755)
-	f, err := os.Create(lockPath("Running"))
+	f, err := os.Create(lockPath(gameKey("Running"))) // verrou du lancement : sous la clé du jeu
 	if err != nil {
 		t.Fatal(err)
 	}

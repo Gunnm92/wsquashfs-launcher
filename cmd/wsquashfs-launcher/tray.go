@@ -344,7 +344,7 @@ func (a *trayApp) refresh() {
 			g.Hide()
 			continue
 		}
-		g.SetTitle(v.Games[i])
+		g.SetTitle(shownName(v.Games[i]))
 		g.Show()
 	}
 
@@ -550,9 +550,9 @@ func (a *trayApp) forgetMachine(i int) {
 
 // launchGame : jeu lancé en détaché, par son image mémorisée (ou trouvée dans les roms/).
 func (a *trayApp) launchGame(i int) {
-	name := a.gameAt(i)
-	img := gameImage(name)
-	if name == "" || img == "" || !pathExists(img) {
+	key := a.gameAt(i)
+	img, name := gameImage(key), shownName(key)
+	if key == "" || img == "" || !pathExists(img) {
 		notify("Lancement impossible", "image de "+name+" introuvable")
 		return
 	}

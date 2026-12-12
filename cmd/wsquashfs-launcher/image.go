@@ -20,43 +20,24 @@ import (
 
 // ── 9.2 En-tête et chemins ─────────────────────────────────────────────
 
-// Sauvegardes d'un jeu (savesDir/<jeu>), sur le modèle du compatdata de
-// Proton : pfx/ le prefix, game/ les fichiers du jeu qu'il a modifiés.
+// Sauvegardes d'un jeu (savesDir/<clé>, clé du contexte : gamekey.go), sur le modèle du compatdata
+// de Proton : pfx/ le prefix, game/ les fichiers du jeu qu'il a modifiés.
 
-// savesPrefixDir : prefix du jeu (ou couche haute d'une image qui en contient un).
-func savesPrefixDir(name string) string { return filepath.Join(conf.savesDir, name, "pfx") }
+// savesPrefixDir : prefix du jeu de clé key (ou couche haute d'une image qui en contient un).
+func savesPrefixDir(key string) string { return filepath.Join(conf.savesDir, key, "pfx") }
 
-// savesGameDir : couche haute d'une image ou d'un dossier qui ne contient que le jeu.
-func savesGameDir(name string) string { return filepath.Join(conf.savesDir, name, "game") }
+// savesGameDir : couche haute d'une image ou d'un dossier qui ne contient que le jeu (clé key).
+func savesGameDir(key string) string { return filepath.Join(conf.savesDir, key, "game") }
 
-// initGamePaths : nom du jeu et chemins de ses montages et sauvegardes. Le
-// prefix n'est jamais dans le dossier du jeu : une image qui ne contient que
-// le jeu a son prefix à part (savesDir/<jeu>/pfx), comme sous Steam.
+// initGamePaths : nom du jeu (celui du fichier), clé provisoire de son contexte (nom technique,
+// préfixé du système hors win), surcharge et chemins de ses montages et sauvegardes sous cette clé.
+// resolveGameContext, sous le verrou, fixe la clé finale (numéro Steam, migration).
 func initGamePaths() {
 	launch.gameName = savesync.GameNameOf(launch.wsquashfsFile)
-	launch.autorunOverride = strings.TrimSuffix(launch.wsquashfsFile, "/") + ".autorun"
-	if !isFile(launch.autorunOverride) {
-		launch.autorunOverride = ""
-	}
-	launch.squashfsPoint = filepath.Join(conf.cacheDir, "mnt", launch.gameName)
-	launch.gamePoint = filepath.Join(conf.cacheDir, "wine", launch.gameName)
-	// workdir sur le même système de fichiers que l'upperdir (13/10)
-	launch.workPoint = filepath.Join(conf.savesDir, ".work", launch.gameName)
-	if launch.dirMode {
-		launch.gamePoint = launch.wsquashfsFile
-		launch.squashfsPoint, launch.workPoint = "", ""
-	}
+	launch.saveKey = savesync.TechName(launch.gameName, gameSystem(launch.wsquashfsFile))
+	launch.autorunOverride = neighborFile(launch.wsquashfsFile, ".autorun")
 	detectImagePrefix()
-	if launch.packagedPrefix {
-		launch.winePoint = launch.gamePoint
-		launch.savePoint = savesPrefixDir(launch.gameName)
-	} else {
-		launch.winePoint = savesPrefixDir(launch.gameName)
-		launch.savePoint = savesGameDir(launch.gameName)
-	}
-	if launch.dirMode {
-		launch.savePoint = ""
-	}
+	setGamePaths()
 }
 
 // prefixLayer : dossier où s'écrivent les fichiers du prefix : la couche
@@ -160,12 +141,12 @@ func prepareMountDirs() {
 	}
 	// Image d'origine des sauvegardes, pour --clean (fichiers identiques).
 	imgDir := filepath.Join(conf.savesDir, ".images")
-	if err := os.WriteFile(filepath.Join(imgDir, launch.gameName), []byte(launch.wsquashfsFile+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(imgDir, launch.saveKey), []byte(launch.wsquashfsFile+"\n"), 0o644); err != nil {
 		ui.Warn("image d'origine des sauvegardes non écrite : " + err.Error())
 	}
 	chownToTarget(imgDir)
 	resetWorkdir(launch.workPoint)
-	chownToTarget(filepath.Join(conf.savesDir, launch.gameName))
+	chownToTarget(filepath.Join(conf.savesDir, launch.saveKey))
 	for _, p := range []string{launch.squashfsPoint, launch.savePoint, launch.gamePoint, launch.winePoint, launch.workPoint} {
 		chownToTarget(p)
 	}
@@ -323,7 +304,7 @@ func stashCopyUsers(copyDir, name string) bool {
 // l'image ; une fusion buterait sur les liens /userdata de l'image, devenus
 // des dossiers). En cas d'échec, la mise de côté est gardée.
 func restoreCopyUsers() {
-	stash := copyUsersStash(launch.gameName)
+	stash := copyUsersStash(launch.saveKey)
 	if !isDirPath(stash) {
 		return
 	}
@@ -347,9 +328,9 @@ func removeCopy() {
 				"  → "+os.Args[0]+" --umount \""+launch.wsquashfsFile+"\"")
 		}
 	}
-	if !stashCopyUsers(launch.gamePoint, launch.gameName) {
+	if !stashCopyUsers(launch.gamePoint, launch.saveKey) {
 		die("sauvegardes de la copie de travail impossibles à mettre de côté : copie gardée",
-			"  ("+launch.gamePoint+"/drive_c/users → "+copyUsersStash(launch.gameName)+")")
+			"  ("+launch.gamePoint+"/drive_c/users → "+copyUsersStash(launch.saveKey)+")")
 	}
 	_ = os.RemoveAll(launch.gamePoint)
 }
@@ -372,7 +353,7 @@ func useCopyMode() {
 
 // mountImage : préparation et montage du jeu (overlay, sinon copie).
 func mountImage() {
-	if gameInUse(launch.gameName) {
+	if gameInUse(launch.saveKey) {
 		die(launch.gameName + " est déjà lancé")
 	}
 	unmountAllStale()
@@ -509,7 +490,7 @@ func lockPath(name string) string {
 
 // acquireGameLock : verrou du jeu (flock). Faux si déjà tenu.
 func acquireGameLock() bool {
-	file := lockPath(launch.gameName)
+	file := lockPath(launch.saveKey)
 	_ = os.MkdirAll(filepath.Join(conf.cacheDir, "locks"), 0o755)
 	chownToTarget(filepath.Join(conf.cacheDir, "locks"))
 	if f, err := os.OpenFile(file, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
@@ -524,7 +505,7 @@ func acquireGameLock() bool {
 		return false
 	}
 	launch.lockFile = f
-	launch.lockedGame = launch.gameName
+	launch.lockedGame = launch.saveKey
 	return true
 }
 
@@ -532,8 +513,10 @@ func acquireGameLock() bool {
 // sauvegardes ou de son cache : un lancement simultané attend son tour (il
 // répond « déjà lancé ») au lieu de monter un overlay sur des fichiers en
 // cours de suppression. Faux si le jeu tourne, est monté, ou est verrouillé.
-// Le verrou (nil si le fichier ne peut pas être créé) se rend par Close.
+// Le verrou (nil si le fichier ne peut pas être créé) se rend par Close. Pris sous la clé du jeu
+// (gameKey), comme celui du lancement, quel que soit le nom donné.
 func lockIdleGame(name string) (*os.File, bool) {
+	name = gameKey(name) // même verrou pour tous les noms d'un contexte (synchro, agent, commandes)
 	if savesBusy(name) {
 		return nil, false
 	}
@@ -589,18 +572,18 @@ func unmountAllStale() {
 	}
 }
 
-// umountGame : arrête Wine et démonte un jeu (--umount).
+// umountGame : arrête Wine et démonte un jeu de clé name (--umount).
 func umountGame(name string) {
 	if pid, ok := nsLauncherPID(name); ok {
 		_ = syscall.Kill(pid, syscall.SIGTERM)
 		for i := 0; i < 30; i++ {
 			if syscall.Kill(pid, 0) != nil {
-				ui.StatusLine(ui.OK, "Arrêté et démonté : "+name)
+				ui.StatusLine(ui.OK, "Arrêté et démonté : "+shownName(name))
 				return
 			}
 			time.Sleep(500 * time.Millisecond)
 		}
-		ui.Warn(fmt.Sprintf("%s toujours en cours après 15 s (lanceur %d), non démonté", name, pid))
+		ui.Warn(fmt.Sprintf("%s toujours en cours après 15 s (lanceur %d), non démonté", shownName(name), pid))
 		exitNow(1)
 	}
 	game := filepath.Join(conf.cacheDir, "wine", name)
@@ -610,5 +593,5 @@ func umountGame(name string) {
 	runWineserver(gamePrefix(name), "-k")
 	umountRetry(game)
 	umountRetry(filepath.Join(conf.cacheDir, "mnt", name))
-	ui.StatusLine(ui.OK, "Démonté : "+name)
+	ui.StatusLine(ui.OK, "Démonté : "+shownName(name))
 }

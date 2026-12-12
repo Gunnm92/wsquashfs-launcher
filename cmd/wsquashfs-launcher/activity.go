@@ -56,7 +56,7 @@ func playingGames() []agent.Playing {
 		if json.Unmarshal(data, &p) != nil || p.Game == "" || p.Game+".json" != filepath.Base(f) {
 			continue
 		}
-		if gameRunning(p.Game) {
+		if gameRunning(gameKey(p.Game)) { // session au nom du jeu, verrou et prefix sous sa clé
 			out = append(out, p)
 		}
 	}

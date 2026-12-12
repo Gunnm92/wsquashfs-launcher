@@ -310,10 +310,10 @@ func autorunVar(key, def string) string {
 
 var gameVersionRe = regexp.MustCompile(`(?m)^GAME_VERSION=(.*)$`)
 
-// gameVersion : GAME_VERSION= de l'autorun.cmd (surcharge .autorun d'abord),
+// gameVersion : GAME_VERSION= de l'autorun.cmd (surcharge .autorun d'abord, neighborFile),
 // lu dans l'image sans la monter, ou dans un dossier installé.
 func gameVersion(path string) string {
-	if v, ok := overrideVar(strings.TrimSuffix(path, "/")+".autorun", "GAME_VERSION"); ok {
+	if v, ok := overrideVar(neighborFile(path, ".autorun"), "GAME_VERSION"); ok {
 		return unquote(v)
 	}
 	var content string

@@ -18,7 +18,6 @@ import (
 	"syscall"
 	"time"
 
-	"wsquashfs-launcher/internal/savesync"
 	"wsquashfs-launcher/internal/setup"
 )
 
@@ -291,7 +290,7 @@ func runTrial(image string, seconds int, session, shot string) int {
 		report.Error = "noimage"
 		return emit()
 	}
-	stem := savesync.GameNameOf(image)
+	stem := imageKey(image) // prefix sous la clé du contexte (cacheDir/wine/<clé>)
 
 	out, err := os.CreateTemp("", "wsfs-trial.*.out")
 	if err != nil {
@@ -342,6 +341,7 @@ observe:
 		case <-exited:
 		case <-time.After(3 * time.Second):
 		}
+		stem = imageKey(image) // clé finale, mémorisée par le lancement (.images/<clé>)
 		if len(gamePIDs(stem)) > 0 {
 			report.GameSeen = true
 		}

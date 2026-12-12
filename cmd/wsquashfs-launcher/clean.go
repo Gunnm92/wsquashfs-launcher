@@ -392,17 +392,18 @@ func cmdClean() {
 	cleaned, untouched, files := 0, 0, 0
 	var freed int64
 	for _, g := range games {
+		shown := shownName(g)
 		switch r := cleanSaves(g); {
 		case r.skip == skipBusy:
-			busy = append(busy, g)
+			busy = append(busy, shown)
 		case r.skip == skipNoImage:
-			noImage = append(noImage, g)
+			noImage = append(noImage, shown)
 		case r.skip != "" && r.n == 0:
-			failed = append(failed, g+" : "+r.skip)
+			failed = append(failed, shown+" : "+r.skip)
 		case r.n == 0:
 			untouched++
 		default:
-			rows = append(rows, []string{ui.Truncate(g, ui.NameMax), strconv.Itoa(r.n), ui.SizeText(r.bytes)})
+			rows = append(rows, []string{ui.Truncate(shown, ui.NameMax), strconv.Itoa(r.n), ui.SizeText(r.bytes)})
 			cleaned++
 			files += r.n
 			freed += r.bytes
@@ -420,7 +421,7 @@ func cmdClean() {
 	ui.List("En cours ou montés, ignorés", busy)
 	ui.List("Image inconnue, doublons non cherchés (lancer le jeu une fois)", noImage)
 	ui.List("Doublons non cherchés", failed)
-	ui.List("Sans image ni sauvegarde, retirés", orphans)
+	ui.List("Sans image ni sauvegarde, retirés", shownNames(orphans))
 	ui.List("Anciennes versions de Proton retirées (la plus récente est gardée)", protons)
 
 	ui.Section("Bilan")
@@ -459,12 +460,13 @@ func cmdClean() {
 
 // ── --clear (01/10) et --erase (12/11) ─────────────────────────────────
 
-// clearSaves : --clear pour un jeu. Ne garde que drive_c/users (les
+// clearSaves : --clear pour un jeu (clé key). Ne garde que drive_c/users (les
 // sauvegardes de partie) : prefix, registre et fichiers écrits ailleurs sont
 // retirés et recréés au lancement suivant.
-func clearSaves(name string, g ui.Games) {
-	saves := conf.savesDir + "/" + name
-	lock, idle := lockIdleGame(name)
+func clearSaves(key string, g ui.Games) {
+	saves := conf.savesDir + "/" + key
+	name := shownName(key)
+	lock, idle := lockIdleGame(key)
 	if !idle {
 		g.Line(ui.Skip, name, "monté ou en cours, ignoré")
 		return
@@ -483,12 +485,13 @@ func clearSaves(name string, g ui.Games) {
 	}
 }
 
-// eraseSaves : --erase pour un jeu. Archive drive_c/users, puis supprime
-// toute la couche de sauvegardes : le jeu repart de son image. Rien n'est
+// eraseSaves : --erase pour un jeu (clé key). Archive drive_c/users (archive au nom de la clé),
+// puis supprime toute la couche de sauvegardes : le jeu repart de son image. Rien n'est
 // supprimé si l'archive échoue.
-func eraseSaves(name string, g ui.Games) {
-	saves := conf.savesDir + "/" + name
-	lock, idle := lockIdleGame(name)
+func eraseSaves(key string, g ui.Games) {
+	saves := conf.savesDir + "/" + key
+	name := shownName(key)
+	lock, idle := lockIdleGame(key)
 	if !idle {
 		g.Line(ui.Skip, name, "monté ou en cours, ignoré")
 		return
@@ -501,23 +504,23 @@ func eraseSaves(name string, g ui.Games) {
 		return
 	}
 	// Mode copy : cleanCache vient de mettre drive_c/users de côté.
-	stash := copyUsersStash(name)
+	stash := copyUsersStash(key)
 	parent, member := "", ""
 	switch {
 	case isDirPath(saves + "/pfx/drive_c/users"):
 		parent, member = saves+"/pfx", "drive_c/users"
 	case isDirPath(stash):
-		parent, member = filepath.Dir(stash), name
+		parent, member = filepath.Dir(stash), key
 	}
 	archive := ""
 	if parent != "" {
 		var err error
-		if archive, err = archiveUsers(name, parent, member); err != nil {
+		if archive, err = archiveUsers(key, parent, member); err != nil {
 			g.Line(ui.Fail, name, "archive impossible ("+err.Error()+"), sauvegardes gardées")
 			return
 		}
 	}
-	forgetGameSaves(name)
+	forgetGameSaves(key)
 	if archive != "" {
 		g.Line(ui.OK, name, "supprimé, archive : "+filepath.Base(archive)+" ("+duHuman(archive)+")")
 	} else {
@@ -534,18 +537,19 @@ func forgetGameSaves(name string) {
 	_ = os.Remove(filepath.Join(conf.savesDir, ".images", name))
 }
 
-// saveTargetsOf : jeux visés par --clear ou --erase (un seul, ou tous).
-// ok faux si le jeu nommé n'a pas de sauvegarde.
+// saveTargetsOf : clés des jeux visés par --clear ou --erase (un seul, ou tous). Un jeu se désigne
+// par son nom (d'image ou d'affichage) ou par sa clé. ok faux si le jeu nommé n'a pas de sauvegarde.
 func saveTargetsOf(args []string) ([]string, bool) {
 	if len(args) == 0 {
 		return savedGames(), true
 	}
 	name := savesync.GameNameOf(args[0])
-	if !isDirPath(conf.savesDir+"/"+name) && !isDirPath(copyUsersStash(name)) {
+	key := gameKey(name)
+	if !isDirPath(conf.savesDir+"/"+key) && !isDirPath(copyUsersStash(key)) {
 		ui.StatusLine(ui.Skip, "Aucune sauvegarde pour "+name)
 		return nil, false
 	}
-	return []string{name}, true
+	return []string{key}, true
 }
 
 // cmdClear : --clear [jeu].
@@ -564,9 +568,9 @@ func cmdClear(args []string) int {
 	}
 	ui.Out("")
 	cleanCache()
-	g := ui.NewGames(targets)
-	for _, name := range targets {
-		clearSaves(name, g)
+	g := ui.NewGames(shownNames(targets))
+	for _, key := range targets {
+		clearSaves(key, g)
 	}
 	return 0
 }
@@ -587,9 +591,9 @@ func cmdErase(args []string) int {
 	}
 	ui.Out("")
 	cleanCache()
-	g := ui.NewGames(targets)
-	for _, name := range targets {
-		eraseSaves(name, g)
+	g := ui.NewGames(shownNames(targets))
+	for _, key := range targets {
+		eraseSaves(key, g)
 	}
 	return 0
 }

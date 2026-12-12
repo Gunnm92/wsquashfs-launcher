@@ -207,7 +207,7 @@ func lastField(s string) string {
 func stageInNamespace() (int, string, bool) {
 	launch.nsDir = filepath.Join(conf.cacheDir, "ns", strconv.Itoa(os.Getpid()))
 	resetWorkdir(launch.nsDir)
-	if err := os.WriteFile(filepath.Join(launch.nsDir, "game"), []byte(launch.gameName+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(launch.nsDir, "game"), []byte(launch.saveKey+"\n"), 0o644); err != nil {
 		ui.Warn("dossier d'échange non écrit : " + err.Error())
 	}
 	lower := launch.squashfsPoint
@@ -226,6 +226,7 @@ func stageInNamespace() (int, string, bool) {
 		"WSQUASHFS_NS_STAGE=1",
 		"WSQUASHFS_NS_DIR="+launch.nsDir,
 		"WSQUASHFS_NS_LOCK_FD=3",
+		"WSQUASHFS_NS_KEY="+launch.saveKey,
 	)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
