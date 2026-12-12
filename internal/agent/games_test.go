@@ -900,6 +900,88 @@ func TestGamesRenameWrongType(t *testing.T) {
 	}
 }
 
+// TestGamesRenameAlreadyRenamedSharedStorage : le manager a déjà renommé l'image (stockage partagé) : seule
+// la cible existe, le contexte est encore sous la clé de l'ancien nom. Réponse 200, already vrai, le
+// contexte suit le nouveau nom, le fichier n'est pas touché.
+func TestGamesRenameAlreadyRenamedSharedStorage(t *testing.T) {
+	g, dir, saves := renameRig(t)
+	if err := os.WriteFile(filepath.Join(dir, "jeub.wsquashfs"), []byte("hsqs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sy := savesync.New(savesync.Env{SavesDir: saves})
+	if err := sy.SaveIdentity(sy.NameKey("jeua"), savesync.Identity{Name: "jeua"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(saves, sy.NameKey("jeua"), "pfx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, "jeua", "jeub", false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("déjà renommé : %d %s", rec.Code, rec.Body.String())
+	}
+	v := decodeGames(t, rec)
+	if v["renamed"] != false || v["moved"] != true || v["already"] != true {
+		t.Errorf("réponse : %v", v)
+	}
+	if _, err := os.Stat(filepath.Join(saves, "jeub", "pfx")); err != nil {
+		t.Errorf("contexte non déplacé sous la nouvelle clé : %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(saves, sy.NameKey("jeua"))); !os.IsNotExist(err) {
+		t.Errorf("ancien contexte encore présent : %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "jeub.wsquashfs")); err != nil {
+		t.Errorf("image touchée : %v", err)
+	}
+}
+
+// TestGamesRenameAlreadyRenamedFolder : variante dossier `.pc` déjà renommé par le manager.
+func TestGamesRenameAlreadyRenamedFolder(t *testing.T) {
+	g, dir, saves := renameRig(t)
+	if err := os.Mkdir(filepath.Join(dir, "jeub.pc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sy := savesync.New(savesync.Env{SavesDir: saves})
+	if err := sy.SaveIdentity(sy.NameKey("jeua"), savesync.Identity{Name: "jeua"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(saves, sy.NameKey("jeua"), "pfx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, "jeua", "jeub", true)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("dossier déjà renommé : %d %s", rec.Code, rec.Body.String())
+	}
+	v := decodeGames(t, rec)
+	if v["renamed"] != false || v["moved"] != true || v["already"] != true {
+		t.Errorf("réponse : %v", v)
+	}
+	if _, err := os.Stat(filepath.Join(saves, "jeub", "pfx")); err != nil {
+		t.Errorf("contexte non déplacé sous la nouvelle clé : %v", err)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "jeub.pc")); err != nil || !fi.IsDir() {
+		t.Errorf("dossier touché : %v", err)
+	}
+}
+
+// TestGamesRenameAlreadyRenamedWrongType : seule une cible de mauvais type (dossier à la place d'une
+// image) alors que la source est absente : 409, rien ne bouge.
+func TestGamesRenameAlreadyRenamedWrongType(t *testing.T) {
+	g, dir, saves := renameRig(t)
+	if err := os.Mkdir(filepath.Join(dir, "jeub.wsquashfs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(saves, "jeua", "pfx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, "jeua", "jeub", false)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "cible déjà présente") {
+		t.Errorf("cible de mauvais type : %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(saves, "jeua", "pfx")); err != nil {
+		t.Errorf("contexte touché : %v", err)
+	}
+}
+
 // TestGamesRenamePartTarget : un envoi du nouveau nom en cours : 409 ; un envoi de l'ancien nom reste sur place.
 func TestGamesRenamePartTarget(t *testing.T) {
 	g, dir, _ := renameRig(t)

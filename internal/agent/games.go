@@ -642,7 +642,8 @@ func renameCheck(name string, folder bool) string {
 // `.pc`) et le contexte du jeu (sauvegardes, identité, synchro) du nom from vers to. Jeu monté, lancé
 // ou verrouillé sous l'un des deux noms : 409 ; cible déjà présente : 409 ; contexte déjà sous la
 // nouvelle clé : 409 (rien n'est touché). renamed faux si rien n'était installé sous from : le contexte
-// est traité quand même.
+// est traité quand même. Copie absente sous from mais déjà présente sous to (bon type) : déjà renommée
+// (stockage partagé avec le manager) ; le contexte est renommé, already vrai, la cible n'est pas refusée.
 func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
 	var req gamesRenameRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
@@ -716,11 +717,22 @@ func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Copie absente sous from mais déjà présente sous to avec le bon type : le manager (ou une rejouée) l'a
+	// déjà renommée, stockage partagé. Rien n'est touché sur les fichiers ; seul le contexte est renommé.
+	already := false
+	if !installed {
+		if fi2, err := os.Lstat(dst); err == nil {
+			already = req.Folder == fi2.IsDir() && (req.Folder || fi2.Mode().IsRegular())
+		}
+	}
 	partSuffix := ""
 	if !req.Folder {
 		partSuffix = ".part"
 	}
 	for _, p := range []string{dst, dst + partSuffix} {
+		if already {
+			break
+		}
 		switch _, err := os.Lstat(p); {
 		case err == nil:
 			writeDetail(w, http.StatusConflict, "cible déjà présente")
@@ -758,6 +770,6 @@ func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"renamed": installed, "moved": res.Moved, "from_key": res.FromKey, "to_key": res.ToKey,
+		"renamed": installed, "moved": res.Moved, "already": already, "from_key": res.FromKey, "to_key": res.ToKey,
 	})
 }

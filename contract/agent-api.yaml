@@ -894,7 +894,12 @@ paths:
         modifié. Si rien n'est installé sous `from` et que le contexte de sa clé appartient à une copie installée
         sous un autre nom (identité de nom différent de `from`), la réponse est 200 avec `renamed` et `moved`
         faux, `from_key` et `to_key` égales à la clé de `from` : rien n'est touché (le contexte reste à l'autre
-        copie). 409 `envoi en cours` si un envoi porte l'un des noms. 500 si la lecture de la copie échoue.
+        copie). Si rien n'est installé sous `from` mais que `to` existe déjà avec le bon type (fichier pour une
+        image, dossier pour un `.pc`), la copie a déjà été renommée (dossier partagé avec le manager, ou
+        rejeu) : pas de 409 `cible déjà présente`, les fichiers ne sont pas touchés, le contexte est renommé
+        et la réponse est 200 avec `already` vrai (`renamed` faux). Un mauvais type sous `to` reste en 409
+        `cible déjà présente`. 409 `envoi en cours` si un envoi porte l'un des noms. 500 si la lecture de la
+        copie échoue.
       x-since-agent: 18
       x-served-by: [agent]
       parameters:
@@ -1594,6 +1599,7 @@ components:
       properties:
         renamed: {type: boolean, description: "Vrai si l'image ou le dossier installé a été renommé."}
         moved: {type: boolean, description: "Vrai si un contexte (sauvegardes, identité, synchro) a été déplacé."}
+        already: {type: boolean, description: "Vrai si la copie était déjà renommée sous `to` (rien touché sur les fichiers)."}
         from_key: {type: string}
         to_key: {type: string}
 
