@@ -613,3 +613,117 @@ func (s *service) gamesDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"removed": removed})
 }
+
+// gamesRenameRequest : corps de POST /v1/games/rename (agent 18).
+type gamesRenameRequest struct {
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Folder bool   `json:"folder"`
+}
+
+// renameCheck : nom de jeu d'un renommage (sans extension). Image : `<nom>.wsquashfs` valide ; dossier
+// (folder) : nom de jeu valide. Retourne un message d'erreur (400) ou "". Les contextes dossier: et
+// switch: n'ont pas de jeu à renommer.
+func renameCheck(name string, folder bool) string {
+	if strings.HasPrefix(name, "dossier:") || strings.HasPrefix(name, "switch:") {
+		return "nom de jeu refusé : " + name
+	}
+	if folder {
+		if !savesync.ValidGame(name) {
+			return "nom de dossier invalide (nom de jeu attendu)"
+		}
+		return ""
+	}
+	_, msg := checkGamesName(name + gamesExt)
+	return msg
+}
+
+// gamesRename : POST /v1/games/rename, corps {from, to, folder}. Renomme l'image installée (ou le dossier
+// `.pc`) et le contexte du jeu (sauvegardes, identité, synchro) du nom from vers to. Jeu monté, lancé
+// ou verrouillé sous l'un des deux noms : 409 ; cible déjà présente : 409 ; contexte déjà sous la
+// nouvelle clé : 409 (rien n'est touché). renamed faux si rien n'était installé sous from : le contexte
+// est traité quand même.
+func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
+	var req gamesRenameRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+		writeDetail(w, http.StatusBadRequest, "corps invalide (from, to et folder attendus)")
+		return
+	}
+	for _, n := range []string{req.From, req.To} {
+		if msg := renameCheck(n, req.Folder); msg != "" {
+			writeDetail(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
+	if req.From == req.To {
+		writeDetail(w, http.StatusBadRequest, "nouveau nom identique à l'ancien")
+		return
+	}
+	ext := gamesExt
+	if req.Folder {
+		ext = gamesFolderExt
+	}
+	dir, _, code, msg := s.gamesDir(r.Context())
+	if code != 0 {
+		writeDetail(w, code, msg)
+		return
+	}
+	oldName, newName := req.From+ext, req.To+ext
+	if !s.takeUpload(oldName) {
+		writeDetail(w, http.StatusConflict, "envoi en cours")
+		return
+	}
+	defer s.releaseUpload(oldName)
+	if !s.takeUpload(newName) {
+		writeDetail(w, http.StatusConflict, "envoi en cours")
+		return
+	}
+	defer s.releaseUpload(newName)
+	for _, stem := range []string{req.From, req.To} {
+		lock, ok := s.env.LockIdleGame(stem)
+		if !ok {
+			writeDetail(w, http.StatusConflict, "jeu monté ou en cours")
+			return
+		}
+		if lock != nil {
+			defer lock.Close()
+		}
+	}
+	src, dst := filepath.Join(dir, oldName), filepath.Join(dir, newName)
+	_, srcErr := os.Lstat(src)
+	installed := srcErr == nil
+	switch _, err := os.Lstat(dst); {
+	case err == nil:
+		writeDetail(w, http.StatusConflict, "cible déjà présente")
+		return
+	case !errors.Is(err, fs.ErrNotExist):
+		writeDetail(w, http.StatusInternalServerError, "vérification impossible : "+err.Error())
+		return
+	}
+	var backup string
+	if s.env.BackupDir != nil {
+		backup = s.env.BackupDir()
+	}
+	res, err := s.env.Syncer().RenameContext(req.From, req.To, backup)
+	if errors.Is(err, savesync.ErrContextExists) {
+		writeDetail(w, http.StatusConflict, "contexte déjà présent sous la nouvelle clé")
+		return
+	}
+	if err != nil {
+		writeDetail(w, http.StatusInternalServerError, "renommage du contexte impossible : "+err.Error())
+		return
+	}
+	if installed {
+		if err := os.Rename(src, dst); err != nil {
+			detail := "renommage de l'image impossible : " + err.Error()
+			if _, rbErr := s.env.Syncer().RenameContext(req.To, req.From, backup); rbErr != nil {
+				detail += " ; contexte non ramené : " + rbErr.Error()
+			}
+			writeDetail(w, http.StatusInternalServerError, detail)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"renamed": installed, "moved": res.Moved, "from_key": res.FromKey, "to_key": res.ToKey,
+	})
+}

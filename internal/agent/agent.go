@@ -55,7 +55,7 @@ import (
 )
 
 const (
-	agentVersion     = "17"
+	agentVersion     = "18"
 	agentDefaultPort = 8790
 )
 
@@ -66,6 +66,7 @@ type Env struct {
 	Syncer       func() *savesync.Syncer            // synchro des sauvegardes (routes /v1/saves/*)
 	ListRunners  func() []string                    // runners Wine installés (routes /v1/runner/*)
 	LockIdleGame func(name string) (*os.File, bool) // verrou d'un jeu arrêté (faux : il tourne), pour supprimer son image (DELETE /v1/games/file)
+	BackupDir    func() string                      // dossier des archives --erase, pour le renommage d'un jeu (POST /v1/games/rename) ; absent : ""
 	SetInterrupt func(hook func())                  // crochet appelé à la place de la sortie quand un signal arrive (nil : le retire), pendant que --pair attend ou que l'agent sert
 	StopGrace    time.Duration                      // délai laissé aux requêtes en cours à l'arrêt (signal) ; 0 : 3 s
 	MaxBody      func() int64                       // taille maximale d'une archive de sauvegardes reçue, relue à chaque envoi ; absent ou 0 : savesync.DefaultMaxBody

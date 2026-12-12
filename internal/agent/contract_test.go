@@ -282,6 +282,12 @@ func TestContractGames(t *testing.T) {
 	r.want(r.call(true, "DELETE", "/v1/games/file?name=Jeu.wsquashfs", nil, nil), 200)
 	r.want(r.call(true, "DELETE", "/v1/games/file?name=Absent.wsquashfs", nil, nil), 200)
 	r.want(r.call(false, "DELETE", "/v1/games/file?name=x", nil, nil), 400)
+	// Renommage (agent 18) : sans image installée, le contexte seul est traité ; jeu verrouillé : 409 ; nom refusé : 400.
+	r.want(r.call(true, "POST", "/v1/games/rename", nil, jsonBody(map[string]any{"from": "Absent", "to": "Ailleurs", "folder": false})), 200)
+	testLockedGame = "Absent"
+	r.want(r.call(true, "POST", "/v1/games/rename", nil, jsonBody(map[string]any{"from": "Absent", "to": "Ailleurs", "folder": false})), 409)
+	testLockedGame = ""
+	r.want(r.call(false, "POST", "/v1/games/rename", nil, jsonBody(map[string]any{"from": "../x", "to": "Ailleurs", "folder": false})), 400)
 	// Retour à la détection.
 	r.want(r.call(true, "POST", "/v1/games/dir", nil, jsonBody(map[string]string{"dir": ""})), 200)
 }

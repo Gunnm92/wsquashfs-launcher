@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"wsquashfs-launcher/internal/savesync"
 )
 
 // gamesRig : agent de test (HOME isolé, roms/ avec une image), cacheDir et savesDir isolés.
@@ -634,4 +636,161 @@ func TestGamesRechercheSurEvenement(t *testing.T) {
 	}
 	check("relecture périodique", "/v1/games/list", filepath.Join(vide, "win"), 0)
 	check("images arrivées ailleurs", "/v1/games/list?refresh=1", filepath.Join(vide, "pc"), 1)
+}
+
+// renameRig : rig des jeux avec une synchro dont le dossier des sauvegardes est saves (sous HOME).
+func renameRig(t *testing.T) (g *gamesRig, dir, saves string) {
+	t.Helper()
+	g = newGamesRig(t)
+	dir = g.setDir("Games/non-steam")
+	saves = filepath.Join(g.home, "saves")
+	sy := savesync.New(savesync.Env{SavesDir: saves})
+	g.s.env.Syncer = func() *savesync.Syncer { return sy }
+	return g, dir, saves
+}
+
+// renameReq : POST /v1/games/rename.
+func renameReq(g *gamesRig, from, to string, folder bool) *httptest.ResponseRecorder {
+	return g.req("POST", "/v1/games/rename", jsonBody(map[string]any{"from": from, "to": to, "folder": folder}), nil)
+}
+
+// TestGamesRenameImage : l'image installée et son contexte suivent le nouveau nom.
+func TestGamesRenameImage(t *testing.T) {
+	g, dir, saves := renameRig(t)
+	if err := os.WriteFile(filepath.Join(dir, "jeua.wsquashfs"), []byte("hsqs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(saves, "jeua", "pfx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, "jeua", "jeub", false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("renommage : %d %s", rec.Code, rec.Body.String())
+	}
+	v := decodeGames(t, rec)
+	if v["renamed"] != true || v["moved"] != true || v["from_key"] != "jeua" || v["to_key"] != "jeub" {
+		t.Errorf("réponse : %v", v)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "jeua.wsquashfs")); !os.IsNotExist(err) {
+		t.Errorf("ancienne image encore présente : %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "jeub.wsquashfs")); err != nil {
+		t.Errorf("nouvelle image absente : %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(saves, "jeub", "pfx")); err != nil {
+		t.Errorf("contexte non déplacé : %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(saves, "jeua")); !os.IsNotExist(err) {
+		t.Errorf("ancien contexte encore présent : %v", err)
+	}
+	if rec := g.req("GET", "/v1/info", nil, nil); decodeGames(t, rec)["version"] != "18" {
+		t.Errorf("version de l'agent : %v", decodeGames(t, rec)["version"])
+	}
+}
+
+// TestGamesRenameFolder : un dossier de jeu `.pc` est renommé.
+func TestGamesRenameFolder(t *testing.T) {
+	g, dir, _ := renameRig(t)
+	if err := os.Mkdir(filepath.Join(dir, "jeua.pc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, "jeua", "jeub", true)
+	if rec.Code != http.StatusOK || decodeGames(t, rec)["renamed"] != true {
+		t.Fatalf("renommage du dossier : %d %s", rec.Code, rec.Body.String())
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "jeub.pc")); err != nil || !fi.IsDir() {
+		t.Errorf("dossier cible absent : %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "jeua.pc")); !os.IsNotExist(err) {
+		t.Errorf("ancien dossier encore présent : %v", err)
+	}
+}
+
+// TestGamesRenameNotInstalled : sans copie installée, le contexte est renommé et renamed est faux.
+func TestGamesRenameNotInstalled(t *testing.T) {
+	g, _, saves := renameRig(t)
+	if err := os.MkdirAll(filepath.Join(saves, "jeua", "pfx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, "jeua", "jeub", false)
+	if rec.Code != http.StatusOK || decodeGames(t, rec)["renamed"] != false {
+		t.Fatalf("sans copie : %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(saves, "jeub", "pfx")); err != nil {
+		t.Errorf("contexte non déplacé : %v", err)
+	}
+}
+
+// TestGamesRenameTargetExists : une image déjà installée sous le nouveau nom : 409, rien ne bouge.
+func TestGamesRenameTargetExists(t *testing.T) {
+	g, dir, _ := renameRig(t)
+	for _, n := range []string{"jeua.wsquashfs", "jeub.wsquashfs"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("hsqs"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec := renameReq(g, "jeua", "jeub", false)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "cible déjà présente") {
+		t.Errorf("cible présente : %d %s", rec.Code, rec.Body.String())
+	}
+	for _, n := range []string{"jeua.wsquashfs", "jeub.wsquashfs"} {
+		if _, err := os.Stat(filepath.Join(dir, n)); err != nil {
+			t.Errorf("%s touché : %v", n, err)
+		}
+	}
+}
+
+// TestGamesRenameContextCollision : le nouveau nom a déjà son contexte : 409, copie et contexte intacts.
+func TestGamesRenameContextCollision(t *testing.T) {
+	g, dir, saves := renameRig(t)
+	if err := os.WriteFile(filepath.Join(dir, "jeua.wsquashfs"), []byte("hsqs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"jeua", "jeub"} {
+		if err := os.MkdirAll(filepath.Join(saves, k, "pfx"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec := renameReq(g, "jeua", "jeub", false)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "contexte déjà présent sous la nouvelle clé") {
+		t.Fatalf("collision de contexte : %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "jeua.wsquashfs")); err != nil {
+		t.Errorf("copie touchée : %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(saves, "jeua", "pfx")); err != nil {
+		t.Errorf("contexte ancien touché : %v", err)
+	}
+}
+
+// TestGamesRenameBusy : jeu lancé ou en maintenance, ancien ou nouveau nom : 409, rien ne bouge.
+func TestGamesRenameBusy(t *testing.T) {
+	g, dir, _ := renameRig(t)
+	if err := os.WriteFile(filepath.Join(dir, "jeua.wsquashfs"), []byte("hsqs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, busy := range []string{"jeua", "jeub"} {
+		testLockedGame = busy
+		rec := renameReq(g, "jeua", "jeub", false)
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "jeu monté ou en cours") {
+			t.Errorf("verrou sur %s : %d %s", busy, rec.Code, rec.Body.String())
+		}
+	}
+	testLockedGame = ""
+	if _, err := os.Stat(filepath.Join(dir, "jeua.wsquashfs")); err != nil {
+		t.Errorf("copie touchée : %v", err)
+	}
+}
+
+// TestGamesRenameInvalid : noms refusés (400) : chemin, préfixe réservé, nom identique.
+func TestGamesRenameInvalid(t *testing.T) {
+	g, _, _ := renameRig(t)
+	for _, c := range [][2]string{{"../x", "jeub"}, {"jeua", "a/b"}, {"dossier:jeua", "jeub"}, {"switch:0100", "jeub"}, {"jeua", "jeua"}, {"", "jeub"}} {
+		if rec := renameReq(g, c[0], c[1], false); rec.Code != http.StatusBadRequest {
+			t.Errorf("%q -> %q : %d %s", c[0], c[1], rec.Code, rec.Body.String())
+		}
+	}
+	if rec := g.req("POST", "/v1/games/rename", []byte("pas du json"), nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("corps illisible : %d", rec.Code)
+	}
 }

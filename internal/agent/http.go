@@ -84,6 +84,7 @@ func (s *service) httpServer() *http.Server {
 	mux.HandleFunc("PUT /v1/games/file", s.auth(s.gamesPut))
 	mux.HandleFunc("POST /v1/games/commit", s.auth(s.gamesCommit))
 	mux.HandleFunc("DELETE /v1/games/file", s.auth(s.gamesDelete))
+	mux.HandleFunc("POST /v1/games/rename", s.auth(s.gamesRename))
 	var h http.Handler = mux
 	if s.logOn {
 		h = s.logged(mux)
