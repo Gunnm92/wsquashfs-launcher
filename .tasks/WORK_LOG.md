@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-030 — 2026-12-12
+**What:** Deck en mode Bureau : petite fenêtre causée par le pilote Wayland de Wine (dalle tournée, Unity en 800×800).
+**Decisions:** WAYLAND=0 pour la Steam Deck seulement (profil Portable du manager, 9c65ade) ; lanceur inchangé.
+**Outcome:** Plein écran vérifié sur le Deck ; defaults.autorun du Deck mis à jour.
+
+---
+
 ## TASK-029 — 2026-12-12
 **What:** Agent du Deck joignable en Big Picture : service systemd utilisateur facultatif (`--agent on|off`).
 **Decisions:** Service installé ⇒ l'icône passe par systemctl ; sans systemd utilisateur, refus et rien ne change.
