@@ -237,18 +237,39 @@ func TestContextKeyOrderIndependent(t *testing.T) {
 		t.Errorf("résultats différents :\n%v\n%v", ta, tb)
 	}
 
-	// Plus récent hors de la clé alors que la clé a déjà des sauvegardes : il prend la clé, l'ancienne
-	// clé est mise de côté sous un nom qui se simplifie pareil ; rien n'est perdu.
-	c := testSyncer(t)
-	gkPutSave(t, c, "splitfiction", 100)
-	gkPutSave(t, c, "Split Fiction", 200)
-	key, notes := c.ContextKey("Split Fiction", "win", "")
-	save := filepath.Join("pfx", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav")
-	if data, _ := os.ReadFile(filepath.Join(c.env.SavesDir, key, save)); string(data) != "Split Fiction" {
-		t.Errorf("clé = %q, attendu le plus récent", data)
+}
+
+// TestContextKeyKeepsKeyInUse : saves/<clé> existe (plus ancien) et un ancien nom a des sauvegardes plus
+// récentes : la clé n'est pas renommée, l'ancien dossier reste intact, c'est signalé.
+func TestContextKeyKeepsKeyInUse(t *testing.T) {
+	s := testSyncer(t)
+	saves := s.env.SavesDir
+	gkPutSave(t, s, "splitfiction", 100)
+	gkPutSave(t, s, "Split Fiction", 200)
+	gkPut(t, saves, ".images/Split Fiction", "a")
+	before := syncTestTree(t, filepath.Join(saves, "Split Fiction"))
+	key, notes := s.ContextKey("Split Fiction", "win", "")
+	if key != "splitfiction" {
+		t.Fatalf("clé %q", key)
 	}
-	if data, _ := os.ReadFile(filepath.Join(c.env.SavesDir, "splitfiction (ancien)", save)); string(data) != "splitfiction" {
-		t.Errorf("ancienne clé non mise de côté (%q), notes %q", data, notes)
+	save := filepath.Join("pfx", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav")
+	if data, _ := os.ReadFile(filepath.Join(saves, "splitfiction", save)); string(data) != "splitfiction" {
+		t.Errorf("clé modifiée : %q", data)
+	}
+	if after := syncTestTree(t, filepath.Join(saves, "Split Fiction")); !reflect.DeepEqual(before, after) {
+		t.Errorf("ancien dossier modifié :\n%v\n%v", before, after)
+	}
+	if !gkExists(filepath.Join(saves, ".images", "Split Fiction")) || gkExists(filepath.Join(saves, ".images", "splitfiction")) {
+		t.Error(".images du doublon déplacé")
+	}
+	entries, _ := os.ReadDir(saves)
+	for _, e := range entries {
+		if strings.Contains(e.Name(), "ancien") {
+			t.Errorf("dossier mis de côté : %s", e.Name())
+		}
+	}
+	if !gkHasNote(notes, "doublon laissé : saves/Split Fiction", "splitfiction") {
+		t.Errorf("notes %q : doublon non signalé", notes)
 	}
 }
 

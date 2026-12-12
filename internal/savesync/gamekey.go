@@ -253,43 +253,40 @@ func (s *Syncer) newestOf(name string) (int64, bool) {
 	return NewestSave(files), len(files) > 0
 }
 
-// migrateTo : renomme vers key les contextes à l'ancien nom. Doublon (plusieurs ont des sauvegardes,
-// la clé comprise) : celui dont la sauvegarde est la plus récente va (ou reste) sous key, les autres
-// restent en place, signalés ; si c'est la clé qui est plus ancienne, elle est mise de côté sous
-// « <clé> (ancien) ». Chaque étape est idempotente : une migration interrompue s'achève au prochain
-// appel.
+// migrateTo : renomme vers key les contextes à l'ancien nom. Un contexte déjà en place sous key
+// (saves/<clé> présent, ou des sauvegardes) n'est jamais renommé : un ancien nom qui a encore des
+// sauvegardes reste en place, signalé, quelle que soit sa date. Première migration (rien sous key)
+// avec plusieurs anciens noms qui ont des sauvegardes : celui dont la sauvegarde est la plus récente
+// va sous key, les autres restent en place, signalés. Chaque étape est idempotente : une migration
+// interrompue s'achève au prochain appel.
 func (s *Syncer) migrateTo(key, system string) []string {
 	cands := s.oldNames(key, system)
 	if len(cands) == 0 {
 		return nil
 	}
-	winner, keyHas := "", false
+	_, keyHas := s.newestOf(key)
+	keyInUse := keyHas || isDirPath(filepath.Join(s.env.SavesDir, key))
+	winner := ""
 	var best int64
-	if t, ok := s.newestOf(key); ok {
-		winner, best, keyHas = key, t, true
-	}
 	var withSaves []string
 	for _, c := range cands {
 		if t, ok := s.newestOf(c); ok {
 			withSaves = append(withSaves, c)
-			if winner == "" || t > best {
+			if !keyInUse && (winner == "" || t > best) {
 				winner, best = c, t
 			}
 		}
 	}
 	var notes []string
-	if winner != "" && winner != key && (keyHas || s.blocked(winner, key)) {
-		parked := s.parkingName(key)
-		notes = append(notes, s.moveContext(key, parked)...)
-		notes = append(notes, fmt.Sprintf("doublon laissé : saves/%s (plus ancien que %s)", parked, key))
-	}
 	// Le gagnant d'abord : un ancien nom sans sauvegarde ne lui prend pas la place.
-	if winner != "" && winner != key {
+	if winner != "" {
 		notes = append(notes, s.moveContext(winner, key)...)
 	}
 	for _, c := range cands {
 		switch {
 		case c == winner:
+		case slices.Contains(withSaves, c) && keyInUse:
+			notes = append(notes, fmt.Sprintf("doublon laissé : saves/%s (%s déjà en place)", c, key))
 		case slices.Contains(withSaves, c):
 			notes = append(notes, fmt.Sprintf("doublon laissé : saves/%s (plus ancien que %s)", c, key))
 		default:
@@ -297,37 +294,6 @@ func (s *Syncer) migrateTo(key, system string) []string {
 		}
 	}
 	return notes
-}
-
-// blocked : un élément porteur de sauvegardes de from occupe déjà sa place sous to.
-func (s *Syncer) blocked(from, to string) bool {
-	for _, m := range s.contextMoves(from, to) {
-		if m.data && exists(m.src) && exists(m.dst) && !isEmptyDir(m.dst) {
-			return true
-		}
-	}
-	return false
-}
-
-// parkingName : nom libre « <clé> (ancien) », « <clé> (ancien 2) »... (même nom technique : le
-// doublon reste reconnu et signalé).
-func (s *Syncer) parkingName(key string) string {
-	for i := 1; ; i++ {
-		name := key + " (ancien)"
-		if i > 1 {
-			name = fmt.Sprintf("%s (ancien %d)", key, i)
-		}
-		free := true
-		for _, m := range s.contextMoves(key, name) {
-			if exists(m.dst) {
-				free = false
-				break
-			}
-		}
-		if free {
-			return name
-		}
-	}
 }
 
 // moveContext : renomme les éléments du contexte from vers to. Source absente : rien ; cible déjà
