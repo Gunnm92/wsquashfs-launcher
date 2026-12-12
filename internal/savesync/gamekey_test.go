@@ -15,12 +15,6 @@ func gkPutSave(t *testing.T, s *Syncer, dir string, mtime int64) {
 	syncTestPut(t, p, dir, time.Unix(mtime, 0))
 }
 
-// gkPut : fichier quelconque sous root.
-func gkPut(t *testing.T, root, rel, content string) {
-	t.Helper()
-	syncTestPut(t, filepath.Join(root, filepath.FromSlash(rel)), content, syncTestTime)
-}
-
 func gkExists(p string) bool {
 	_, err := os.Lstat(p)
 	return err == nil
