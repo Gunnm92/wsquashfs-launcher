@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-027 — 2026-12-12
+**What:** Agent 16 : `DELETE /v1/saves/tar?discard=1`, suppression sans copie de secours et retrait des archives d'effacement du jeu (`dropped`).
+**Decisions:** Archives retrouvées par nom exact (backupNameRe) ; utilisé par l'archivage du manager.
+**Outcome:** Non publié : `make build` + push à faire avec accord.
+
+---
+
 ## TASK-026 — 2026-12-11
 **What:** Icône : « Ouvrir le manager » passe par le portail du bureau (D-Bus), `xdg-open` en secours, échec en notification.
 **Decisions:** Aucune variable propre à un bureau dans le code ; le portail ne dépend pas de l'environnement de l'icône.

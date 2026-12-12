@@ -1,5 +1,19 @@
 # Done
 
+## TASK-027: Agent 16 : suppression définitive des sauvegardes (DELETE /v1/saves/tar?discard=1)
+**Priority:** P1
+**Updated:** 2026-12-12 02:33
+
+Pour les archives de sauvegardes du manager : suppression sans archive de sécurité, et suppression des archives d'effacement existantes du jeu. Plan : ../wsquashfs-manager/docs/superpowers/plans/2026-12-12-archives-sauvegardes.md (Task 1). Branche feat/archives-sauvegardes.
+
+### Plan
+
+Fait (commit a446d23, branche feat/archives-sauvegardes ; non publié) :
+- DELETE /v1/saves/tar?discard=1 : pas de copie de secours, et les archives d'effacement existantes du jeu sont retirées (réponse `dropped`).
+- dropBackups(name) par nom exact ; agentVersion 16 ; contrat et docs/agent.md à jour.
+- Tests : TestSyncDeleteSavesDiscard, TestSyncDeleteDiscardNothingSaved, TestDropBackups.
+
+---
 ## TASK-026: Icône : « Ouvrir le manager » par le portail du bureau
 **Priority:** P2
 **Updated:** 2026-12-11 03:04
