@@ -1,5 +1,39 @@
 # Done
 
+## TASK-031: Retirer le code de migration vers les noms techniques (tous les clients migrés)
+**Priority:** P3 | **Tags:** nettoyage, sauvegardes
+**Updated:** 2026-12-12 16:00
+
+Tous les clients sont passés aux noms techniques le 2026-12-12 : SteamBox, aibox et le Steam Deck, vérifiés depuis le manager. Aucun ancien nom ne reste en dehors des entrées `switch:`/`dossier:`, qui ne passent pas par la règle des clés. Le passage d'un ancien nom (nom affiché) à la clé n'a donc plus d'utilité.
+
+À faire **après la fin des tests de migration**.
+
+Code à retirer ou à simplifier dans `internal/savesync/gamekey.go` :
+- `oldNames`, `migrateTo`, `contextMoves`, `moveContext`, `otherGame`, `newestOf`, `hasData`, et la partie de `ContextKey`/`resolveKey` qui les appelle ;
+- dans `KeyOf`, le repli « contexte pas encore migré, servi sous le nom que la liste a donné » ;
+- les tests qui s'y rapportent, et les mentions dans la doc (docs/, README).
+
+Attention : **garder la règle de nommage** elle-même (`TechName`, identité `saves/.games/<clé>.json`, `NameKey`, `SystemOf`, changement de numéro Steam). Ne retirer que le passage ancien nom → clé.
+- Vérifier aussi `cmd/wsquashfs-launcher/image.go`, qui contient des références à la migration.
+- Le changement de nom d'une image (casse, tiret) doit continuer de retrouver son contexte.
+
+Le manager a sa propre tâche pour la même raison (saves_migrate).
+
+### Plan
+
+Fait (branche chore/retrait-migration, bbbc883 + f9b9d22, non publié) :
+- `ContextKey` ne renomme plus rien. On a retiré `migrateTo`, `oldNames`, `otherGame`, `moveContext`, `contextMoves` et leurs aides, ainsi que `Env.ImageSystem`.
+- `KeyOf` disparaît : `NameKey` le remplace pour l'agent et la synchro. `gameLockKey` est fusionné dans `gameKey`.
+- On garde TechName, l'identité, le numéro Steam, NameKey et SystemOf.
+- Tests :
+  - TestContextKeyLeavesOldNames a d'abord échoué sur l'ancien code (rouge), puis passe ;
+  - 13 tests de migration retirés ;
+  - les notes testées sont maintenant celles du conflit de numéro.
+- go vet, gofmt et go test ./... sont verts.
+- README, docs/agent.md et contract/agent-api.yaml mis à jour (copie identique dans le manager).
+- Les agents des clients gardent la migration jusqu'à la prochaine publication, sans effet puisque tout est déjà migré.
+
+---
 ## TASK-028: Règle de nommage : sauvegardes au nom technique (lanceur, agent 17)
 **Priority:** P1
 **Updated:** 2026-12-12 14:03

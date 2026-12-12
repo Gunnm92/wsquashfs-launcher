@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-031 — 2026-12-12
+**What:** Retrait du passage ancien nom → clé (migrateTo, oldNames, KeyOf, Env.ImageSystem) ; gameLockKey fusionné dans gameKey.
+**Decisions:** Règle de nommage gardée (TechName, identité, numéro Steam, NameKey) ; contrat : un nom de jeu est la clé ou un nom d'affichage.
+**Outcome:** Branche chore/retrait-migration, non publiée (publication groupée avec TASK-014).
+
+---
+
 ## TASK-028 — 2026-12-12
 **What:** Règle de nommage côté lanceur : contexte d'un jeu au nom technique (`TechName`, contrat names.yaml), identité `saves/.games/<clé>.json`, numéro Steam lu dans l'image, migration seule des anciens dossiers, surcharge `.autorun` par voisin de même clé, agent 17 (name/label/appid).
 **Decisions:** Une clé déjà en place n'est jamais renommée ; un dossier listé à l'ancien nom reste servi tel quel jusqu'à sa migration ; préfixe de système seulement sous `roms/<système>/`.
