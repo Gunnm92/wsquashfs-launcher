@@ -254,8 +254,10 @@ func (s *Syncer) newestOf(name string) (int64, bool) {
 }
 
 // migrateTo : renomme vers key les contextes à l'ancien nom. Un contexte déjà en place sous key
-// (saves/<clé> présent, ou des sauvegardes) n'est jamais renommé : un ancien nom qui a encore des
-// sauvegardes reste en place, signalé, quelle que soit sa date. Première migration (rien sous key)
+// (couche, copie de travail ou mise de côté : hasData ; ou des sauvegardes) n'est jamais renommé :
+// un ancien nom qui a encore des sauvegardes reste en place, signalé, quelle que soit sa date ; un
+// ancien nom sans sauvegarde n'y apporte que .images, .work, états et copies de secours, ses
+// éléments porteurs de sauvegardes restent en place, signalés. Première migration (rien sous key)
 // avec plusieurs anciens noms qui ont des sauvegardes : celui dont la sauvegarde est la plus récente
 // va sous key, les autres restent en place, signalés. Chaque étape est idempotente : une migration
 // interrompue s'achève au prochain appel.
@@ -265,7 +267,7 @@ func (s *Syncer) migrateTo(key, system string) []string {
 		return nil
 	}
 	_, keyHas := s.newestOf(key)
-	keyInUse := keyHas || isDirPath(filepath.Join(s.env.SavesDir, key))
+	keyInUse := keyHas || s.hasData(key)
 	winner := ""
 	var best int64
 	var withSaves []string
@@ -280,7 +282,7 @@ func (s *Syncer) migrateTo(key, system string) []string {
 	var notes []string
 	// Le gagnant d'abord : un ancien nom sans sauvegarde ne lui prend pas la place.
 	if winner != "" {
-		notes = append(notes, s.moveContext(winner, key)...)
+		notes = append(notes, s.moveContext(winner, key, false)...)
 	}
 	for _, c := range cands {
 		switch {
@@ -290,19 +292,40 @@ func (s *Syncer) migrateTo(key, system string) []string {
 		case slices.Contains(withSaves, c):
 			notes = append(notes, fmt.Sprintf("doublon laissé : saves/%s (plus ancien que %s)", c, key))
 		default:
-			notes = append(notes, s.moveContext(c, key)...)
+			// Un élément porteur de sauvegardes ne rejoint pas un contexte qui en a déjà un : il
+			// pourrait masquer le sien (UsersDir préfère la couche).
+			notes = append(notes, s.moveContext(c, key, s.hasData(key))...)
 		}
 	}
 	return notes
 }
 
+// hasData : le contexte name a un élément porteur de sauvegardes (couche saves/<nom>, copie de
+// travail ou mise de côté non vides ; la couche compte dès qu'elle existe).
+func (s *Syncer) hasData(name string) bool {
+	if isDirPath(filepath.Join(s.env.SavesDir, name)) {
+		return true
+	}
+	for _, m := range s.contextMoves(name, name) {
+		if m.data && exists(m.src) && !isEmptyDir(m.src) {
+			return true
+		}
+	}
+	return false
+}
+
 // moveContext : renomme les éléments du contexte from vers to. Source absente : rien ; cible déjà
-// là : la source reste (dossier vide : retiré) et c'est signalé. Rien n'est écrasé ni effacé.
-func (s *Syncer) moveContext(from, to string) []string {
+// là : la source reste (dossier vide : retiré) et c'est signalé. keepData : les éléments porteurs de
+// sauvegardes restent en place, signalés. Rien n'est écrasé ni effacé.
+func (s *Syncer) moveContext(from, to string, keepData bool) []string {
 	var notes []string
 	moved := false
 	for _, m := range s.contextMoves(from, to) {
 		if !exists(m.src) {
+			continue
+		}
+		if keepData && m.data {
+			notes = append(notes, fmt.Sprintf("laissé : %s (%s déjà en place)", s.shown(m.src), to))
 			continue
 		}
 		if exists(m.dst) {

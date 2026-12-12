@@ -273,6 +273,39 @@ func TestContextKeyKeepsKeyInUse(t *testing.T) {
 	}
 }
 
+// TestContextKeySavelessKeepsDataOutOfKey : la clé n'existe que comme copie de travail (mode copy)
+// avec des sauvegardes ; un ancien nom sans sauvegarde a une couche saves/<ancien>. La couche ne
+// passe pas sous la clé (elle masquerait la copie) ; seuls .images et l'état suivent.
+func TestContextKeySavelessKeepsDataOutOfKey(t *testing.T) {
+	s := testSyncer(t)
+	saves, cache := s.env.SavesDir, s.env.CacheDir
+	gkPut(t, cache, "wine/splitfiction/.wsquashfs_cache", "sig")
+	syncTestPut(t, filepath.Join(cache, "wine", "splitfiction", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav"), "copie", time.Unix(100, 0))
+	gkPut(t, saves, "Split Fiction/pfx/drive_c/users/steamuser/AppData/Local/Temp/x.tmp", "tmp")
+	gkPut(t, saves, ".images/Split Fiction", "a")
+	gkPut(t, saves, ".sync/m/Split Fiction.json", `{"fingerprint":"abc"}`)
+
+	key, notes := s.ContextKey("Split Fiction", "win", "")
+	if key != "splitfiction" {
+		t.Fatalf("clé %q", key)
+	}
+	if got, want := s.UsersDir(key), filepath.Join(cache, "wine", "splitfiction", "drive_c", "users"); got != want {
+		t.Errorf("UsersDir = %q, attendu %q", got, want)
+	}
+	if _, ok := s.newestOf(key); !ok {
+		t.Error("sauvegardes de la clé masquées")
+	}
+	if gkExists(filepath.Join(saves, "splitfiction")) || !gkExists(filepath.Join(saves, "Split Fiction", "pfx")) {
+		t.Error("couche de l'ancien nom passée sous la clé")
+	}
+	if !gkExists(filepath.Join(saves, ".images", "splitfiction")) || !gkExists(filepath.Join(saves, ".sync", "m", "splitfiction.json")) {
+		t.Error(".images ou état non migré")
+	}
+	if !gkHasNote(notes, "laissé : saves/Split Fiction", "splitfiction") {
+		t.Errorf("notes %q : couche laissée non signalée", notes)
+	}
+}
+
 func TestKeyOfReceivedNames(t *testing.T) {
 	s := testSyncer(t)
 	if got := s.KeyOf("Split Fiction"); got != "splitfiction" {
