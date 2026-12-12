@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/CalebQ42/squashfs/low/directory"
 	"github.com/CalebQ42/squashfs/low/inode"
@@ -566,4 +567,41 @@ func ReadFile(image, name string) ([]byte, error) {
 		out = append(out, b[:want]...)
 	}
 	return out, nil
+}
+
+// Walk : parcourt l'arborescence de l'image sans la monter, dossier par dossier, entrées triées
+// par nom. fn reçoit le chemin relatif à la racine et vrai pour un dossier ; pour un dossier, faux
+// l'empêche d'y descendre. Toute erreur de lecture arrête le parcours.
+func Walk(image string, fn func(path string, dir bool) bool) error {
+	s, err := openSquashImage(image, -1, -1)
+	if errors.Is(err, fs.ErrNotExist) {
+		return errors.New("image introuvable : " + image)
+	}
+	if err != nil {
+		return err
+	}
+	defer s.file.Close()
+	var walk func(in inode.Inode, prefix string) error
+	walk = func(in inode.Inode, prefix string) error {
+		entries, err := s.readDir(in)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			p := prefix + e.Name
+			dir := sqTypeMode(e.InodeType) == syscall.S_IFDIR
+			if !fn(p, dir) || !dir {
+				continue
+			}
+			sub, err := s.inodeAt(e.BlockStart, e.Offset)
+			if err != nil {
+				return err
+			}
+			if err := walk(sub, p+"/"); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return walk(s.rdr.Root.Inode, "")
 }

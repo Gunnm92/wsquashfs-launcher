@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -35,5 +36,32 @@ func TestReadFile(t *testing.T) {
 	_ = os.WriteFile(bad, []byte("pas une image"), 0o644)
 	if _, err := ReadFile(bad, "system.reg"); err == nil || errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("image illisible : %v", err)
+	}
+}
+
+func TestWalk(t *testing.T) {
+	sq := sqTestImage(t, "gzip", func(dir string) {
+		_ = os.MkdirAll(filepath.Join(dir, "a", "b"), 0o755)
+		_ = os.MkdirAll(filepath.Join(dir, "skip", "deep"), 0o755)
+		_ = os.WriteFile(filepath.Join(dir, "racine"), nil, 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "a", "b", "f"), nil, 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "skip", "deep", "g"), nil, 0o644)
+	})
+	var got []string
+	err := Walk(sq.file.Name(), func(p string, dir bool) bool {
+		if dir {
+			p += "/"
+		}
+		got = append(got, p)
+		return p != "skip/"
+	})
+	want := "a/ a/b/ a/b/f racine skip/"
+	if err != nil || strings.Join(got, " ") != want {
+		t.Errorf("Walk = %q, %v ; attendu %q", strings.Join(got, " "), err, want)
+	}
+	bad := filepath.Join(t.TempDir(), "bad")
+	_ = os.WriteFile(bad, []byte("pas une image"), 0o644)
+	if err := Walk(bad, func(string, bool) bool { return true }); err == nil {
+		t.Errorf("image illisible : pas d'erreur")
 	}
 }
