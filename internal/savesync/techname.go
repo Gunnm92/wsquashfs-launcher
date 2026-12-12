@@ -30,7 +30,7 @@ func techCore(name string) string {
 	var keep strings.Builder
 	for _, r := range norm.NFC.String(b.String()) {
 		if unicode.IsLetter(r) || unicode.Is(unicode.Nd, r) {
-			keep.WriteRune(r)
+			keep.WriteRune(unicode.ToLower(r))
 		}
 	}
 	b = keep

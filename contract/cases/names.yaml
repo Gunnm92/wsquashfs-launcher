@@ -90,7 +90,11 @@ dossier_paths:
 # Nom technique d'un jeu (règle commune, clé de tout contexte par jeu) : passages (...) et [...]
 # retirés, minuscules, NFKD sans accents, seules les lettres et chiffres restent ; vide -> "jeu" + 8
 # premiers hex du SHA-256 du nom donné. Système "" ou "win" : sans préfixe, sinon le nom technique du
-# système est collé devant. Idempotent : TechName(key, "") == key.
+# système est collé devant. Étapes exactes : 1) retirer les passages avec la regex `\([^)]*\)|\[[^\]]*\]`
+# (sans imbrication) ; 2) minuscules caractère par caractère (ß reste ß, pas de casefold) ; 3) NFKD ;
+# 4) retirer les marques de catégorie Mn, SAUF U+3099 et U+309A (voisement du kana : ゼ = セ + U+3099) ;
+# 5) NFC (recompose le kana) ; 6) ne garder que les lettres (L*) et chiffres Nd, en minuscules (une
+# dernière passe, pour que la sortie n'ait jamais de majuscule) ; 7) vide -> "jeu" + hex. Idempotent : TechName(key, "") == key.
 tech:
   - {name: "Split Fiction", system: "win", key: "splitfiction"}
   - {name: "split-fiction", system: "", key: "splitfiction"}
@@ -104,3 +108,5 @@ tech:
   - {name: "Jeu", system: "type-x2", key: "typex2jeu"}
   - {name: "(2025)", system: "win", key: "jeu6112ecee"}
   - {name: "splitfiction", system: "win", key: "splitfiction"}
+  - {name: "ℌalo", system: "win", key: "halo"}
+  - {name: "がっこう", system: "win", key: "がっこう"}
