@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"wsquashfs-launcher/internal/savesync"
 	"wsquashfs-launcher/internal/ui"
@@ -54,15 +55,34 @@ func shownNames(keys []string) []string {
 	return out
 }
 
-// imageKey : clé du contexte d'une image sans le résoudre (lecture seule, aucun verrou) : celle dont
-// .images/<clé> mémorise ce chemin, sinon son nom technique.
+// imageKey : clé du contexte d'une image sans le résoudre (lecture seule, aucun verrou) : parmi les
+// .images/<nom> qui mémorisent ce chemin, une clé vivante (fichier d'identité, sinon nom déjà
+// technique) plutôt qu'un doublon laissé à l'ancien nom, puis le plus récent ; sinon son nom
+// technique.
 func imageKey(img string) string {
 	img = strings.TrimSuffix(img, "/")
-	entries, _ := os.ReadDir(filepath.Join(conf.savesDir, ".images"))
+	dir := filepath.Join(conf.savesDir, ".images")
+	entries, _ := os.ReadDir(dir)
+	ks := keySyncer()
+	best, bestRank := "", -1
+	var bestTime time.Time
 	for _, e := range entries {
-		if e.Type().IsRegular() && recordedImage(e.Name()) == img {
-			return e.Name()
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() || recordedImage(e.Name()) != img {
+			continue
 		}
+		k, rank := e.Name(), 0
+		if _, ok := ks.LoadIdentity(k); ok {
+			rank = 2
+		} else if savesync.TechName(k, "") == k {
+			rank = 1
+		}
+		if rank > bestRank || (rank == bestRank && info.ModTime().After(bestTime)) {
+			best, bestRank, bestTime = k, rank, info.ModTime()
+		}
+	}
+	if best != "" {
+		return best
 	}
 	return savesync.TechName(savesync.GameNameOf(img), gameSystem(img))
 }

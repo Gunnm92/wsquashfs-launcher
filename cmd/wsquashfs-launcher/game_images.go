@@ -110,7 +110,7 @@ func romsIndex(recorded string) imagesIndex {
 					if idx.exact[n] == "" {
 						idx.exact[n] = full
 					}
-					if k := savesync.TechName(n, sys.Name()); idx.key[k] == "" {
+					if k := savesync.TechName(n, gameSystem(full)); idx.key[k] == "" { // même règle qu'au lancement
 						idx.key[k] = full
 					}
 					idx.loose[looseGameName(n)] = append(idx.loose[looseGameName(n)], full)

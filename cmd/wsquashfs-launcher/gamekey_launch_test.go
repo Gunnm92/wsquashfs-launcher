@@ -8,8 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
+	"wsquashfs-launcher/internal/agent"
 	"wsquashfs-launcher/internal/savesync"
 )
 
@@ -278,5 +281,83 @@ func TestLockIdleGameByKey(t *testing.T) {
 	}
 	if _, ok := lockIdleGame("split-fiction"); ok {
 		t.Errorf("deux verrous pour le même contexte")
+	}
+}
+
+// imageKey : deux .images mémorisent la même image (doublon laissé à l'ancien nom) : la clé vivante.
+func TestImageKeyPrefersLiveContext(t *testing.T) {
+	keepState(t)
+	isolateSaves(t)
+	img := filepath.Join(t.TempDir(), "roms", "win", "Split Fiction.wsquashfs")
+	writeTree(t, filepath.Join(conf.savesDir, ".images"), map[string]string{
+		"Split Fiction": img + "\n", // writeTree date les fichiers dans l'ordre : l'un ou l'autre plus récent
+		"splitfiction":  img + "\n",
+	})
+	for _, newer := range []string{"Split Fiction", "splitfiction"} {
+		now := time.Now()
+		if err := os.Chtimes(filepath.Join(conf.savesDir, ".images", newer), now, now); err != nil {
+			t.Fatal(err)
+		}
+		if got := imageKey(img); got != "splitfiction" {
+			t.Errorf("plus récent %q : imageKey = %q ; attendu splitfiction", newer, got)
+		}
+	}
+	// Clé rattachée par le numéro (pas le nom technique de l'image) : son identité la désigne.
+	if err := syncer().SaveIdentity("splitfiction", savesync.Identity{Name: "Split Fiction"}); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(filepath.Dir(img), "Split Fiction Deluxe.wsquashfs")
+	writeTree(t, filepath.Join(conf.savesDir, ".images"), map[string]string{"Split Fiction Deluxe": other + "\n"})
+	if err := os.WriteFile(filepath.Join(conf.savesDir, ".images", "splitfiction"), []byte(other+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := imageKey(other); got != "splitfiction" {
+		t.Errorf("clé par identité : imageKey = %q ; attendu splitfiction", got)
+	}
+}
+
+// Un dossier à l'ancien nom monté (lancé par un lanceur d'avant la mise à jour) reste occupé.
+func TestLockIdleGameChecksGivenName(t *testing.T) {
+	keepState(t)
+	isolateSaves(t)
+	launch.lockedGame = ""
+	_ = os.MkdirAll(filepath.Join(conf.cacheDir, "locks"), 0o755)
+	f, err := os.Create(lockPath("Split Fiction")) // verrou d'un ancien lanceur, au nom exact
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	if lock, ok := lockIdleGame("Split Fiction"); ok {
+		if lock != nil {
+			lock.Close()
+		}
+		t.Errorf("jeu en cours sous son ancien nom vu comme arrêté")
+	}
+}
+
+// Index des roms : préfixe du système seulement sous un dossier roms/, comme au lancement.
+func TestRomsIndexPrefixOnlyUnderRoms(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	keepState(t)
+	isolateSaves(t)
+	romsIndexDone = nil
+	t.Cleanup(func() { romsIndexDone = nil })
+	jeux := filepath.Join(home, "Jeux")
+	roms := filepath.Join(home, "roms")
+	writeTree(t, jeux, map[string]string{"segaalls/Blade Strangers.wsquashfs": "hsqs"})
+	writeTree(t, roms, map[string]string{"type-x2/Chase.wsquashfs": "hsqs"})
+	if err := agentSrv().SaveConfig(agent.Config{Port: 8790, Roms: []string{jeux, roms}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := gameImage("bladestrangers"); got != filepath.Join(jeux, "segaalls", "Blade Strangers.wsquashfs") {
+		t.Errorf("hors roms/ : gameImage = %q", got)
+	}
+	if got := gameImage("typex2chase"); got != filepath.Join(roms, "type-x2", "Chase.wsquashfs") {
+		t.Errorf("sous roms/ : gameImage = %q", got)
 	}
 }

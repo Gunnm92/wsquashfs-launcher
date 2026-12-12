@@ -514,10 +514,15 @@ func acquireGameLock() bool {
 // répond « déjà lancé ») au lieu de monter un overlay sur des fichiers en
 // cours de suppression. Faux si le jeu tourne, est monté, ou est verrouillé.
 // Le verrou (nil si le fichier ne peut pas être créé) se rend par Close. Pris sous la clé du jeu
-// (gameKey), comme celui du lancement, quel que soit le nom donné.
-func lockIdleGame(name string) (*os.File, bool) {
-	name = gameKey(name) // même verrou pour tous les noms d'un contexte (synchro, agent, commandes)
-	if savesBusy(name) {
+// (gameKey), comme celui du lancement, quel que soit le nom donné. Le nom donné est aussi contrôlé :
+// un dossier à l'ancien nom (doublon laissé en place, jeu lancé par un lanceur d'avant la clé) peut
+// être monté ou en cours sous ce nom-là.
+func lockIdleGame(raw string) (*os.File, bool) {
+	name := gameKey(raw) // même verrou pour tous les noms d'un contexte (synchro, agent, commandes)
+	busy := func() bool {
+		return savesBusy(name) || (raw != name && savesBusy(raw))
+	}
+	if busy() {
 		return nil, false
 	}
 	_ = os.MkdirAll(filepath.Join(conf.cacheDir, "locks"), 0o755)
@@ -530,8 +535,9 @@ func lockIdleGame(name string) (*os.File, bool) {
 		f.Close()
 		return nil, false
 	}
-	// Lancé entre le contrôle et la prise du verrou.
-	if gameInUse(name) || isMountPoint(filepath.Join(conf.cacheDir, "wine", name)) {
+	// Lancé entre le contrôle et la prise du verrou (pas gameLocked(name) : ce verrou-là est le nôtre).
+	inUse := func(n string) bool { return gameInUse(n) || isMountPoint(filepath.Join(conf.cacheDir, "wine", n)) }
+	if inUse(name) || (raw != name && savesBusy(raw)) {
 		f.Close()
 		return nil, false
 	}
