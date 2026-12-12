@@ -37,7 +37,7 @@ func agentListening(port int) bool {
 // L'inscription suit l'écoute : sans elle, « --agent status » verrait une socket sans processus.
 func waitAgentUp(port, pid int, d time.Duration) bool {
 	for deadline := time.Now().Add(d); ; time.Sleep(100 * time.Millisecond) {
-		if got, ok := runningAgentPid(); ok && got == pid && agentListening(port) {
+		if got, ok := runningAgentPid(); ok && (pid == 0 || got == pid) && agentListening(port) {
 			return true
 		}
 		if time.Now().After(deadline) {
@@ -134,6 +134,9 @@ func (s *Server) start() int {
 		ui.StatusLine(ui.Skip, msg)
 		return 0
 	}
+	if serviceInstalled() {
+		return startService(cfg.Port)
+	}
 	before := agentLogSize()
 	pid, err := s.startDetached()
 	if err != nil {
@@ -179,6 +182,9 @@ func cmdAgentStatus() int {
 	} else {
 		ui.StatusLine(ui.Skip, fmt.Sprintf("Agent : non lancé (port %d fermé)", cfg.Port))
 	}
+	if isFile(agentServiceUnit()) {
+		ui.StatusLine(ui.Info, "Démarrage par systemd : actif (« wsquashfs-launcher --agent off » le retire)")
+	}
 	if isFile(agentSocketUnit()) {
 		ui.Note("Démarrage automatique par systemd d'une ancienne installation encore présent (port ouvert",
 			"à chaque session) : « wsquashfs-launcher --agent stop » le retire.")
@@ -210,6 +216,9 @@ const agentStopWait = 5 * time.Second
 // fichier est périmé et retiré). Rien à arrêter : code 0.
 func cmdAgentStop() int {
 	removeAgentUnits()
+	if serviceInstalled() && stopService() {
+		return 0
+	}
 	data, err := os.ReadFile(agentPidFile())
 	if err != nil {
 		ui.StatusLine(ui.Skip, "Agent : non lancé")
@@ -330,6 +339,12 @@ func (s *Server) stopGrace() time.Duration {
 // cours ont le délai de grâce pour finir (un remplacement de sauvegardes commencé va au bout) ;
 // passé ce délai (Env.StopGrace) elles sont coupées (un envoi encore en lecture : rien n'a été remplacé).
 func (s *Server) serve(logOn bool) int {
+	// Déjà en marche (lancé par l'icône ou à la main) : rien à faire, sans échec (le service systemd
+	// de --agent on ne le relance pas en boucle).
+	if pid, ok := runningAgentPid(); ok {
+		ui.Err(ui.Skip.Mark() + fmt.Sprintf(" agent déjà en marche (pid %d)", pid))
+		return 0
+	}
 	// Posé avant l'écoute et le fichier de PID : un signal ne sort plus sans arrêt propre
 	// (le lanceur appelle ce crochet au lieu de sortir : Env.SetInterrupt).
 	stop := make(chan struct{})

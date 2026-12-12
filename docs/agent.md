@@ -48,9 +48,23 @@ est retiré. Un code expiré, déjà utilisé ou faux : 401 (« relancer --pair 
   (pid, port, journal). L'arrêt (`--agent stop`, SIGTERM, Ctrl-C) est propre :
   le port se ferme tout de suite, les requêtes en cours ont 3 s pour finir,
   puis elles sont coupées (un envoi de sauvegardes coupé ne remplace rien). Le journal est `~/.local/state/wsquashfs/agent.log`.
-- **Rien ne le démarre tout seul** : pas de service ni de socket systemd, aucun
-  port ouvert en dehors de `--pair` (le temps de l'association) et d'un
-  `--agent` lancé à la main. `--pair` et `--agent` initialisent l'agent
+- **Rien ne le démarre tout seul sans l'avoir demandé** : aucun port ouvert en
+  dehors de `--pair` (le temps de l'association), d'un `--agent` lancé à la main
+  ou par l'icône (`--tray`, à l'ouverture d'une session de bureau), et du service
+  de `--agent on`.
+- `wsquashfs-launcher --agent on` : démarrage par un service systemd utilisateur
+  (`~/.config/systemd/user/wsquashfs-launcher-agent.service`, `--agent run log`,
+  relancé seulement après un plantage), à chaque démarrage de la machine, sans
+  session de bureau : pour le Steam Deck en Big Picture, où l'icône ne démarre
+  pas. C'est le même agent (TLS épinglé, jeton). Une fois le service installé,
+  `--agent` et `--agent stop` (donc aussi l'icône) passent par
+  `systemctl --user start|stop` au lieu de lancer ou d'arrêter l'agent eux-mêmes :
+  systemd reste seul maître du processus. Sans le service (machine sans systemd
+  utilisateur, ou service non demandé), rien ne change : l'icône lance l'agent
+  directement. `--agent on` refuse sans systemd utilisateur et n'écrit rien. Un
+  agent déjà en marche est gardé : le service sort sans erreur. `--agent stop`
+  l'arrête jusqu'au démarrage suivant ; `--agent off` retire le service ;
+  `--agent status` le signale. `--pair` et `--agent` initialisent l'agent
   (certificat ; les jetons n'existent que par machine associée) s'il ne l'est
   pas. Un agent sans machine associée tourne et refuse tout sauf `POST /v1/pair`.
   Les unités systemd des anciennes versions

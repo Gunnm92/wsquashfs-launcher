@@ -15,6 +15,7 @@
 //	--agent run [log]  premier plan : systemd (ExecStart) et débogage
 //	--agent stop       arrête l'agent lancé (fichier de PID)
 //	--agent status     en marche ou non, pid, port, journal
+//	--agent on | off   démarrage par un service systemd utilisateur (service.go)
 //	--pair             affiche le code wsq://… (à usage unique, délai court),
 //	                   attend l'association (POST /v1/pair) et se ferme ; sans
 //	                   agent en marche, sert un agent temporaire le temps de l'attente
@@ -376,17 +377,17 @@ func agentOwner() string {
 
 // agentCmd : sous-commande de --agent.
 type agentCmd struct {
-	mode  string // "start", "run", "stop", "status"
+	mode  string // "start", "run", "stop", "status", "on", "off"
 	logOn bool   // run : trace des requêtes
 }
 
-// parseAgentArgs : --agent [run [log] | stop | status] ; sans argument, lancement.
+// parseAgentArgs : --agent [run [log] | stop | status | on | off] ; sans argument, lancement.
 func parseAgentArgs(args []string) (agentCmd, error) {
 	if len(args) == 0 {
 		return agentCmd{mode: "start"}, nil
 	}
 	switch args[0] {
-	case "stop", "status":
+	case "stop", "status", "on", "off":
 		if len(args) > 1 {
 			return agentCmd{}, errors.New("--agent " + args[0] + " ne prend pas d'argument")
 		}
@@ -403,10 +404,10 @@ func parseAgentArgs(args []string) (agentCmd, error) {
 	case "log":
 		return agentCmd{}, errors.New("« --agent log » seul n'existe plus : utiliser « --agent run log » (premier plan, avec trace)")
 	}
-	return agentCmd{}, errors.New("option inconnue pour --agent : " + args[0] + " (--agent [run [log] | stop | status])")
+	return agentCmd{}, errors.New("option inconnue pour --agent : " + args[0] + " (--agent [run [log] | stop | status | on | off])")
 }
 
-// Run : --agent [run [log] | stop | status]. Sans argument, l'agent
+// Run : --agent [run [log] | stop | status | on | off]. Sans argument, l'agent
 // se lance en arrière-plan et la commande rend la main. Retourne le code de sortie.
 func (s *Server) Run(args []string) int {
 	c, err := parseAgentArgs(args)
@@ -419,6 +420,10 @@ func (s *Server) Run(args []string) int {
 		return cmdAgentStop()
 	case "status":
 		return cmdAgentStatus()
+	case "on":
+		return s.cmdAgentOn()
+	case "off":
+		return cmdAgentOff()
 	case "run":
 		return s.serve(c.logOn)
 	}

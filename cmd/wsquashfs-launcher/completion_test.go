@@ -58,7 +58,7 @@ func TestCompleteLine(t *testing.T) {
 		"wsquashfs-launcher --pair roms ":             "", // un dossier : noms de fichiers
 		"wsquashfs-launcher --setup r":                "roms",
 		"wsquashfs-launcher --setup roms ":            "", // un dossier : noms de fichiers
-		"wsquashfs-launcher --agent ":                 "run|status|stop",
+		"wsquashfs-launcher --agent ":                 "off|on|run|status|stop",
 		"wsquashfs-launcher --agent run ":             "log",
 		"wsquashfs-launcher --doctor ":                "json",
 		"wsquashfs-launcher --tray ":                  "off|on|stop",

@@ -15,22 +15,3 @@ Sur le Steam Deck **en mode Bureau** (KDE Plasma), un jeu lancé par le lanceur 
 Reproduire sur le Deck en mode Bureau, relever le journal du lancement, et comparer avec le même jeu en Big Picture.
 
 ---
-## TASK-029: Agent joignable en Big Picture sur le Steam Deck
-**Priority:** P3 | **Tags:** agent, steamdeck
-**Updated:** 2026-12-12 15:15
-
-En Big Picture, l'agent du Deck n'est pas joignable : le manager reçoit « Connection refused » sur le port 8790, alors que le Deck est bien sur le réseau. En mode Bureau, l'agent répond normalement, une à deux minutes après l'ouverture de la session.
-
-Constaté le 2026-12-12 : toujours injoignable après plusieurs minutes en Big Picture.
-
-Cause probable, à confirmer sur le Deck :
-- L'agent est démarré par l'icône de notification (`trayEnsureAgent`).
-- Cette icône n'est lancée qu'à l'ouverture d'une session de bureau, par `~/.config/autostart/wsquashfs-launcher-tray.desktop`.
-- En Big Picture, ni l'icône ni l'agent ne tournent. À vérifier sur le Deck (`ps`, journal tray.log / agent).
-
-Piste : démarrer l'agent par un service systemd **utilisateur**, facultatif et activé seulement sur le Deck.
-- Contrepartie : le port est ouvert dès le démarrage. L'installation l'évite aujourd'hui (`RemoveAgentUnits` retire les anciennes unités), donc l'activation doit rester un choix explicite, et `--setup` ne doit pas retirer cette unité facultative.
-- Il faut éviter d'avoir deux agents en même temps (icône et service) : voir `agentSrv().Running()`.
-- Le Deck est presque toujours hors ligne : quand il est injoignable, c'est reporté, jamais compté comme un échec.
-
----

@@ -151,7 +151,7 @@ func completeWords(args []string, cur string) []string {
 	case "--agent":
 		switch {
 		case len(rest) == 0:
-			return []string{"run", "status", "stop"}
+			return []string{"off", "on", "run", "status", "stop"}
 		case len(rest) == 1 && rest[0] == "run":
 			return []string{"log"}
 		}

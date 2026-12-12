@@ -577,6 +577,7 @@ wsquashfs-launcher --pair
 wsquashfs-launcher --sync wsq://…
 # Sur B, pour les synchros suivantes : l'agent tourne en arrière-plan
 wsquashfs-launcher --agent                   # --agent stop l'arrête, --agent status le montre
+wsquashfs-launcher --agent on                # Steam Deck : démarré par systemd, Big Picture compris (--agent off)
 
 # Ensuite, sur A : les jeux présents des deux côtés, avec chaque machine joignable
 wsquashfs-launcher --sync
