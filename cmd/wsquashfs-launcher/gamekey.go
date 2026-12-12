@@ -22,14 +22,9 @@ func keySyncer() *savesync.Syncer {
 }
 
 // gameKey : clé du contexte d'un nom reçu sans image (ligne de commande, agent, synchro) : une clé
-// existante, le nom d'affichage enregistré, sinon le nom technique (savesync.KeyOf).
+// existante, le nom d'affichage enregistré, sinon le nom technique (savesync.NameKey). C'est aussi
+// sous elle qu'un lancement verrouille et monte le jeu.
 func gameKey(name string) string {
-	return keySyncer().KeyOf(name)
-}
-
-// gameLockKey : clé sous laquelle un lancement verrouille et monte le jeu d'un nom (savesync.NameKey) :
-// un dossier laissé à l'ancien nom ne détourne ni le verrou, ni le démontage, ni l'état « en cours ».
-func gameLockKey(name string) string {
 	return keySyncer().NameKey(name)
 }
 
@@ -115,8 +110,8 @@ func setGamePaths() {
 }
 
 // resolveGameContext : rattache le jeu lancé à son contexte (savesync.ContextKey) : numéro Steam lu
-// dans l'image sans la monter (ou dans le dossier), anciens dossiers renommés vers la clé. Les notes
-// (renommages, doublons laissés, conflit de numéro) vont dans la sortie du lanceur, son journal. Une
+// dans l'image sans la monter (ou dans le dossier). Les notes (conflit de numéro) vont dans la sortie
+// du lanceur, son journal. Une
 // clé finale autre que la provisoire (rattachement par le numéro) : verrou repris sous elle, puis
 // tous les chemins recalculés, avant tout montage. Le verrou de la clé provisoire est tenu.
 func resolveGameContext() {

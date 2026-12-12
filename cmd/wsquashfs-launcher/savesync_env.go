@@ -37,17 +37,6 @@ func syncEnv() savesync.Env {
 		},
 		CertFingerprint: agentSrv().CertFingerprint,
 		AgentRoms:       func() []string { return agentSrv().LoadConfig().Roms },
-		ImageSystem:     romsImageSystem,
 		MaxBody:         syncMaxBody,
 	}
-}
-
-// romsImageSystem : système de l'image au nom exact name dans les dossiers roms/ (savesync.Env.ImageSystem) :
-// un ancien dossier jamais lancé ici n'est pas pris par l'autre version du jeu (PC ou arcade).
-func romsImageSystem(name string) (string, bool) {
-	p := romsIndex("").exact[name]
-	if p == "" {
-		return "", false
-	}
-	return gameSystem(p), true
 }

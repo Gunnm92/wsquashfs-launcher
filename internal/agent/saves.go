@@ -99,7 +99,7 @@ func (s *service) savesList(w http.ResponseWriter, r *http.Request) {
 // temporaire d'abord : l'empreinte et le profil partent dans les en-têtes, avant le corps, et le
 // jeu n'est verrouillé que le temps de l'écrire, pas celui de l'envoi (client lent ou mis en veille).
 func (s *service) savesGet(w http.ResponseWriter, r *http.Request) {
-	game := s.env.Syncer().KeyOf(r.URL.Query().Get("game"))
+	game := s.env.Syncer().NameKey(r.URL.Query().Get("game"))
 	t, err := s.env.Syncer().TargetOf(game)
 	if err != nil {
 		writeSyncTargetErr(w, err)
@@ -160,7 +160,7 @@ func (s *service) savesGet(w http.ResponseWriter, r *http.Request) {
 // L'archive est reçue en entier dans un fichier temporaire avant de verrouiller le jeu : un client lent
 // ou mis en veille n'empêche pas de le lancer. Jeu lancé entre-temps : 409, rien de remplacé.
 func (s *service) savesPut(w http.ResponseWriter, r *http.Request) {
-	game := s.env.Syncer().KeyOf(r.URL.Query().Get("game"))
+	game := s.env.Syncer().NameKey(r.URL.Query().Get("game"))
 	t, err := s.env.Syncer().TargetOf(game)
 	if errors.Is(err, savesync.ErrAbsent) && r.Header.Get(savesync.DirHeader) != "" {
 		// Dossier déclaré sur l'envoyeur, pas ici : déclaré avec son chemin (à partir de HOME), comme
@@ -269,7 +269,7 @@ func stateKeysOf(machine string) []string {
 // sécurité, et les archives d'effacement déjà présentes pour ce jeu sont supprimées (`dropped`), même
 // s'il n'y a plus de sauvegarde.
 func (s *service) savesDelete(w http.ResponseWriter, r *http.Request) {
-	game := s.env.Syncer().KeyOf(r.URL.Query().Get("game"))
+	game := s.env.Syncer().NameKey(r.URL.Query().Get("game"))
 	discard := r.URL.Query().Get("discard") == "1"
 	reply := func(archived string, removed int) {
 		body := map[string]any{"archived": archived, "removed": removed}
@@ -348,7 +348,7 @@ func (s *service) savesState(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "requête illisible")
 		return
 	}
-	game := s.env.Syncer().KeyOf(req.Game)
+	game := s.env.Syncer().NameKey(req.Game)
 	t, err := s.env.Syncer().TargetOf(game)
 	if err != nil {
 		writeSyncTargetErr(w, err)

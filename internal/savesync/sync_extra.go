@@ -591,7 +591,7 @@ func (s *Syncer) DropBackups(game string) (int, error) {
 	if s == nil || s.env.DropBackups == nil {
 		return 0, nil
 	}
-	return s.env.DropBackups(s.KeyOf(game))
+	return s.env.DropBackups(s.NameKey(game))
 }
 
 // archiveLocal : met de côté le dossier de la cible dans le dossier des backups.

@@ -33,7 +33,6 @@ type Env struct {
 	CertFingerprint func() (string, error)                            // empreinte du certificat de l'agent de cette machine
 	AgentRoms       func() []string                                   // dossiers roms/ de l'agent (noms des jeux Switch)
 	EdenRunning     func() bool                                       // Eden tourne-t-il ? Absent : détection dans /proc
-	ImageSystem     func(name string) (string, bool)                  // système de l'image de ce nom exact dans les roms/ ; absent : inconnu
 
 	MaxBody            int64         // taille maximale d'une archive reçue ; 0 : DefaultMaxBody
 	HeaderTimeout      time.Duration // attente des en-têtes d'une réponse ; 0 : 30 s

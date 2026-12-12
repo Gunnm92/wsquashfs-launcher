@@ -15,7 +15,7 @@ Le script détecte automatiquement les capacités de l'environnement et choisit 
 | **overlay** | overlay du noyau dans un namespace utilisateur si l'environnement le permet, sinon fuse-overlayfs ; image montée par le lanceur lui-même | Isolées dans `SAVES_DIR/<clé>` (prefix et couche du jeu) |
 | **copy** | image montée par le lanceur, ou unsquashfs sans FUSE | Prefix dans `SAVES_DIR/<clé>/pfx` ; dans la copie de travail si l'image contient le prefix |
 
-`<clé>` est le nom technique du jeu (minuscules et chiffres, sans accents ni ponctuation ni `(...)`/`[...]`, système préfixé hors Windows) : retoucher le nom de l'image ne change pas son dossier, et un ancien dossier est migré seul au lancement (rien n'est supprimé).
+`<clé>` est le nom technique du jeu (minuscules et chiffres, sans accents ni ponctuation ni `(...)`/`[...]`, système préfixé hors Windows) : retoucher le nom de l'image ne change pas son dossier.
 
 Le prefix Wine n'est jamais dans le dossier du jeu, comme sous Steam : une
 image (ou un dossier) qui ne contient que le jeu a son prefix à part, dans

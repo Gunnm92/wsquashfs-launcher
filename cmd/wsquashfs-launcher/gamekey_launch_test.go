@@ -80,7 +80,7 @@ func TestInitGamePathsUsesTechKey(t *testing.T) {
 	keepState(t)
 	isolateSaves(t)
 	img := gkImage(t, filepath.Join(t.TempDir(), "roms", "win", "split-fiction.wsquashfs"), map[string]string{"jeu.exe": "MZ"})
-	gkSave(t, "Split Fiction")
+	gkSave(t, "splitfiction")
 
 	launch.wsquashfsFile = img
 	initGamePaths()
@@ -100,16 +100,12 @@ func TestInitGamePathsUsesTechKey(t *testing.T) {
 		}
 	}
 
-	out, _ := capteUI(t)
 	resolveGameContext()
 	if launch.saveKey != "splitfiction" {
 		t.Fatalf("saveKey après rattachement = %q", launch.saveKey)
 	}
-	if !isDirPath(filepath.Join(sv, "pfx", "drive_c", "users")) || pathExists(filepath.Join(conf.savesDir, "Split Fiction")) {
-		t.Errorf("saves/Split Fiction non renommé en saves/splitfiction")
-	}
-	if !strings.Contains(out.String(), "Split Fiction → splitfiction") {
-		t.Errorf("renommage non affiché :\n%s", out.String())
+	if !isDirPath(filepath.Join(sv, "pfx", "drive_c", "users")) {
+		t.Errorf("sauvegardes de saves/splitfiction perdues")
 	}
 	id, ok := syncer().LoadIdentity("splitfiction")
 	if !ok || id.Name != "split-fiction" || id.System != "win" {
@@ -117,19 +113,22 @@ func TestInitGamePathsUsesTechKey(t *testing.T) {
 	}
 }
 
-// Les notes de ContextKey (doublon laissé) sont affichées par le lanceur.
+// Les notes de ContextKey (conflit de numéro Steam) sont affichées par le lanceur.
 func TestResolveGameContextShowsNotes(t *testing.T) {
 	keepState(t)
 	isolateSaves(t)
-	img := gkImage(t, filepath.Join(t.TempDir(), "roms", "win", "Split Fiction.wsquashfs"), map[string]string{"jeu.exe": "MZ"})
+	img := gkImage(t, filepath.Join(t.TempDir(), "roms", "win", "Split Fiction.wsquashfs"),
+		map[string]string{"jeu.exe": "MZ", "steam_appid.txt": "2"})
 	gkSave(t, "splitfiction")
-	gkSave(t, "split-fiction")
+	if err := syncer().SaveIdentity("splitfiction", savesync.Identity{Name: "Split Fiction", AppID: "1"}); err != nil {
+		t.Fatal(err)
+	}
 	launch.wsquashfsFile = img
 	initGamePaths()
 	out, _ := capteUI(t)
 	resolveGameContext()
-	if !strings.Contains(out.String(), "doublon laissé : saves/split-fiction") {
-		t.Errorf("doublon non signalé :\n%s", out.String())
+	if launch.saveKey != "splitfiction2" || !strings.Contains(out.String(), "nouveau contexte splitfiction2") {
+		t.Errorf("clé %q, conflit non signalé :\n%s", launch.saveKey, out.String())
 	}
 }
 

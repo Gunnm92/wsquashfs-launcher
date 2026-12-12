@@ -31,7 +31,7 @@ func savesGameDir(key string) string { return filepath.Join(conf.savesDir, key, 
 
 // initGamePaths : nom du jeu (celui du fichier), clé provisoire de son contexte (nom technique,
 // préfixé du système hors win), surcharge et chemins de ses montages et sauvegardes sous cette clé.
-// resolveGameContext, sous le verrou, fixe la clé finale (numéro Steam, migration).
+// resolveGameContext, sous le verrou, fixe la clé finale (numéro Steam).
 func initGamePaths() {
 	launch.gameName = savesync.GameNameOf(launch.wsquashfsFile)
 	launch.saveKey = savesync.TechName(launch.gameName, gameSystem(launch.wsquashfsFile))
@@ -514,11 +514,11 @@ func acquireGameLock() bool {
 // répond « déjà lancé ») au lieu de monter un overlay sur des fichiers en
 // cours de suppression. Faux si le jeu tourne, est monté, ou est verrouillé.
 // Le verrou (nil si le fichier ne peut pas être créé) se rend par Close. Pris sous la clé du jeu
-// (gameLockKey), comme celui du lancement, quel que soit le nom donné. Le nom donné est aussi contrôlé :
+// (gameKey), comme celui du lancement, quel que soit le nom donné. Le nom donné est aussi contrôlé :
 // un dossier à l'ancien nom (doublon laissé en place, jeu lancé par un lanceur d'avant la clé) peut
 // être monté ou en cours sous ce nom-là.
 func lockIdleGame(raw string) (*os.File, bool) {
-	name := gameLockKey(raw) // même verrou pour tous les noms d'un contexte (synchro, agent, commandes)
+	name := gameKey(raw) // même verrou pour tous les noms d'un contexte (synchro, agent, commandes)
 	busy := func() bool {
 		return savesBusy(name) || (raw != name && savesBusy(raw))
 	}
