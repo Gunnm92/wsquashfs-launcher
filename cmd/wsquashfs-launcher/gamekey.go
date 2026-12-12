@@ -36,11 +36,7 @@ func gameLockKey(name string) string {
 // gameSystem : système d'une image ou d'un dossier de jeu, d'après roms/<système>/ ; "" hors d'un
 // dossier roms/ (aucun préfixe, comme win).
 func gameSystem(p string) string {
-	dir := filepath.Dir(strings.TrimSuffix(p, "/"))
-	if filepath.Base(filepath.Dir(dir)) != "roms" {
-		return ""
-	}
-	return filepath.Base(dir)
+	return savesync.SystemOf(p)
 }
 
 // shownName : nom d'affichage d'une clé (dernier nom d'image vu), la clé à défaut. Jamais la clé

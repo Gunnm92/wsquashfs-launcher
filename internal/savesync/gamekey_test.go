@@ -350,3 +350,79 @@ func TestKeyOfServesOldFolder(t *testing.T) {
 		}
 	}
 }
+
+// gkSaveOf : contenu de la sauvegarde posée par gkPutSave dans saves/<dir> ("" si absente).
+func gkSaveOf(s *Syncer, dir string) string {
+	data, _ := os.ReadFile(filepath.Join(s.env.SavesDir, dir, "pfx", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav"))
+	return string(data)
+}
+
+// TestContextKeyArcadeAndPCStaySeparate : la version PC (roms/win) et la version arcade
+// (roms/segaalls, « (APM3) ») du même jeu ont le même nom technique sans préfixe ; un ancien dossier
+// dont le système est connu (.images) et différent n'est jamais pris par l'autre version, dans un
+// sens comme dans l'autre, même s'il est le plus récent.
+func TestContextKeyArcadeAndPCStaySeparate(t *testing.T) {
+	s := testSyncer(t)
+	saves := s.env.SavesDir
+	gkPutSave(t, s, "Blade Strangers", 100)
+	gkPutSave(t, s, "Blade Strangers (APM3)", 200)
+	gkPut(t, saves, ".images/Blade Strangers", "/roms/win/Blade Strangers.wsquashfs")
+	gkPut(t, saves, ".images/Blade Strangers (APM3)", "/roms/segaalls/Blade Strangers (APM3).wsquashfs")
+
+	if key, notes := s.ContextKey("Blade Strangers", "win", ""); key != "bladestrangers" || gkSaveOf(s, key) != "Blade Strangers" {
+		t.Fatalf("PC : clé %q, contenu %q (notes %q)", key, gkSaveOf(s, key), notes)
+	}
+	if gkSaveOf(s, "Blade Strangers (APM3)") != "Blade Strangers (APM3)" {
+		t.Fatal("dossier arcade pris par la version PC")
+	}
+	key, notes := s.ContextKey("Blade Strangers (APM3)", "segaalls", "")
+	if key != "segaallsbladestrangers" || gkSaveOf(s, key) != "Blade Strangers (APM3)" {
+		t.Fatalf("arcade : clé %q, contenu %q (notes %q)", key, gkSaveOf(s, key), notes)
+	}
+	if gkSaveOf(s, "bladestrangers") != "Blade Strangers" {
+		t.Errorf("contexte PC déplacé par la version arcade (notes %q)", notes)
+	}
+}
+
+// TestContextKeyArcadeSparesPCKey : seul le contexte PC déjà migré existe (saves/bladestrangers, son
+// identité win) ; le premier lancement de la version arcade n'y touche pas.
+func TestContextKeyArcadeSparesPCKey(t *testing.T) {
+	s := testSyncer(t)
+	gkPutSave(t, s, "bladestrangers", 100)
+	if err := s.SaveIdentity("bladestrangers", Identity{Name: "Blade Strangers", System: "win"}); err != nil {
+		t.Fatal(err)
+	}
+	key, notes := s.ContextKey("Blade Strangers (APM3)", "segaalls", "")
+	if key != "segaallsbladestrangers" {
+		t.Fatalf("clé %q", key)
+	}
+	if gkSaveOf(s, "bladestrangers") != "bladestrangers" || gkExists(filepath.Join(s.env.SavesDir, key)) {
+		t.Errorf("contexte PC déplacé vers %s (notes %q)", key, notes)
+	}
+}
+
+// TestContextKeySystemFromRoms : rien de mémorisé (.images absent) : le système d'un ancien nom vient
+// de l'image de ce nom exact dans les roms (Env.ImageSystem).
+func TestContextKeySystemFromRoms(t *testing.T) {
+	s := testSyncer(t)
+	s.env.ImageSystem = func(name string) (string, bool) {
+		switch name {
+		case "Blade Strangers":
+			return "win", true
+		case "Blade Strangers (APM3)":
+			return "segaalls", true
+		}
+		return "", false
+	}
+	gkPutSave(t, s, "Blade Strangers", 100)
+	gkPutSave(t, s, "Blade Strangers (APM3)", 200)
+	if key, notes := s.ContextKey("Blade Strangers", "", ""); gkSaveOf(s, key) != "Blade Strangers" {
+		t.Fatalf("PC : clé %q, contenu %q (notes %q)", key, gkSaveOf(s, key), notes)
+	}
+	if key, notes := s.ContextKey("Blade Strangers (APM3)", "segaalls", ""); gkSaveOf(s, key) != "Blade Strangers (APM3)" {
+		t.Fatalf("arcade : clé %q, contenu %q (notes %q)", key, gkSaveOf(s, key), notes)
+	}
+	if gkSaveOf(s, "bladestrangers") != "Blade Strangers" {
+		t.Error("contexte PC déplacé par la version arcade")
+	}
+}

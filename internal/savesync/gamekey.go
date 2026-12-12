@@ -225,7 +225,8 @@ func (s *Syncer) contextMoves(from, to string) []ctxMove {
 }
 
 // oldNames : noms à l'ancienne (dossiers, .images, .work, copies de travail, mises de côté, états,
-// copies de secours) dont le nom technique est key, triés, key exclue.
+// copies de secours) dont le nom technique est key, triés, key exclue, ainsi que tout nom qui est le
+// contexte d'un autre jeu (otherGame : sa propre identité, ou un autre système).
 func (s *Syncer) oldNames(key, system string) []string {
 	sv := s.env.SavesDir
 	names := visibleDirs(sv)
@@ -257,13 +258,51 @@ func (s *Syncer) oldNames(key, system string) []string {
 	var out []string
 	for _, n := range names {
 		if n == key || !ValidGame(n) || strings.HasPrefix(n, syncDirPrefix) || strings.HasPrefix(n, syncSwitchPrefix) ||
-			(TechName(n, system) != key && TechName(n, "") != key) || slices.Contains(out, n) {
+			(TechName(n, system) != key && TechName(n, "") != key) || slices.Contains(out, n) || s.otherGame(n, system) {
 			continue
 		}
 		out = append(out, n)
 	}
 	slices.Sort(out)
 	return out
+}
+
+// otherGame : le nom n est le contexte d'un autre jeu, jamais un ancien nom de celui de système
+// system : il a déjà sa propre identité, ou son système connu (image mémorisée .images/<n>, sinon
+// l'image de ce nom exact dans les roms/) n'est pas system. La version PC et la version arcade d'un
+// même jeu ont le même nom technique sans préfixe : sans ce contrôle, l'une prendrait l'autre.
+func (s *Syncer) otherGame(n, system string) bool {
+	if _, ok := s.LoadIdentity(n); ok {
+		return true
+	}
+	other, known := "", false
+	if data, err := os.ReadFile(filepath.Join(s.env.SavesDir, ".images", n)); err == nil {
+		if p := strings.TrimRight(string(data), "\n"); filepath.IsAbs(p) {
+			other, known = SystemOf(p), true
+		}
+	}
+	if !known && s.env.ImageSystem != nil {
+		other, known = s.env.ImageSystem(n)
+	}
+	return known && plainSystem(other) != plainSystem(system)
+}
+
+// SystemOf : système d'une image ou d'un dossier de jeu, d'après roms/<système>/ ; "" hors d'un
+// dossier roms/ (aucun préfixe, comme win).
+func SystemOf(p string) string {
+	dir := filepath.Dir(strings.TrimSuffix(p, "/"))
+	if filepath.Base(filepath.Dir(dir)) != "roms" {
+		return ""
+	}
+	return filepath.Base(dir)
+}
+
+// plainSystem : préfixe que le système donne à la clé (TechName) : "" pour win ou aucun.
+func plainSystem(system string) string {
+	if system == "" || system == "win" {
+		return ""
+	}
+	return techCore(system)
 }
 
 // newestOf : date de la sauvegarde la plus récente du contexte name ; faux sans sauvegarde.
