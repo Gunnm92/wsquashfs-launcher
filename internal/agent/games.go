@@ -706,6 +706,16 @@ func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "type inattendu : "+oldName)
 		return
 	}
+	// Copie non installée sous from, et contexte de la clé de from porté par une copie installée sous un
+	// autre nom : rien à renommer ici, le contexte n'est pas touché (renommé par la copie elle-même).
+	if !installed {
+		if id, ok := sy.LoadIdentity(sy.NameKey(req.From)); ok && id.Name != req.From {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"renamed": false, "moved": false, "from_key": sy.NameKey(req.From), "to_key": sy.NameKey(req.From),
+			})
+			return
+		}
+	}
 	partSuffix := ""
 	if !req.Folder {
 		partSuffix = ".part"

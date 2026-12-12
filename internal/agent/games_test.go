@@ -722,6 +722,34 @@ func TestGamesRenameNotInstalled(t *testing.T) {
 	}
 }
 
+// TestGamesRenameNotInstalledOtherNameKeepsContext : la copie installée sous un autre nom (même clé)
+// possède le contexte : renommer un nom non installé ne le déplace pas, réponse 200 sans renommage.
+func TestGamesRenameNotInstalledOtherNameKeepsContext(t *testing.T) {
+	g, _, saves := renameRig(t)
+	sy := savesync.New(savesync.Env{SavesDir: saves})
+	key := sy.NameKey("Jeu (v1.0)")
+	if err := sy.SaveIdentity(key, savesync.Identity{Name: "Jeu (v1.1)"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(saves, key, "pfx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, "Jeu (v1.0)", "Jeu (v2)", false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("renommage sans copie : %d %s", rec.Code, rec.Body.String())
+	}
+	v := decodeGames(t, rec)
+	if v["renamed"] != false || v["moved"] != false || v["from_key"] != key || v["to_key"] != key {
+		t.Errorf("réponse : %v", v)
+	}
+	if _, err := os.Stat(filepath.Join(saves, key, "pfx")); err != nil {
+		t.Errorf("contexte de l'autre copie déplacé : %v", err)
+	}
+	if id, ok := sy.LoadIdentity(key); !ok || id.Name != "Jeu (v1.1)" {
+		t.Errorf("identité de l'autre copie modifiée : %+v %v", id, ok)
+	}
+}
+
 // TestGamesRenameTargetExists : une image déjà installée sous le nouveau nom : 409, rien ne bouge.
 func TestGamesRenameTargetExists(t *testing.T) {
 	g, dir, _ := renameRig(t)

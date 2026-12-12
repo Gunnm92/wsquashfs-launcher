@@ -891,7 +891,10 @@ paths:
         pour un `.pc`). 409 `jeu monté ou en cours` si l'un des deux noms est monté, lancé ou verrouillé,
         `cible déjà présente` si l'image, le dossier cible ou un envoi (`<to>.wsquashfs.part`) existe,
         `contexte déjà présent sous la nouvelle clé` si le nouveau nom a déjà son contexte ; rien n'est alors
-        modifié. 409 `envoi en cours` si un envoi porte l'un des noms. 500 si la lecture de la copie échoue.
+        modifié. Si rien n'est installé sous `from` et que le contexte de sa clé appartient à une copie installée
+        sous un autre nom (identité de nom différent de `from`), la réponse est 200 avec `renamed` et `moved`
+        faux, `from_key` et `to_key` égales à la clé de `from` : rien n'est touché (le contexte reste à l'autre
+        copie). 409 `envoi en cours` si un envoi porte l'un des noms. 500 si la lecture de la copie échoue.
       x-since-agent: 18
       x-served-by: [agent]
       parameters:
