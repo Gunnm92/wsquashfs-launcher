@@ -182,7 +182,7 @@ avec `GET /v1/games/part`, puis `PUT` à partir de `part_size`.
 ### Maintenance (`POST /v1/maintenance`)
 
 Table fermée (`maintenanceActions` dans `internal/agent/actions.go`), contrat commun avec
-wsquashfs-manager (version de l'agent : **14**, route `GET /v1/info`).
+wsquashfs-manager (version de l'agent : **17**, route `GET /v1/info`).
 
 | `action` | Lanceur | `rel` (image du jeu) |
 |---|---|---|
@@ -203,7 +203,7 @@ est alors ajouté à `output`. Le manager tient un code différent de 0 pour un 
 
 ### Synchro des sauvegardes (`--sync`)
 
-Depuis l'agent 17, tout paramètre `game` (routes `/v1/saves/tar`, corps de `POST /v1/saves/state`) accepte la clé technique ou un nom d'affichage (« Split Fiction » atteint `saves/splitfiction`) : l'agent le résout avant de toucher au disque. Les noms `dossier:<nom>` et `switch:<TitleID>` restent tels quels, un nom invalide reste refusé (400).
+Depuis l'agent 17, `GET /v1/saves/list` donne pour chaque jeu `name` (clé technique), `label` (nom d'affichage) et `appid` (facultatif). Tout paramètre `game` (routes `/v1/saves/tar`, corps de `POST /v1/saves/state`) accepte la clé technique ou un nom d'affichage (« Split Fiction » atteint `saves/splitfiction`) : l'agent le résout avant de toucher au disque. Les noms `dossier:<nom>` et `switch:<TitleID>` restent tels quels, un nom invalide reste refusé (400).
 
 Ces routes servent la synchro manuelle des sauvegardes entre machines (commande
 `--sync` dans `internal/savesync/sync_cmd.go` ; cœur dans `sync.go`, client dans `sync_http.go`, même dossier). Elles exigent l'en-tête `X-Wsq-Machine` (identifiant

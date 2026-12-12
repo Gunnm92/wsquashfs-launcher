@@ -12,14 +12,16 @@ Le script détecte automatiquement les capacités de l'environnement et choisit 
 
 | Mode | Conditions | Sauvegardes |
 |---|---|---|
-| **overlay** | overlay du noyau dans un namespace utilisateur si l'environnement le permet, sinon fuse-overlayfs ; image montée par le lanceur lui-même | Isolées dans `SAVES_DIR/<jeu>` (prefix et couche du jeu) |
-| **copy** | image montée par le lanceur, ou unsquashfs sans FUSE | Prefix dans `SAVES_DIR/<jeu>/pfx` ; dans la copie de travail si l'image contient le prefix |
+| **overlay** | overlay du noyau dans un namespace utilisateur si l'environnement le permet, sinon fuse-overlayfs ; image montée par le lanceur lui-même | Isolées dans `SAVES_DIR/<clé>` (prefix et couche du jeu) |
+| **copy** | image montée par le lanceur, ou unsquashfs sans FUSE | Prefix dans `SAVES_DIR/<clé>/pfx` ; dans la copie de travail si l'image contient le prefix |
+
+`<clé>` est le nom technique du jeu (minuscules et chiffres, sans accents ni ponctuation ni `(...)`/`[...]`, système préfixé hors Windows) : retoucher le nom de l'image ne change pas son dossier, et un ancien dossier est migré seul au lancement (rien n'est supprimé).
 
 Le prefix Wine n'est jamais dans le dossier du jeu, comme sous Steam : une
 image (ou un dossier) qui ne contient que le jeu a son prefix à part, dans
-`SAVES_DIR/<jeu>/pfx`, et le jeu est monté seul (le lecteur S:\ de Proton ne
+`SAVES_DIR/<clé>/pfx`, et le jeu est monté seul (le lecteur S:\ de Proton ne
 voit que lui). Une image qui contient un prefix (format Batocera, jeu sous
-`drive_c`) reste un prefix : sa couche haute est `SAVES_DIR/<jeu>/pfx`.
+`drive_c`) reste un prefix : sa couche haute est `SAVES_DIR/<clé>/pfx`.
 
 En mode **copy**, le résultat de l'extraction est mis en cache — les relances suivantes sont instantanées tant que le fichier `.wsquashfs` n'a pas changé.
 
