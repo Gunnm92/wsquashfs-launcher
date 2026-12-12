@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-029 — 2026-12-12
+**What:** Agent du Deck joignable en Big Picture : service systemd utilisateur facultatif (`--agent on|off`).
+**Decisions:** Service installé ⇒ l'icône passe par systemctl ; sans systemd utilisateur, refus et rien ne change.
+**Outcome:** Publié (96ada1f) ; Deck joint depuis le manager en Big Picture après redémarrage.
+
+---
+
 ## TASK-031 — 2026-12-12
 **What:** Retrait du passage ancien nom → clé (migrateTo, oldNames, KeyOf, Env.ImageSystem) ; gameLockKey fusionné dans gameKey.
 **Decisions:** Règle de nommage gardée (TechName, identité, numéro Steam, NameKey) ; contrat : un nom de jeu est la clé ou un nom d'affichage.
