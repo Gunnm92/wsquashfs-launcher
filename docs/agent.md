@@ -197,7 +197,7 @@ avec `GET /v1/games/part`, puis `PUT` à partir de `part_size`.
 ### Maintenance (`POST /v1/maintenance`)
 
 Table fermée (`maintenanceActions` dans `internal/agent/actions.go`), contrat commun avec
-wsquashfs-manager (version de l'agent : **17**, route `GET /v1/info`).
+wsquashfs-manager (version de l'agent : **18**, route `GET /v1/info`).
 
 | `action` | Lanceur | `rel` (image du jeu) |
 |---|---|---|

@@ -679,7 +679,13 @@ func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.releaseUpload(newName)
-	for _, stem := range []string{req.From, req.To} {
+	// Même clé (changement de présentation seul, F1 22 -> F1® 22 (2022)) : un seul verrou.
+	sy := s.env.Syncer()
+	stems := []string{req.From}
+	if sy.NameKey(req.From) != sy.NameKey(req.To) {
+		stems = append(stems, req.To)
+	}
+	for _, stem := range stems {
 		lock, ok := s.env.LockIdleGame(stem)
 		if !ok {
 			writeDetail(w, http.StatusConflict, "jeu monté ou en cours")
@@ -690,21 +696,35 @@ func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	src, dst := filepath.Join(dir, oldName), filepath.Join(dir, newName)
-	_, srcErr := os.Lstat(src)
+	fi, srcErr := os.Lstat(src)
+	if srcErr != nil && !errors.Is(srcErr, fs.ErrNotExist) {
+		writeDetail(w, http.StatusInternalServerError, "lecture impossible : "+srcErr.Error())
+		return
+	}
 	installed := srcErr == nil
-	switch _, err := os.Lstat(dst); {
-	case err == nil:
-		writeDetail(w, http.StatusConflict, "cible déjà présente")
+	if installed && (req.Folder != fi.IsDir() || (!req.Folder && !fi.Mode().IsRegular())) {
+		writeDetail(w, http.StatusBadRequest, "type inattendu : "+oldName)
 		return
-	case !errors.Is(err, fs.ErrNotExist):
-		writeDetail(w, http.StatusInternalServerError, "vérification impossible : "+err.Error())
-		return
+	}
+	partSuffix := ""
+	if !req.Folder {
+		partSuffix = ".part"
+	}
+	for _, p := range []string{dst, dst + partSuffix} {
+		switch _, err := os.Lstat(p); {
+		case err == nil:
+			writeDetail(w, http.StatusConflict, "cible déjà présente")
+			return
+		case !errors.Is(err, fs.ErrNotExist):
+			writeDetail(w, http.StatusInternalServerError, "vérification impossible : "+err.Error())
+			return
+		}
 	}
 	var backup string
 	if s.env.BackupDir != nil {
 		backup = s.env.BackupDir()
 	}
-	res, err := s.env.Syncer().RenameContext(req.From, req.To, backup)
+	res, err := sy.RenameContext(req.From, req.To, backup)
 	if errors.Is(err, savesync.ErrContextExists) {
 		writeDetail(w, http.StatusConflict, "contexte déjà présent sous la nouvelle clé")
 		return
@@ -716,7 +736,11 @@ func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
 	if installed {
 		if err := os.Rename(src, dst); err != nil {
 			detail := "renommage de l'image impossible : " + err.Error()
-			if _, rbErr := s.env.Syncer().RenameContext(req.To, req.From, backup); rbErr != nil {
+			if !res.Moved {
+				writeDetail(w, http.StatusInternalServerError, detail)
+				return
+			}
+			if _, rbErr := sy.RenameContext(req.To, req.From, backup); rbErr != nil {
 				detail += " ; contexte non ramené : " + rbErr.Error()
 			}
 			writeDetail(w, http.StatusInternalServerError, detail)

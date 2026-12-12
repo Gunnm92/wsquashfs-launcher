@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -792,5 +793,107 @@ func TestGamesRenameInvalid(t *testing.T) {
 	}
 	if rec := g.req("POST", "/v1/games/rename", []byte("pas du json"), nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("corps illisible : %d", rec.Code)
+	}
+}
+
+// flockLocks : LockIdleGame avec de vrais verrous flock, un par clé (comme le lanceur) : un second
+// verrou sur la même clé échoue, même dans le même processus.
+func flockLocks(t *testing.T, g *gamesRig, sy *savesync.Syncer) {
+	t.Helper()
+	locks := t.TempDir()
+	g.s.env.LockIdleGame = func(name string) (*os.File, bool) {
+		if name == testLockedGame {
+			return nil, false
+		}
+		f, err := os.OpenFile(filepath.Join(locks, sy.NameKey(name)), os.O_CREATE|os.O_RDONLY, 0o644)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+			f.Close()
+			return nil, false
+		}
+		return f, true
+	}
+}
+
+// TestGamesRenameSameKey : un changement de nom qui garde la clé (F1 22 -> F1® 22 (2022)) n'échoue pas
+// sur son propre verrou.
+func TestGamesRenameSameKey(t *testing.T) {
+	g, dir, saves := renameRig(t)
+	sy := savesync.New(savesync.Env{SavesDir: saves})
+	flockLocks(t, g, sy)
+	from, to := "F1 22", "F1® 22 (2022)"
+	if sy.NameKey(from) != sy.NameKey(to) {
+		t.Fatalf("clés différentes (%q, %q) : le cas ne teste pas le verrou", sy.NameKey(from), sy.NameKey(to))
+	}
+	if err := os.WriteFile(filepath.Join(dir, from+".wsquashfs"), []byte("hsqs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, from, to, false)
+	if rec.Code != http.StatusOK || decodeGames(t, rec)["renamed"] != true {
+		t.Fatalf("même clé : %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, to+".wsquashfs")); err != nil {
+		t.Errorf("image renommée absente : %v", err)
+	}
+}
+
+// TestGamesRenameStatError : une erreur autre que « absent » sur la copie : 500, rien ne bouge.
+func TestGamesRenameStatError(t *testing.T) {
+	g, _, saves := renameRig(t)
+	long := strings.Repeat("é", 200) // 200 caractères valides, nom de fichier de plus de 255 octets
+	if err := os.MkdirAll(filepath.Join(saves, savesync.New(savesync.Env{SavesDir: saves}).NameKey(long), "pfx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := renameReq(g, long, "jeub", false)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("erreur de lecture : %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(saves, savesync.New(savesync.Env{SavesDir: saves}).NameKey(long), "pfx")); err != nil {
+		t.Errorf("contexte déplacé malgré l'erreur : %v", err)
+	}
+}
+
+// TestGamesRenameWrongType : une image qui est un dossier (ou un dossier `.pc` qui est un fichier) : 400.
+func TestGamesRenameWrongType(t *testing.T) {
+	g, dir, _ := renameRig(t)
+	if err := os.Mkdir(filepath.Join(dir, "jeua.wsquashfs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if rec := renameReq(g, "jeua", "jeub", false); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "type inattendu") {
+		t.Errorf("image qui est un dossier : %d %s", rec.Code, rec.Body.String())
+	}
+	if err := os.WriteFile(filepath.Join(dir, "jeuc.pc"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if rec := renameReq(g, "jeuc", "jeud", true); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "type inattendu") {
+		t.Errorf("dossier qui est un fichier : %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestGamesRenamePartTarget : un envoi du nouveau nom en cours : 409 ; un envoi de l'ancien nom reste sur place.
+func TestGamesRenamePartTarget(t *testing.T) {
+	g, dir, _ := renameRig(t)
+	if err := os.WriteFile(filepath.Join(dir, "jeua.wsquashfs"), []byte("hsqs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "jeub.wsquashfs.part"), []byte("hs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if rec := renameReq(g, "jeua", "jeub", false); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "cible déjà présente") {
+		t.Fatalf("envoi du nouveau nom : %d %s", rec.Code, rec.Body.String())
+	}
+	if err := os.Remove(filepath.Join(dir, "jeub.wsquashfs.part")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "jeua.wsquashfs.part"), []byte("hs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if rec := renameReq(g, "jeua", "jeub", false); rec.Code != http.StatusOK {
+		t.Fatalf("envoi de l'ancien nom : %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "jeua.wsquashfs.part")); err != nil {
+		t.Errorf("envoi de l'ancien nom déplacé : %v", err)
 	}
 }
