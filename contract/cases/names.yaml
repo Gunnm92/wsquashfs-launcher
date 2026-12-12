@@ -86,3 +86,21 @@ dossier_paths:
     - "a\nb"
     - "a\x00"
     - {repeat: "a", count: 513}
+
+# Nom technique d'un jeu (règle commune, clé de tout contexte par jeu) : passages (...) et [...]
+# retirés, minuscules, NFKD sans accents, seules les lettres et chiffres restent ; vide -> "jeu" + 8
+# premiers hex du SHA-256 du nom donné. Système "" ou "win" : sans préfixe, sinon le nom technique du
+# système est collé devant. Idempotent : TechName(key, "") == key.
+tech:
+  - {name: "Split Fiction", system: "win", key: "splitfiction"}
+  - {name: "split-fiction", system: "", key: "splitfiction"}
+  - {name: "SPLIT_FICTION", system: "win", key: "splitfiction"}
+  - {name: "Split Fiction (2025)", system: "win", key: "splitfiction"}
+  - {name: "Pokémon Écarlate [PAL]", system: "win", key: "pokemonecarlate"}
+  - {name: "Straße", system: "win", key: "straße"}
+  - {name: "ﬁnal ＦＩＧＨＴ", system: "win", key: "finalfight"}
+  - {name: "ゼルダの伝説", system: "win", key: "ゼルダの伝説"}
+  - {name: "Blade Strangers (APM3)", system: "segaalls", key: "segaallsbladestrangers"}
+  - {name: "Jeu", system: "type-x2", key: "typex2jeu"}
+  - {name: "(2025)", system: "win", key: "jeu6112ecee"}
+  - {name: "splitfiction", system: "win", key: "splitfiction"}

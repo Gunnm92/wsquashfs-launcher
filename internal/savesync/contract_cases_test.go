@@ -119,3 +119,39 @@ func TestContractLimits(t *testing.T) {
 		}
 	}
 }
+
+type techCase struct {
+	Name   string `yaml:"name"`
+	System string `yaml:"system"`
+	Key    string `yaml:"key"`
+}
+
+func loadTechCases(t *testing.T) []techCase {
+	t.Helper()
+	var table struct {
+		Tech []techCase `yaml:"tech"`
+	}
+	contracttest.LoadCases(t, "names.yaml", &table)
+	if len(table.Tech) < 12 {
+		t.Fatalf("table tech trop courte : %d cas", len(table.Tech))
+	}
+	return table.Tech
+}
+
+// TestTechNameCases : TechName rend la clé attendue pour chaque cas de la table tech.
+func TestTechNameCases(t *testing.T) {
+	for _, c := range loadTechCases(t) {
+		if got := TechName(c.Name, c.System); got != c.Key {
+			t.Errorf("TechName(%q, %q) = %q, attendu %q", c.Name, c.System, got, c.Key)
+		}
+	}
+}
+
+// TestTechNameIdempotent : une clé déjà calculée (préfixe compris) se retrouve telle quelle, système "".
+func TestTechNameIdempotent(t *testing.T) {
+	for _, c := range loadTechCases(t) {
+		if got := TechName(c.Key, ""); got != c.Key {
+			t.Errorf("TechName(%q, \"\") = %q, attendu %q (idempotence)", c.Key, got, c.Key)
+		}
+	}
+}
