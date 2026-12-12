@@ -968,7 +968,9 @@ components:
       required: true
       description: |
         Nom de l'entrée de synchro : un jeu, `dossier:<nom>` ou `switch:<TitleID>`. Pas de
-        chemin, pas de point initial.
+        chemin, pas de point initial. Jeu : le `name` de la liste (nom du dossier, la clé une fois
+        migré) est servi tel quel ; depuis l'agent 17, un nom sans dossier à ce nom exact (nom
+        d'affichage, nom d'image) est résolu vers la clé de son contexte.
       schema: {type: string, minLength: 1, maxLength: 200}
     ImageName:
       name: name
@@ -1260,7 +1262,7 @@ components:
       additionalProperties: false
       required: [name, fingerprint, content, newest, size, state]
       properties:
-        name: {type: string, description: "Clé technique du contexte (nom du dossier de sauvegardes, `dossier:<nom>` ou `switch:<TitleID>`). Depuis l'agent 17, toute route qui prend `game` accepte aussi un nom d'affichage et le résout vers cette clé."}
+        name: {type: string, description: "Nom du dossier de sauvegardes (la clé technique une fois le contexte migré, l'ancien nom tant qu'il ne l'est pas), `dossier:<nom>` ou `switch:<TitleID>`. Toute route qui prend `game` sert ce nom tel quel. Depuis l'agent 17, elle accepte aussi un nom d'affichage ou la clé, résolus vers le contexte quand aucun dossier ne porte ce nom exact."}
         label: {type: string, description: "Nom d'affichage. Jeu : nom de son identité, sinon la clé (depuis l'agent 17). Dossier déclaré ou jeu Switch : nom lisible."}
         appid: {type: string, x-since-agent: 17, description: "Numéro Steam de l'identité du jeu. Absent s'il est inconnu."}
         dir: {type: string, description: "Dossier déclaré, chemin à partir de HOME. Absent pour un jeu."}

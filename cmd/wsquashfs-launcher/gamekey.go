@@ -27,6 +27,12 @@ func gameKey(name string) string {
 	return keySyncer().KeyOf(name)
 }
 
+// gameLockKey : clé sous laquelle un lancement verrouille et monte le jeu d'un nom (savesync.NameKey) :
+// un dossier laissé à l'ancien nom ne détourne ni le verrou, ni le démontage, ni l'état « en cours ».
+func gameLockKey(name string) string {
+	return keySyncer().NameKey(name)
+}
+
 // gameSystem : système d'une image ou d'un dossier de jeu, d'après roms/<système>/ ; "" hors d'un
 // dossier roms/ (aucun préfixe, comme win).
 func gameSystem(p string) string {

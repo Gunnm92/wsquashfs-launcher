@@ -328,3 +328,25 @@ func TestKeyOfReceivedNames(t *testing.T) {
 		}
 	}
 }
+
+// TestKeyOfServesOldFolder : un contexte pas encore migré (saves/<ancien nom>, copie de travail ou
+// mise de côté) est servi sous son nom ; NameKey donne toujours la clé de rattachement (verrou).
+func TestKeyOfServesOldFolder(t *testing.T) {
+	for _, where := range []string{"saves", "wine", "stash"} {
+		s := testSyncer(t)
+		switch where {
+		case "saves":
+			gkPutSave(t, s, "Split Fiction", 100)
+		case "wine":
+			gkPut(t, s.env.CacheDir, "wine/Split Fiction/system.reg", "reg")
+		case "stash":
+			gkPut(t, filepath.Dir(s.copyUsersStash("Split Fiction")), "Split Fiction/steamuser/x", "u")
+		}
+		if got := s.KeyOf("Split Fiction"); got != "Split Fiction" {
+			t.Errorf("%s : KeyOf = %q, attendu le dossier existant", where, got)
+		}
+		if got := s.NameKey("Split Fiction"); got != "splitfiction" {
+			t.Errorf("%s : NameKey = %q", where, got)
+		}
+	}
+}

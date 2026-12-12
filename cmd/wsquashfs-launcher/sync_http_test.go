@@ -784,3 +784,47 @@ func TestSavesRoutesAcceptDisplayName(t *testing.T) {
 		t.Errorf("archives restantes pour splitfiction : %d", n)
 	}
 }
+
+// TestSavesRoutesServeOldFolderName : un dossier pas encore migré (« Game », nom à l'ancienne) est
+// listé sous ce nom et servi sous ce nom par chaque route : GET le rend, PUT le remplace (aucun
+// saves/game créé à côté), DELETE l'efface.
+func TestSavesRoutesServeOldFolderName(t *testing.T) {
+	r := newSyncRig(t)
+	const old = "Game"
+	users := filepath.Join(conf.savesDir, old, "pfx", "drive_c", "users")
+	syncTestPopulate(t, users, "steamuser")
+	if err := os.RemoveAll(filepath.Join(conf.savesDir, syncRigGame)); err != nil {
+		t.Fatal(err)
+	}
+	games, err := r.client.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(games) != 1 || games[0].Name != old {
+		t.Fatalf("liste %+v, attendu le seul %q", games, old)
+	}
+	want := saveFingerprint(users, savesync.CollectSaveFiles(users))
+	rec := doSync(r.h, http.MethodGet, "/v1/saves/tar?game="+old, "client-machine-01", nil)
+	if rec.Code != http.StatusOK || rec.Header().Get("X-Wsq-Fingerprint") != want {
+		t.Fatalf("GET %s : %d %s", old, rec.Code, rec.Body.String())
+	}
+	extra := filepath.Join(users, "steamuser", "Documents", "Game", "extra.sav") // absent de l'archive reçue
+	syncTestPut(t, extra, "local", syncTestTime)
+	rec = doSync(r.h, http.MethodPut, "/v1/saves/tar?game="+old, "client-machine-01", syncTestSaveArchive(t))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT %s : %d %s", old, rec.Code, rec.Body.String())
+	}
+	if isDirPath(filepath.Join(conf.savesDir, syncRigGame)) {
+		t.Errorf("PUT %s : saves/%s créé à côté de l'ancien dossier", old, syncRigGame)
+	}
+	if isFile(extra) || !isFile(filepath.Join(users, "steamuser", "Documents", "Game", "save1.sav")) {
+		t.Errorf("PUT %s : archive non posée dans saves/%s", old, old)
+	}
+	rec = doSync(r.h, http.MethodDelete, "/v1/saves/tar?game="+old+"&discard=1", "client-machine-01", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE %s : %d %s", old, rec.Code, rec.Body.String())
+	}
+	if files := savesync.CollectSaveFiles(users); len(files) != 0 {
+		t.Errorf("DELETE %s : %d sauvegardes restantes", old, len(files))
+	}
+}

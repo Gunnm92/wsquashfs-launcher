@@ -141,9 +141,10 @@ func (s *Syncer) resolveKey(name, system, appid string) (string, []string) {
 	return key, []string{fmt.Sprintf("numéro Steam %s différent de %s (%s) : nouveau contexte %s", appid, tech, id.AppID, key)}
 }
 
-// KeyOf : clé d'un nom reçu sans image (ligne de commande, agent) : le nom lui-même s'il est déjà
-// une clé dont le contexte existe ; sinon le contexte dont l'identité porte ce nom ; sinon son nom
-// technique. Les noms dossier: et switch: sont rendus tels quels.
+// KeyOf : clé d'un nom reçu sans image (ligne de commande, agent) : le nom lui-même s'il a déjà son
+// dossier (saves/<nom>, copie de travail ou mise de côté : un contexte pas encore migré est servi
+// sous le nom que la liste a donné) ; sinon sa clé de rattachement (NameKey). Les noms dossier: et
+// switch: sont rendus tels quels.
 func (s *Syncer) KeyOf(name string) string {
 	if strings.HasPrefix(name, syncDirPrefix) || strings.HasPrefix(name, syncSwitchPrefix) {
 		return name
@@ -151,7 +152,22 @@ func (s *Syncer) KeyOf(name string) string {
 	if !ValidGame(name) {
 		return name // invalide tel quel : refusé plus loin (400), jamais ramené à un autre nom
 	}
-	if TechName(name, "") == name && ValidGame(name) {
+	for _, p := range []string{filepath.Join(s.env.SavesDir, name), filepath.Join(s.env.CacheDir, "wine", name), s.copyUsersStash(name)} {
+		if isDirPath(p) {
+			return name
+		}
+	}
+	return s.NameKey(name)
+}
+
+// NameKey : clé du contexte auquel un nom se rattache, sans regarder un dossier à ce nom exact : le
+// nom lui-même s'il est déjà une clé dont le contexte existe ; sinon le contexte dont l'identité porte
+// ce nom ; sinon son nom technique. C'est sous elle qu'un lancement verrouille et monte le jeu.
+func (s *Syncer) NameKey(name string) string {
+	if strings.HasPrefix(name, syncDirPrefix) || strings.HasPrefix(name, syncSwitchPrefix) || !ValidGame(name) {
+		return name
+	}
+	if TechName(name, "") == name {
 		if _, ok := s.LoadIdentity(name); ok || isDirPath(filepath.Join(s.env.SavesDir, name)) {
 			return name
 		}
