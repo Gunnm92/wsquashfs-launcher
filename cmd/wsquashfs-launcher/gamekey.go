@@ -139,7 +139,9 @@ func resolveGameContext() {
 }
 
 // neighborFile : voisin <image><suffix> (surcharge .autorun…) : au nom exact, sinon le seul voisin
-// du même dossier, du même type (.wsquashfs ou .pc), dont le nom de jeu a le même nom technique :
+// du même dossier, du même type (.wsquashfs ou .pc), dont le nom de jeu a le même nom technique et
+// dont l'image (ou le dossier .pc) n'est pas elle-même présente (sinon c'est la surcharge d'une autre
+// version, ex. Jeu (v1.0) pour Jeu (v1.1)) :
 // renommer l'image seule ne perd pas sa surcharge. Plusieurs candidats : aucun (une mauvaise
 // surcharge lancerait le jeu avec les réglages d'un autre), signalé. "" sans voisin.
 func neighborFile(image, suffix string) string {
@@ -158,6 +160,9 @@ func neighborFile(image, suffix string) string {
 	for _, e := range entries {
 		base, ok := strings.CutSuffix(e.Name(), suffix)
 		if !ok || strings.ToLower(filepath.Ext(base)) != ext || !isFile(filepath.Join(dir, e.Name())) {
+			continue
+		}
+		if pathExists(filepath.Join(dir, base)) { // surcharge d'une autre image (ou dossier .pc) présente
 			continue
 		}
 		if savesync.TechName(savesync.GameNameOf(base), "") == want {

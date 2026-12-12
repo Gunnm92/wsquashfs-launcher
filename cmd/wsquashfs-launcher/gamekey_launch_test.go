@@ -361,3 +361,31 @@ func TestRomsIndexPrefixOnlyUnderRoms(t *testing.T) {
 		t.Errorf("sous roms/ : gameImage = %q", got)
 	}
 }
+
+// La surcharge d'une autre image présente (même clé) n'est jamais prise.
+func TestNeighborSkipsOtherImagesOverride(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"Jeu (v1.0).wsquashfs":         "hsqs",
+		"Jeu (v1.1).wsquashfs":         "hsqs",
+		"Jeu (v1.0).wsquashfs.autorun": "CMD=a.exe\n",
+		"Autre.pc/autorun.cmd":         "",
+		"autre.pc.autorun":             "CMD=b.exe\n",
+	})
+	capteUI(t)
+	if got := neighborFile(filepath.Join(dir, "Jeu (v1.1).wsquashfs"), ".autorun"); got != "" {
+		t.Errorf("surcharge de v1.0 prise pour v1.1 : %q", got)
+	}
+	if got := neighborFile(filepath.Join(dir, "Jeu (v1.0).wsquashfs"), ".autorun"); got != filepath.Join(dir, "Jeu (v1.0).wsquashfs.autorun") {
+		t.Errorf("v1.0 : %q", got)
+	}
+	// Dossier .pc : autre.pc.autorun n'a pas de dossier à lui (Autre.pc diffère par la casse) : pris ;
+	// celle de « Autre (USA).pc », présent, ne compte pas.
+	if got := neighborFile(filepath.Join(dir, "Autre.pc"), ".autorun"); got != filepath.Join(dir, "autre.pc.autorun") {
+		t.Errorf("dossier .pc : %q", got)
+	}
+	writeTree(t, dir, map[string]string{"Autre (USA).pc/autorun.cmd": "", "Autre (USA).pc.autorun": "CMD=c.exe\n"})
+	if got := neighborFile(filepath.Join(dir, "Autre.pc"), ".autorun"); got != filepath.Join(dir, "autre.pc.autorun") {
+		t.Errorf("surcharge d'un autre dossier .pc comptée : %q", got)
+	}
+}
