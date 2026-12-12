@@ -1,0 +1,276 @@
+package savesync
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+// gkPutSave : une sauvegarde du périmètre dans la couche saves/<dir>, datée de mtime (secondes Unix).
+func gkPutSave(t *testing.T, s *Syncer, dir string, mtime int64) {
+	t.Helper()
+	p := filepath.Join(s.env.SavesDir, dir, "pfx", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav")
+	syncTestPut(t, p, dir, time.Unix(mtime, 0))
+}
+
+// gkPut : fichier quelconque sous root.
+func gkPut(t *testing.T, root, rel, content string) {
+	t.Helper()
+	syncTestPut(t, filepath.Join(root, filepath.FromSlash(rel)), content, syncTestTime)
+}
+
+func gkExists(p string) bool {
+	_, err := os.Lstat(p)
+	return err == nil
+}
+
+// gkHasNote : une note contient tous les morceaux donnés.
+func gkHasNote(notes []string, parts ...string) bool {
+	for _, n := range notes {
+		ok := true
+		for _, p := range parts {
+			if !strings.Contains(n, p) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+func TestContextKeyMigratesOldExactDir(t *testing.T) {
+	backups := t.TempDir()
+	s := New(Env{CacheDir: t.TempDir(), SavesDir: t.TempDir(), BackupDir: func() string { return backups }})
+	saves := s.env.SavesDir
+	gkPutSave(t, s, "Split Fiction", 100)
+	gkPut(t, saves, ".images/Split Fiction", "/roms/win/Split Fiction.wsquashfs")
+	gkPut(t, saves, ".work/Split Fiction/work/x", "w")
+	gkPut(t, saves, ".sync/m/Split Fiction.json", `{"fingerprint":"abc"}`)
+	gkPut(t, s.env.CacheDir, "wine/Split Fiction/system.reg", "reg")
+	gkPut(t, s.env.CacheDir, "copy-users/Split Fiction/steamuser/x", "u")
+	gkPut(t, backups, "Split Fiction-20250102-030405.tar.zst", "bk")
+	gkPut(t, backups, "Other-20250102-030405.tar.zst", "autre")
+
+	key, notes := s.ContextKey("split-fiction", "win", "")
+	if key != "splitfiction" {
+		t.Fatalf("clé %q, attendu splitfiction", key)
+	}
+	for _, p := range []string{
+		filepath.Join(saves, "splitfiction", "pfx", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav"),
+		filepath.Join(saves, ".images", "splitfiction"),
+		filepath.Join(saves, ".work", "splitfiction", "work", "x"),
+		filepath.Join(saves, ".sync", "m", "splitfiction.json"),
+		filepath.Join(s.env.CacheDir, "wine", "splitfiction", "system.reg"),
+		filepath.Join(s.env.CacheDir, "copy-users", "splitfiction", "steamuser", "x"),
+		filepath.Join(backups, "splitfiction-20250102-030405.tar.zst"),
+		filepath.Join(backups, "Other-20250102-030405.tar.zst"),
+	} {
+		if !gkExists(p) {
+			t.Errorf("absent après migration : %s", p)
+		}
+	}
+	for _, p := range []string{
+		filepath.Join(saves, "Split Fiction"),
+		filepath.Join(saves, ".images", "Split Fiction"),
+		filepath.Join(saves, ".work", "Split Fiction"),
+		filepath.Join(saves, ".sync", "m", "Split Fiction.json"),
+		filepath.Join(s.env.CacheDir, "wine", "Split Fiction"),
+		filepath.Join(s.env.CacheDir, "copy-users", "Split Fiction"),
+		filepath.Join(backups, "Split Fiction-20250102-030405.tar.zst"),
+	} {
+		if gkExists(p) {
+			t.Errorf("ancien nom resté : %s", p)
+		}
+	}
+	id, ok := s.LoadIdentity("splitfiction")
+	if !ok || id != (Identity{Name: "split-fiction", System: "win"}) {
+		t.Errorf("identité %+v (%v)", id, ok)
+	}
+	if !gkHasNote(notes, "Split Fiction → splitfiction") {
+		t.Errorf("notes %q : renommage non signalé", notes)
+	}
+	// Relancé : rien à faire, rien à signaler.
+	if key2, notes2 := s.ContextKey("split-fiction", "win", ""); key2 != key || len(notes2) != 0 {
+		t.Errorf("second appel : %q %q", key2, notes2)
+	}
+}
+
+func TestContextKeyResumesInterruptedMigration(t *testing.T) {
+	s := testSyncer(t)
+	saves := s.env.SavesDir
+	gkPutSave(t, s, "splitfiction", 100)
+	gkPut(t, saves, ".images/Split Fiction", "/roms/win/Split Fiction.wsquashfs")
+	gkPut(t, saves, ".sync/m/Split Fiction.json", `{"fingerprint":"abc"}`)
+
+	key, _ := s.ContextKey("Split Fiction", "win", "")
+	if key != "splitfiction" {
+		t.Fatalf("clé %q", key)
+	}
+	if data, err := os.ReadFile(filepath.Join(saves, ".images", "splitfiction")); err != nil || string(data) != "/roms/win/Split Fiction.wsquashfs" {
+		t.Errorf(".images non terminé : %q %v", data, err)
+	}
+	if !gkExists(filepath.Join(saves, ".sync", "m", "splitfiction.json")) || gkExists(filepath.Join(saves, ".sync", "m", "Split Fiction.json")) {
+		t.Error("état de synchro non terminé")
+	}
+	if !gkExists(filepath.Join(saves, "splitfiction", "pfx", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav")) {
+		t.Error("sauvegarde perdue")
+	}
+
+	// Les deux côtés existent : rien n'est écrasé, le reste est laissé et signalé.
+	gkPut(t, saves, ".images/Split Fiction", "ancien")
+	_, notes := s.ContextKey("Split Fiction", "win", "")
+	if data, _ := os.ReadFile(filepath.Join(saves, ".images", "Split Fiction")); string(data) != "ancien" {
+		t.Error("reste effacé")
+	}
+	if data, _ := os.ReadFile(filepath.Join(saves, ".images", "splitfiction")); string(data) != "/roms/win/Split Fiction.wsquashfs" {
+		t.Error("cible écrasée")
+	}
+	if !gkHasNote(notes, ".images/Split Fiction") {
+		t.Errorf("notes %q : reste non signalé", notes)
+	}
+}
+
+func TestContextKeyAppIDFirst(t *testing.T) {
+	s := testSyncer(t)
+	if err := s.SaveIdentity("oldname", Identity{Name: "Old Name", AppID: "123"}); err != nil {
+		t.Fatal(err)
+	}
+	gkPutSave(t, s, "oldname", 100)
+	key, _ := s.ContextKey("New Name", "win", "123")
+	if key != "oldname" {
+		t.Fatalf("clé %q, attendu oldname", key)
+	}
+	if id, _ := s.LoadIdentity("oldname"); id.Name != "New Name" || id.AppID != "123" {
+		t.Errorf("identité %+v", id)
+	}
+	if gkExists(filepath.Join(s.env.SavesDir, ".games", "newname.json")) {
+		t.Error("contexte newname créé")
+	}
+}
+
+func TestContextKeyAppIDConflict(t *testing.T) {
+	s := testSyncer(t)
+	if err := s.SaveIdentity("splitfiction", Identity{Name: "Split Fiction", AppID: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	gkPutSave(t, s, "splitfiction", 100)
+	key, notes := s.ContextKey("Split Fiction", "win", "2")
+	if key != "splitfiction2" {
+		t.Fatalf("clé %q, attendu splitfiction2", key)
+	}
+	if !gkHasNote(notes, "numéro Steam 2", "splitfiction (1)", "splitfiction2") {
+		t.Errorf("notes %q : conflit non signalé", notes)
+	}
+	if id, _ := s.LoadIdentity("splitfiction"); id.AppID != "1" {
+		t.Errorf("contexte d'origine modifié : %+v", id)
+	}
+	if id, _ := s.LoadIdentity("splitfiction2"); id.AppID != "2" || id.Name != "Split Fiction" {
+		t.Errorf("nouveau contexte : %+v", id)
+	}
+	if !gkExists(filepath.Join(s.env.SavesDir, "splitfiction", "pfx")) {
+		t.Error("sauvegardes de l'autre jeu déplacées")
+	}
+	// Ensuite le numéro suffit : plus de conflit à signaler.
+	if key2, notes2 := s.ContextKey("Split Fiction", "win", "2"); key2 != "splitfiction2" || len(notes2) != 0 {
+		t.Errorf("second appel : %q %q", key2, notes2)
+	}
+}
+
+// gkDuplicateFixture : Split Fiction (newest 100) et split-fiction (newest 200).
+func gkDuplicateFixture(t *testing.T) *Syncer {
+	s := testSyncer(t)
+	gkPutSave(t, s, "Split Fiction", 100)
+	gkPutSave(t, s, "split-fiction", 200)
+	gkPut(t, s.env.SavesDir, ".images/Split Fiction", "a")
+	gkPut(t, s.env.SavesDir, ".images/split-fiction", "b")
+	return s
+}
+
+func TestContextKeyDuplicateKeepsNewest(t *testing.T) {
+	s := gkDuplicateFixture(t)
+	saves := s.env.SavesDir
+	key, notes := s.ContextKey("Split Fiction", "win", "")
+	if key != "splitfiction" {
+		t.Fatalf("clé %q", key)
+	}
+	save := filepath.Join("pfx", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav")
+	if data, _ := os.ReadFile(filepath.Join(saves, "splitfiction", save)); string(data) != "split-fiction" {
+		t.Errorf("clé = %q, attendu le contenu de split-fiction", data)
+	}
+	if data, _ := os.ReadFile(filepath.Join(saves, ".images", "splitfiction")); string(data) != "b" {
+		t.Errorf(".images de la clé = %q", data)
+	}
+	if data, _ := os.ReadFile(filepath.Join(saves, "Split Fiction", save)); string(data) != "Split Fiction" {
+		t.Error("le plus ancien n'est pas resté en place")
+	}
+	if !gkExists(filepath.Join(saves, ".images", "Split Fiction")) {
+		t.Error(".images du plus ancien déplacé")
+	}
+	if !gkHasNote(notes, "doublon laissé : saves/Split Fiction", "splitfiction") {
+		t.Errorf("notes %q : doublon non signalé", notes)
+	}
+}
+
+func TestContextKeyOrderIndependent(t *testing.T) {
+	a, b := gkDuplicateFixture(t), gkDuplicateFixture(t)
+	ka, _ := a.ContextKey("Split Fiction", "win", "")
+	kb, _ := b.ContextKey("split-fiction", "win", "")
+	if ka != kb {
+		t.Fatalf("clés %q / %q", ka, kb)
+	}
+	tree := func(s *Syncer) map[string]string {
+		m := syncTestTree(t, s.env.SavesDir)
+		for k := range m {
+			if strings.HasPrefix(k, ".games") {
+				delete(m, k)
+			}
+		}
+		return m
+	}
+	if ta, tb := tree(a), tree(b); !reflect.DeepEqual(ta, tb) {
+		t.Errorf("résultats différents :\n%v\n%v", ta, tb)
+	}
+
+	// Plus récent hors de la clé alors que la clé a déjà des sauvegardes : il prend la clé, l'ancienne
+	// clé est mise de côté sous un nom qui se simplifie pareil ; rien n'est perdu.
+	c := testSyncer(t)
+	gkPutSave(t, c, "splitfiction", 100)
+	gkPutSave(t, c, "Split Fiction", 200)
+	key, notes := c.ContextKey("Split Fiction", "win", "")
+	save := filepath.Join("pfx", "drive_c", "users", "steamuser", "Documents", "Game", "save.sav")
+	if data, _ := os.ReadFile(filepath.Join(c.env.SavesDir, key, save)); string(data) != "Split Fiction" {
+		t.Errorf("clé = %q, attendu le plus récent", data)
+	}
+	if data, _ := os.ReadFile(filepath.Join(c.env.SavesDir, "splitfiction (ancien)", save)); string(data) != "splitfiction" {
+		t.Errorf("ancienne clé non mise de côté (%q), notes %q", data, notes)
+	}
+}
+
+func TestKeyOfReceivedNames(t *testing.T) {
+	s := testSyncer(t)
+	if got := s.KeyOf("Split Fiction"); got != "splitfiction" {
+		t.Errorf("KeyOf(Split Fiction) = %q", got)
+	}
+	gkPutSave(t, s, "splitfiction", 100)
+	if got := s.KeyOf("splitfiction"); got != "splitfiction" {
+		t.Errorf("KeyOf(splitfiction) = %q", got)
+	}
+	// Le contexte dont l'identité porte ce nom, même si sa clé vient d'un numéro Steam.
+	if err := s.SaveIdentity("oldname", Identity{Name: "New Name", AppID: "123"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.KeyOf("New Name"); got != "oldname" {
+		t.Errorf("KeyOf(New Name) = %q", got)
+	}
+	for _, n := range []string{"dossier:Notes", "switch:0100ABCD"} {
+		if got := s.KeyOf(n); got != n {
+			t.Errorf("KeyOf(%q) = %q", n, got)
+		}
+	}
+}
