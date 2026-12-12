@@ -148,6 +148,9 @@ func (s *Syncer) KeyOf(name string) string {
 	if strings.HasPrefix(name, syncDirPrefix) || strings.HasPrefix(name, syncSwitchPrefix) {
 		return name
 	}
+	if !ValidGame(name) {
+		return name // invalide tel quel : refusé plus loin (400), jamais ramené à un autre nom
+	}
 	if TechName(name, "") == name && ValidGame(name) {
 		if _, ok := s.LoadIdentity(name); ok || isDirPath(filepath.Join(s.env.SavesDir, name)) {
 			return name

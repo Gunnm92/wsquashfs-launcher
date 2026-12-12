@@ -207,7 +207,8 @@ const (
 // entre l'agent qui la sert et ce client).
 type RemoteSave struct {
 	Name        string `json:"name"`
-	Label       string `json:"label,omitempty"` // dossier déclaré, jeu Switch : nom lisible
+	Label       string `json:"label,omitempty"` // nom d'affichage : identité du jeu (sinon la clé), dossier déclaré, jeu Switch
+	AppID       string `json:"appid,omitempty"` // numéro Steam de l'identité (agent 17)
 	Dir         string `json:"dir,omitempty"`   // dossier déclaré : chemin à partir de HOME (propagé à la cible)
 	Fingerprint string `json:"fingerprint"`
 	Content     string `json:"content"` // empreinte de contenu, sans les dates ("" : inconnue)

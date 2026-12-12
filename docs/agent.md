@@ -203,6 +203,8 @@ est alors ajouté à `output`. Le manager tient un code différent de 0 pour un 
 
 ### Synchro des sauvegardes (`--sync`)
 
+Depuis l'agent 17, tout paramètre `game` (routes `/v1/saves/tar`, corps de `POST /v1/saves/state`) accepte la clé technique ou un nom d'affichage (« Split Fiction » atteint `saves/splitfiction`) : l'agent le résout avant de toucher au disque. Les noms `dossier:<nom>` et `switch:<TitleID>` restent tels quels, un nom invalide reste refusé (400).
+
 Ces routes servent la synchro manuelle des sauvegardes entre machines (commande
 `--sync` dans `internal/savesync/sync_cmd.go` ; cœur dans `sync.go`, client dans `sync_http.go`, même dossier). Elles exigent l'en-tête `X-Wsq-Machine` (identifiant
 aléatoire de la machine cliente, 400 sinon, et celui de la machine du jeton, 401 sinon) : l'état de synchro est tenu par
@@ -219,7 +221,7 @@ jamais modifiée. Un jeu Switch est refusé (409) tant qu'Eden tourne.
 
 | Route | Rôle |
 |---|---|
-| `GET /v1/saves/list` | jeux à sauvegardes (`fingerprint`, `content` : empreinte de contenu, indépendante des dates (sha256 des chemins et des hash de fichiers), `""` si un fichier est illisible ; `newest` : plus récente date, `size` : taille totale en octets) et état enregistré pour cette machine |
+| `GET /v1/saves/list` | jeux à sauvegardes (`fingerprint`, `content` : empreinte de contenu, indépendante des dates (sha256 des chemins et des hash de fichiers), `""` si un fichier est illisible ; `newest` : plus récente date, `size` : taille totale en octets) et état enregistré pour cette machine. Depuis l'agent 17, `name` est la clé technique du contexte (nom du dossier de sauvegardes), `label` le nom d'affichage (nom de l'identité du jeu, sinon la clé ; pour `dossier:` et `switch:`, le nom lisible) et `appid` (facultatif) le numéro Steam de l'identité |
 | `GET /v1/saves/tar?game=` | archive tar.gz du périmètre (en-têtes `X-Wsq-Fingerprint`, `X-Wsq-Profile`) ; 404 sans sauvegarde |
 | `PUT /v1/saves/tar?game=` | remplace le périmètre par l'archive (2 Gio max, 413 sinon) ; une archive sans fichier est refusée (« archive vide »), et une archive qui dépasse 4 Gio décompressés aussi : dans les deux cas rien n'est modifié (la même garde vaut à la réception côté client) ; si la version locale a changé depuis la dernière synchro avec cette machine, elle est archivée dans le dossier backups d'abord (réponse `archived`). Dossier déclaré ailleurs mais pas ici (`dossier:<nom>`) : déclaré à la réception avec le chemin de l'en-tête `X-Wsq-Dir` (à partir de HOME, encodé en pourcentage ; 400 s'il sort de HOME, 404 sans en-tête) ; la liste donne ce chemin dans `dir` |
 | `POST /v1/saves/state` `{game, fingerprint}` | enregistre l'empreinte commune après une réception (409 si le jeu a changé entre-temps) |

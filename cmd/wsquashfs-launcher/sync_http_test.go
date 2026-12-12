@@ -44,7 +44,7 @@ func (r *syncRig) local() *savesync.Syncer {
 	return savesync.New(env)
 }
 
-const syncRigGame = "Game"
+const syncRigGame = "game"
 
 // newSyncRig : agent de test (agentFixture) servi en TLS, savesDir/cacheDir isolés, client prêt.
 func newSyncRig(t *testing.T) *syncRig {
@@ -456,7 +456,7 @@ func TestSyncGamesListsCopyModes(t *testing.T) {
 	syncTestPut(t, filepath.Join(wine, ".wsquashfs_cache"), "sig", syncTestTime)
 	syncTestPopulate(t, copyUsersStash(stashGame), "steamuser")
 
-	want := []string{syncRigGame, stashGame, wineGame}
+	want := []string{stashGame, wineGame, syncRigGame}
 	if got := syncer().Names(); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("Names : %v, attendu %v", got, want)
 	}
@@ -729,5 +729,58 @@ func TestSyncPutArchivesLocalWithoutState(t *testing.T) {
 	rec = doSync(r.h, http.MethodPut, "/v1/saves/tar?game="+syncRigGame, "client-machine-01", syncTestSaveArchive(t))
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body["archived"] != "" {
 		t.Errorf("deuxième envoi : archive %v, attendu aucune (%v)", body["archived"], err)
+	}
+}
+
+// TestSavesListGivesKeyLabelAppID : name = clé (dossier), label = nom de l'identité (sinon la clé),
+// appid = celui de l'identité.
+func TestSavesListGivesKeyLabelAppID(t *testing.T) {
+	r := newSyncRig(t)
+	users := filepath.Join(conf.savesDir, "splitfiction", "pfx", "drive_c", "users")
+	syncTestPopulate(t, users, "steamuser")
+	if err := syncer().SaveIdentity("splitfiction", savesync.Identity{Name: "Split Fiction", AppID: "42"}); err != nil {
+		t.Fatal(err)
+	}
+	games, err := r.client.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]savesync.RemoteSave{}
+	for _, g := range games {
+		by[g.Name] = g
+	}
+	sf, ok := by["splitfiction"]
+	if !ok || sf.Label != "Split Fiction" || sf.AppID != "42" {
+		t.Fatalf("splitfiction : %+v (liste %+v)", sf, games)
+	}
+	if g := by[syncRigGame]; g.Label != syncRigGame || g.AppID != "" {
+		t.Errorf("jeu sans identité : %+v", g)
+	}
+}
+
+// TestSavesRoutesAcceptDisplayName : un nom d'affichage atteint le dossier de la clé, sur chaque route.
+func TestSavesRoutesAcceptDisplayName(t *testing.T) {
+	r := newSyncRig(t)
+	users := filepath.Join(conf.savesDir, "splitfiction", "pfx", "drive_c", "users")
+	syncTestPopulate(t, users, "steamuser")
+	if err := syncer().SaveIdentity("splitfiction", savesync.Identity{Name: "Split Fiction", AppID: "42"}); err != nil {
+		t.Fatal(err)
+	}
+	want := saveFingerprint(users, savesync.CollectSaveFiles(users))
+	rec := doSync(r.h, http.MethodGet, "/v1/saves/tar?game=Split%20Fiction", "client-machine-01", nil)
+	if rec.Code != http.StatusOK || rec.Header().Get("X-Wsq-Fingerprint") != want {
+		t.Fatalf("GET par nom d'affichage : %d, empreinte %q (attendue %q)", rec.Code, rec.Header().Get("X-Wsq-Fingerprint"), want)
+	}
+	// DELETE discard : efface sous la clé et supprime les archives d'effacement de la clé.
+	plantBackups(t, r.backups, "splitfiction-20261201-101010.tar.zst")
+	rec = doSync(r.h, http.MethodDelete, "/v1/saves/tar?game=Split%20Fiction&discard=1", "client-machine-01", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE par nom d'affichage : %d %s", rec.Code, rec.Body.String())
+	}
+	if files := savesync.CollectSaveFiles(users); len(files) != 0 {
+		t.Errorf("sauvegardes de splitfiction restantes : %d", len(files))
+	}
+	if n, _ := dropBackups("splitfiction"); n != 0 {
+		t.Errorf("archives restantes pour splitfiction : %d", n)
 	}
 }

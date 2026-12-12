@@ -79,7 +79,17 @@ func (s *service) savesList(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		st := savesync.LoadState(s.env.Syncer().StateRoot(), machine, name)
-		games = append(games, savesync.RemoteSave{Name: name, Label: t.Label, Dir: t.RelDir(), Fingerprint: fp, Content: t.Content(files), Newest: savesync.NewestSave(files), Size: savesync.SaveSize(files), State: st.Fingerprint})
+		label, appid := t.Label, ""
+		if !strings.HasPrefix(name, "dossier:") && !strings.HasPrefix(name, "switch:") {
+			label = name
+			if id, ok := s.env.Syncer().LoadIdentity(name); ok {
+				appid = id.AppID
+				if id.Name != "" {
+					label = id.Name
+				}
+			}
+		}
+		games = append(games, savesync.RemoteSave{Name: name, Label: label, AppID: appid, Dir: t.RelDir(), Fingerprint: fp, Content: t.Content(files), Newest: savesync.NewestSave(files), Size: savesync.SaveSize(files), State: st.Fingerprint})
 	}
 	slices.SortFunc(games, func(a, b savesync.RemoteSave) int { return cmp.Compare(a.Name, b.Name) })
 	writeJSON(w, http.StatusOK, map[string]any{"games": games})
@@ -89,7 +99,7 @@ func (s *service) savesList(w http.ResponseWriter, r *http.Request) {
 // temporaire d'abord : l'empreinte et le profil partent dans les en-têtes, avant le corps, et le
 // jeu n'est verrouillé que le temps de l'écrire, pas celui de l'envoi (client lent ou mis en veille).
 func (s *service) savesGet(w http.ResponseWriter, r *http.Request) {
-	game := r.URL.Query().Get("game")
+	game := s.env.Syncer().KeyOf(r.URL.Query().Get("game"))
 	t, err := s.env.Syncer().TargetOf(game)
 	if err != nil {
 		writeSyncTargetErr(w, err)
@@ -150,7 +160,7 @@ func (s *service) savesGet(w http.ResponseWriter, r *http.Request) {
 // L'archive est reçue en entier dans un fichier temporaire avant de verrouiller le jeu : un client lent
 // ou mis en veille n'empêche pas de le lancer. Jeu lancé entre-temps : 409, rien de remplacé.
 func (s *service) savesPut(w http.ResponseWriter, r *http.Request) {
-	game := r.URL.Query().Get("game")
+	game := s.env.Syncer().KeyOf(r.URL.Query().Get("game"))
 	t, err := s.env.Syncer().TargetOf(game)
 	if errors.Is(err, savesync.ErrAbsent) && r.Header.Get(savesync.DirHeader) != "" {
 		// Dossier déclaré sur l'envoyeur, pas ici : déclaré avec son chemin (à partir de HOME), comme
@@ -259,7 +269,7 @@ func stateKeysOf(machine string) []string {
 // sécurité, et les archives d'effacement déjà présentes pour ce jeu sont supprimées (`dropped`), même
 // s'il n'y a plus de sauvegarde.
 func (s *service) savesDelete(w http.ResponseWriter, r *http.Request) {
-	game := r.URL.Query().Get("game")
+	game := s.env.Syncer().KeyOf(r.URL.Query().Get("game"))
 	discard := r.URL.Query().Get("discard") == "1"
 	reply := func(archived string, removed int) {
 		body := map[string]any{"archived": archived, "removed": removed}
@@ -338,7 +348,8 @@ func (s *service) savesState(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "requête illisible")
 		return
 	}
-	t, err := s.env.Syncer().TargetOf(req.Game)
+	game := s.env.Syncer().KeyOf(req.Game)
+	t, err := s.env.Syncer().TargetOf(game)
 	if err != nil {
 		writeSyncTargetErr(w, err)
 		return
@@ -349,7 +360,7 @@ func (s *service) savesState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, key := range stateKeysOf(r.Header.Get("X-Wsq-Machine")) {
-		if err := savesync.SaveState(s.env.Syncer().StateRoot(), key, req.Game, cur); err != nil {
+		if err := savesync.SaveState(s.env.Syncer().StateRoot(), key, game, cur); err != nil {
 			writeDetail(w, http.StatusInternalServerError, "état de synchro non enregistré")
 			return
 		}

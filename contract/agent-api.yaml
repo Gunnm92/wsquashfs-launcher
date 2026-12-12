@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "16"
+  version: "17"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -10,7 +10,7 @@ info:
     `backend/tests/test_contract.py`). Il décrit ce que fait le serveur réel, pas ce qu'on aimerait
     qu'il fasse. Un écart connu entre les deux côtés est dit dans la description de la route.
 
-    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (15).
+    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (17).
     Elle est montée à chaque évolution du protocole. L'extension `x-since-agent: N` d'une route
     donne la première version de l'agent qui la sert. Un client qui reçoit un 404 en texte brut
     (`404 page not found`, sans `detail`) sait que la route manque : agent plus ancien.
@@ -1260,8 +1260,9 @@ components:
       additionalProperties: false
       required: [name, fingerprint, content, newest, size, state]
       properties:
-        name: {type: string}
-        label: {type: string, description: "Nom lisible d'un dossier déclaré ou d'un jeu Switch. Absent pour un jeu."}
+        name: {type: string, description: "Clé technique du contexte (nom du dossier de sauvegardes, `dossier:<nom>` ou `switch:<TitleID>`). Depuis l'agent 17, toute route qui prend `game` accepte aussi un nom d'affichage et le résout vers cette clé."}
+        label: {type: string, description: "Nom d'affichage. Jeu : nom de son identité, sinon la clé (depuis l'agent 17). Dossier déclaré ou jeu Switch : nom lisible."}
+        appid: {type: string, x-since-agent: 17, description: "Numéro Steam de l'identité du jeu. Absent s'il est inconnu."}
         dir: {type: string, description: "Dossier déclaré, chemin à partir de HOME. Absent pour un jeu."}
         fingerprint: {type: string, description: "Empreinte du périmètre (avec les dates), `\"\"` s'il n'y a rien."}
         content: {type: string, description: "Empreinte de contenu sans les dates, `\"\"` si inconnue."}

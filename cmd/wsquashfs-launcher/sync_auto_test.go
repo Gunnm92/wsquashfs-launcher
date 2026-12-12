@@ -208,7 +208,7 @@ func newAutoManager(t *testing.T) (*autoManager, savesync.Peer) {
 			writeDetail(w, http.StatusUnauthorized, "jeton refusé")
 			return
 		}
-		if r.URL.Query().Get("game") != "Game" {
+		if r.URL.Query().Get("game") != syncRigGame {
 			writeDetail(w, http.StatusBadRequest, "jeu inattendu")
 			return
 		}
@@ -268,7 +268,7 @@ func TestAutoSyncAfterGame(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	syncGlobalsSaved(t)
 	out, _ := capteUI(t)
-	const game = "Game"
+	const game = syncRigGame
 	users := filepath.Join(conf.savesDir, game, "pfx", "drive_c", "users")
 	syncTestPopulate(t, users, "steamuser")
 	target := syncer().GameTarget(game, users)
