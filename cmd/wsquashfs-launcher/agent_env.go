@@ -35,6 +35,7 @@ func agentEnv() agent.Env {
 		Syncer:       func() *savesync.Syncer { return syncer() },
 		ListRunners:  listWineRunners,
 		LockIdleGame: lockIdleGame,
+		BackupDir:    backupDir,
 		SetInterrupt: func(hook func()) {
 			if hook == nil {
 				interruptHook.Store(nil)

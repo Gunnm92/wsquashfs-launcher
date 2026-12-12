@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "17"
+  version: "18"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -10,7 +10,7 @@ info:
     `backend/tests/test_contract.py`). Il décrit ce que fait le serveur réel, pas ce qu'on aimerait
     qu'il fasse. Un écart connu entre les deux côtés est dit dans la description de la route.
 
-    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (17).
+    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (18).
     Elle est montée à chaque évolution du protocole. L'extension `x-since-agent: N` d'une route
     donne la première version de l'agent qui la sert. Un client qui reçoit un 404 en texte brut
     (`404 page not found`, sans `detail`) sait que la route manque : agent plus ancien.
@@ -875,6 +875,46 @@ paths:
         "409": {$ref: "#/components/responses/Conflict"}
         "500": {$ref: "#/components/responses/ServerError"}
 
+  /v1/games/rename:
+    post:
+      tags: [agent]
+      operationId: gamesRename
+      summary: Renomme une image installée (ou un dossier de jeu) et le contexte du jeu
+      description: |
+        Corps `{from, to, folder}` : noms de jeu sans extension ; `folder` vrai pour un dossier `<nom>.pc`.
+        Renomme l'image installée (`renamed` faux si rien n'était installé : le contexte est traité quand
+        même) et déplace le contexte du jeu (sauvegardes, identité, état de synchro, archives) de la clé de
+        `from` vers celle de `to` ; `from_key` et `to_key` sont les clés avant et après, `moved` dit si un
+        contexte a été déplacé. Un envoi en cours sous l'ancien nom (`<from>.wsquashfs.part`) n'est pas
+        déplacé : il reste sous l'ancien nom. 400 pour un nom refusé (chemin, `dossier:`, `switch:`, nom
+        identique) ou un élément installé de mauvais type (`type inattendu` : dossier pour une image, fichier
+        pour un `.pc`). 409 `jeu monté ou en cours` si l'un des deux noms est monté, lancé ou verrouillé,
+        `cible déjà présente` si l'image, le dossier cible ou un envoi (`<to>.wsquashfs.part`) existe,
+        `contexte déjà présent sous la nouvelle clé` si le nouveau nom a déjà son contexte ; rien n'est alors
+        modifié. Si rien n'est installé sous `from` et que le contexte de sa clé appartient à une copie installée
+        sous un autre nom (identité de nom différent de `from`), la réponse est 200 avec `renamed` et `moved`
+        faux, `from_key` et `to_key` égales à la clé de `from` : rien n'est touché (le contexte reste à l'autre
+        copie). 409 `envoi en cours` si un envoi porte l'un des noms. 500 si la lecture de la copie échoue.
+      x-since-agent: 18
+      x-served-by: [agent]
+      parameters:
+        - $ref: "#/components/parameters/Machine"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GamesRenameRequest"}
+      responses:
+        "200":
+          description: Renommage fait (ou rien à renommer côté image).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GamesRenameReply"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+
   /v1/games/commit:
     post:
       tags: [agent]
@@ -1539,6 +1579,23 @@ components:
       required: [removed]
       properties:
         removed: {type: boolean}
+    GamesRenameRequest:
+      type: object
+      description: Les champs inconnus sont ignorés par l'agent. Noms de jeu sans extension.
+      required: [from, to, folder]
+      properties:
+        from: {type: string, minLength: 1}
+        to: {type: string, minLength: 1}
+        folder: {type: boolean, description: "Vrai : dossier de jeu `<nom>.pc` ; faux : image `<nom>.wsquashfs`."}
+    GamesRenameReply:
+      type: object
+      additionalProperties: false
+      required: [renamed, moved, from_key, to_key]
+      properties:
+        renamed: {type: boolean, description: "Vrai si l'image ou le dossier installé a été renommé."}
+        moved: {type: boolean, description: "Vrai si un contexte (sauvegardes, identité, synchro) a été déplacé."}
+        from_key: {type: string}
+        to_key: {type: string}
 
     Event:
       type: object
