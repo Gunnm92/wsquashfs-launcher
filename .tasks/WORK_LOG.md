@@ -13,6 +13,12 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-014 — 2026-12-18
+**What:** CI complète (scénarios shell compris) exigée avant chaque release ; binaire retiré du dépôt.
+**Outcome:** Release 2026.12.18-20-8d2ad3c. Deck à vérifier : s'il a un lanceur d'avant les releases, install.sh.
+
+---
+
 ## TASK-032 — 2026-12-18
 **What:** `--trial` n'est plus refusé quand l'icône tourne ; vérifié dans SteamBox.
 

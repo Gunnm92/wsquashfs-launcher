@@ -1,5 +1,19 @@
 # Done
 
+## TASK-014: Intégration continue, distribution par les Releases GitHub, docs à jour
+**Priority:** P2
+**Updated:** 2026-12-18 16:29
+
+Pas de CI ; `make lint` ignore internal/ ; binaire de 14 Mo committé 177 fois ; docs périmées (agent 11, lipgloss seule dépendance) ; worktree d'agent du 12/11 oublié.
+
+### Plan
+
+- CI : analyse et tests Go, scénarios shell (FUSE et overlay noyau obligatoires), puis release si tout passe.
+- `--update` et install.sh lisent les releases ; le binaire n'est plus versionné.
+- Premier passage complet : release 2026.12.18-20-8d2ad3c.
+- À savoir : un lanceur d'avant les releases ne se met plus à jour seul, le réinstaller avec install.sh (Deck non vérifié, injoignable le 18/12).
+
+---
 ## TASK-032: --trial répond toujours « busy » quand le tray tourne
 **Priority:** P2 | **Tags:** trial, bug
 **Updated:** 2026-12-18 16:26
