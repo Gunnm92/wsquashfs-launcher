@@ -501,6 +501,26 @@ func TestSyncRunNoPeersAndUnreachable(t *testing.T) {
 	}
 }
 
+// TestSyncRunAcceptsDisplayName : --sync "<nom du jeu>" vise le contexte de ce nom, comme sa clé.
+func TestSyncRunAcceptsDisplayName(t *testing.T) {
+	r := newSyncRig(t) // XDG_CONFIG_HOME jetable, avec le jeton de l'agent de test
+	if err := syncer().SaveIdentity(syncRigGame, savesync.Identity{Name: "Mon Jeu (v2)"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := savesync.SaveConfig(savesync.Config{ID: "client-machine-01", Peers: []savesync.Peer{r.peer}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{syncRigGame, "Mon Jeu (v2)"} {
+		out, _ := capteUI(t)
+		if rc := syncer().Run([]string{"status", name}); rc != 0 {
+			t.Errorf("%s : code %d : %q", name, rc, out.String())
+		}
+		if strings.Contains(out.String(), "aucune sauvegarde") {
+			t.Errorf("%s : non reconnu : %q", name, out.String())
+		}
+	}
+}
+
 // TestSyncCommandAction : --sync termine le parsing (action « sync », reste en arguments), ne lance
 // pas de jeu, et l'agent l'appelle comme action de maintenance (--sync, jeu facultatif).
 func TestSyncCommandAction(t *testing.T) {

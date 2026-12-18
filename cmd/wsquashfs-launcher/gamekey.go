@@ -28,6 +28,12 @@ func gameKey(name string) string {
 	return keySyncer().NameKey(name)
 }
 
+// savedKey : gameKey pour --save, --clear et --erase : à nom d'affichage égal, le contexte qui a des
+// sauvegardes (savesync.SavedKey).
+func savedKey(name string) string {
+	return keySyncer().SavedKey(name)
+}
+
 // gameSystem : système d'une image ou d'un dossier de jeu, d'après roms/<système>/ ; "" hors d'un
 // dossier roms/ (aucun préfixe, comme win).
 func gameSystem(p string) string {

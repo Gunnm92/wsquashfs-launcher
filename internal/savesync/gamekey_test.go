@@ -3,6 +3,7 @@ package savesync
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -160,5 +161,33 @@ func TestContextKeyLeavesOldNames(t *testing.T) {
 	}
 	if id, ok := s.LoadIdentity(key); !ok || id.Name != "Split Fiction" || id.System != "win" {
 		t.Errorf("identité %+v", id)
+	}
+}
+
+// TestKeyAmongSkipsEmptyNamesake : deux contextes au même nom d'affichage (copie installée hors de
+// roms/, image d'une autre plateforme) : celui que has reconnaît, pas le premier par ordre alphabétique.
+func TestKeyAmongSkipsEmptyNamesake(t *testing.T) {
+	s := testSyncer(t)
+	for _, k := range []string{"arcadegame", "exaarcadegame", "segaallsarcadegame"} {
+		if err := s.SaveIdentity(k, Identity{Name: "Arcade Game"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in := func(keys ...string) func(string) bool {
+		return func(k string) bool { return slices.Contains(keys, k) }
+	}
+	for _, c := range []struct {
+		name string
+		has  func(string) bool
+		want string
+	}{
+		{"un seul homonyme reconnu", in("segaallsarcadegame"), "segaallsarcadegame"},
+		{"clé habituelle reconnue", in("arcadegame", "segaallsarcadegame"), "arcadegame"},
+		{"deux homonymes : pas de choix", in("exaarcadegame", "segaallsarcadegame"), "arcadegame"},
+		{"aucun", in(), "arcadegame"},
+	} {
+		if got := s.KeyAmong("Arcade Game", c.has); got != c.want {
+			t.Errorf("%s : %q, attendu %q", c.name, got, c.want)
+		}
 	}
 }

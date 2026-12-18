@@ -76,6 +76,12 @@ func TestLaunchesGame(t *testing.T) {
 		"--info Jeu.wsquashfs":         false,
 		"--wine tkg --list":            false,
 		"--option-inconnue":            true,
+		"--prepare Jeu.wsquashfs":      true,
+		"--tray run":                   false,
+		"--tray run resume":            false,
+		"--stop":                       false,
+		"--stop Jeu":                   false,
+		"--complete 5 ws --l":          false,
 	}
 	for line, want := range cases {
 		if got := launchesGame(strings.Fields(line)); got != want {

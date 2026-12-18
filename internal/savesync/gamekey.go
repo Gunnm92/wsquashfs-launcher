@@ -168,3 +168,32 @@ func SystemOf(p string) string {
 	}
 	return filepath.Base(dir)
 }
+
+// SavedKey : clé du contexte sauvegardé d'un nom reçu : à nom d'affichage égal, celui qui a des
+// sauvegardes (couche de l'overlay, copie de travail ou mise de côté du mode copy).
+func (s *Syncer) SavedKey(name string) string {
+	return s.KeyAmong(name, func(key string) bool {
+		return ValidGame(key) && (isDirPath(filepath.Join(s.env.SavesDir, key)) || isDirPath(s.UsersDir(key)))
+	})
+}
+
+// KeyAmong : clé d'un nom reçu (NameKey) parmi les contextes que has reconnaît. Plusieurs contextes
+// peuvent porter le même nom d'affichage (image d'un système et copie installée hors de roms/) : si
+// has refuse la clé de NameKey, le seul homonyme reconnu la remplace ; s'il y en a plusieurs, aucun
+// choix n'est fait à la place de l'utilisateur.
+func (s *Syncer) KeyAmong(name string, has func(key string) bool) string {
+	key := s.NameKey(name)
+	if has(key) {
+		return key
+	}
+	var match []string
+	for k, id := range s.identities() {
+		if id.Name == name && has(k) {
+			match = append(match, k)
+		}
+	}
+	if len(match) == 1 {
+		return match[0]
+	}
+	return key
+}

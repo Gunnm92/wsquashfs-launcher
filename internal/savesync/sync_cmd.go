@@ -373,6 +373,24 @@ func syncNoPeers() {
 	ui.Code("wsquashfs-launcher --sync wsq://…")
 }
 
+// remoteKey : clé du seul jeu distant qui porte ce nom d'affichage ; key s'il n'y en a pas, ou plusieurs.
+func remoteKey(remote []RemoteSave, name, key string) string {
+	found := ""
+	for _, r := range remote {
+		if r.Label != name || !validSyncName(r.Name) {
+			continue
+		}
+		if found != "" {
+			return key
+		}
+		found = r.Name
+	}
+	if found == "" {
+		return key
+	}
+	return found
+}
+
 // syncStateGames : jeux ayant un état de synchro enregistré pour une machine associée.
 func syncStateGames(stateRoot, peerID string) []string {
 	entries, err := os.ReadDir(filepath.Join(stateRoot, peerID))
@@ -442,11 +460,18 @@ func (s *Syncer) syncRun(cfg Config, game string, dryRun bool) int {
 		}
 		slices.Sort(names)
 		if game != "" {
-			if !games[game] {
+			key := game
+			if !games[key] { // nom d'affichage : sa clé
+				key = s.KeyAmong(game, func(k string) bool { return games[k] })
+			}
+			if !games[key] { // nom connu de l'autre machine seulement (jeu jamais lancé ici)
+				key = remoteKey(remote, game, key)
+			}
+			if !games[key] {
 				ui.NewGames([]string{game}).Line(ui.Skip, game, "aucune sauvegarde ici ni sur "+peer.Name)
 				continue
 			}
-			names = []string{game}
+			names = []string{key}
 		}
 		// Nom affiché : nom lisible d'un dossier ou d'un jeu Switch (d'ici, sinon de l'autre machine).
 		labels := map[string]string{}

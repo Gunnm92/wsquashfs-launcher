@@ -1,7 +1,7 @@
 package savesync
 
 // Renommage d'un jeu : quand le nom d'un jeu change, son contexte (saves/<clé>, identité, état de
-// synchro par pair, archives --erase) passe de la clé de l'ancien nom à celle du nouveau.
+// synchro par pair, archives --erase, image mémorisée, copie de travail et mise de côté du mode copy) passe de la clé de l'ancien nom à celle du nouveau.
 
 import (
 	"errors"
@@ -156,6 +156,34 @@ func (s *Syncer) contextSteps(fromKey, toKey, backupDir string, hasID bool, id I
 			}
 		}
 	}
+	if s.env.CacheDir != "" {
+		if err := check(s.copyUsersStash(fromKey), s.copyUsersStash(toKey)); err != nil {
+			return nil, err
+		}
+		// Copie de travail du mode copy : elle contient les sauvegardes. Sans sa marque, wine/<clé>
+		// n'est qu'un point de montage : laissé, et pas une collision s'il est vide.
+		copySrc, copyDst := filepath.Join(s.env.CacheDir, "wine", fromKey), filepath.Join(s.env.CacheDir, "wine", toKey)
+		if isFile(filepath.Join(copySrc, ".wsquashfs_cache")) {
+			if entries, _ := os.ReadDir(copyDst); len(entries) > 0 {
+				return nil, fmt.Errorf("%w : %s", ErrContextExists, copyDst)
+			}
+			anySrc = true
+			steps = append(steps, renameStep{
+				do: func() error {
+					if err := os.Remove(copyDst); err != nil && !errors.Is(err, os.ErrNotExist) {
+						return err
+					}
+					return os.Rename(copySrc, copyDst)
+				},
+				undo: func() error { return os.Rename(copyDst, copySrc) },
+			})
+		}
+	}
+	imgSrc, imgDst := s.imageRecord(fromKey), s.imageRecord(toKey)
+	if exists(imgSrc) {
+		anySrc = true
+		steps = append(steps, imageRecordStep(imgSrc, imgDst))
+	}
 	if !anySrc {
 		return nil, nil
 	}
@@ -180,4 +208,52 @@ func (s *Syncer) contextSteps(fromKey, toKey, backupDir string, hasID bool, id I
 		)
 	}
 	return steps, nil
+}
+
+// imageRecord : fichier où le lancement mémorise le chemin de l'image du jeu de clé key.
+func (s *Syncer) imageRecord(key string) string {
+	return filepath.Join(s.env.SavesDir, ".images", key)
+}
+
+// imageRecordStep : déplacement d'un chemin d'image mémorisé. Celui d'un contexte disparu peut rester
+// sous la nouvelle clé : il est remplacé, et remis en cas d'annulation.
+func imageRecordStep(src, dst string) renameStep {
+	old, oldErr := os.ReadFile(dst)
+	return renameStep{
+		do: func() error { return os.Rename(src, dst) },
+		undo: func() error {
+			if err := os.Rename(dst, src); err != nil || oldErr != nil {
+				return err
+			}
+			return os.WriteFile(dst, old, 0o644)
+		},
+	}
+}
+
+// RenameImageRecord : après le renommage de l'image (from vers to, noms de jeu), met à jour le chemin
+// mémorisé du jeu de clé key. Sans cela, un jeu Steam (clé inchangée) n'a plus d'image connue jusqu'à
+// son prochain lancement : absent de --list, et son prefix vu comme orphelin par --clean. Rien n'est
+// changé si le chemin mémorisé existe toujours, est celui d'un autre nom, ou si la nouvelle image
+// n'est pas à côté.
+func (s *Syncer) RenameImageRecord(key, from, to string) error {
+	record := s.imageRecord(key)
+	data, err := os.ReadFile(record)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil // jamais lancé ici
+		}
+		return err
+	}
+	old := strings.TrimRight(string(data), "\n")
+	if GameNameOf(old) != from {
+		return nil
+	}
+	if _, err := os.Lstat(old); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	img := filepath.Join(filepath.Dir(old), to+strings.TrimPrefix(filepath.Base(old), from))
+	if _, err := os.Lstat(img); err != nil {
+		return nil
+	}
+	return os.WriteFile(record, []byte(img+"\n"), 0o644)
 }

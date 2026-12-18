@@ -307,3 +307,104 @@ func TestRenameContextRefusesSpecialNames(t *testing.T) {
 		})
 	}
 }
+
+// TestRenameContextCopyMode : mode copy, les sauvegardes sont dans la copie de travail et la mise de
+// côté : elles suivent le nouveau nom, même si un point de montage vide existe déjà sous la clé.
+func TestRenameContextCopyMode(t *testing.T) {
+	s := testSyncer(t)
+	if err := s.SaveIdentity("jeuancien", Identity{Name: "Jeu Ancien"}); err != nil {
+		t.Fatal(err)
+	}
+	wine := filepath.Join(s.env.CacheDir, "wine")
+	save := filepath.Join("drive_c", "users", "steamuser", "Documents", "save.dat")
+	rnPutFile(t, filepath.Join(wine, "jeuancien", ".wsquashfs_cache"))
+	rnPutFile(t, filepath.Join(wine, "jeuancien", save))
+	rnPutFile(t, filepath.Join(s.copyUsersStash("jeuancien"), "steamuser", "Documents", "stash.dat"))
+	if err := os.MkdirAll(filepath.Join(wine, "jeunouveau"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.RenameContext("Jeu Ancien", "Jeu Nouveau", "")
+	if err != nil || !res.Moved {
+		t.Fatalf("résultat %+v, erreur %v", res, err)
+	}
+	if n := len(CollectSaveFiles(s.UsersDir("jeunouveau"))); n != 1 {
+		t.Errorf("%d sauvegarde(s) sous la nouvelle clé, attendu 1", n)
+	}
+	if !gkExists(filepath.Join(s.copyUsersStash("jeunouveau"), "steamuser", "Documents", "stash.dat")) {
+		t.Error("mise de côté non déplacée")
+	}
+	if gkExists(filepath.Join(wine, "jeuancien")) || gkExists(s.copyUsersStash("jeuancien")) {
+		t.Error("reste sous l'ancienne clé")
+	}
+}
+
+// TestRenameContextCopyModeCollision : une copie de travail ou une mise de côté déjà là : refus, rien de touché.
+func TestRenameContextCopyModeCollision(t *testing.T) {
+	for _, taken := range []string{"wine", "copy-users"} {
+		s := testSyncer(t)
+		src := filepath.Join(s.env.CacheDir, "wine", "jeuancien")
+		rnPutFile(t, filepath.Join(src, ".wsquashfs_cache"))
+		rnPutFile(t, filepath.Join(s.env.CacheDir, taken, "jeunouveau", "x"))
+		if _, err := s.RenameContext("jeuancien", "Jeu Nouveau", ""); !errors.Is(err, ErrContextExists) {
+			t.Errorf("%s : erreur %v, attendu ErrContextExists", taken, err)
+		}
+		if !gkExists(filepath.Join(src, ".wsquashfs_cache")) {
+			t.Errorf("%s : copie d'origine déplacée malgré le refus", taken)
+		}
+	}
+}
+
+// TestRenameContextCopyModeRollback : échec après le déplacement de la copie et du chemin d'image :
+// tout revient, y compris un ancien chemin remplacé.
+func TestRenameContextCopyModeRollback(t *testing.T) {
+	s := testSyncer(t)
+	if err := s.SaveIdentity("jeuancien", Identity{Name: "Jeu Ancien"}); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(s.env.CacheDir, "wine", "jeuancien", ".wsquashfs_cache")
+	rnPutFile(t, src)
+	rnPutFile(t, s.imageRecord("jeuancien"))
+	if err := os.WriteFile(s.imageRecord("jeunouveau"), []byte("reste"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rnLockDir(t, s.identityDir())
+	if _, err := s.RenameContext("Jeu Ancien", "Jeu Nouveau", ""); err == nil {
+		t.Fatal("erreur attendue")
+	}
+	if !gkExists(src) {
+		t.Error("copie de travail non remise")
+	}
+	for key, want := range map[string]string{"jeuancien": "x", "jeunouveau": "reste"} {
+		if got, _ := os.ReadFile(s.imageRecord(key)); string(got) != want {
+			t.Errorf(".images/%s = %q, attendu %q", key, got, want)
+		}
+	}
+}
+
+// TestRenameImageRecord : le chemin mémorisé suit l'image renommée, et seulement elle.
+func TestRenameImageRecord(t *testing.T) {
+	for _, c := range []struct{ name, recorded, present, want string }{
+		{"image renommée", "Vieux.wsquashfs", "Neuf.wsquashfs", "Neuf.wsquashfs"},
+		{"dossier .pc", "Vieux.pc", "Neuf.pc", "Neuf.pc"},
+		{"ancienne image toujours là", "Vieux.wsquashfs", "Vieux.wsquashfs", "Vieux.wsquashfs"},
+		{"nouvelle image absente", "Vieux.wsquashfs", "Autre.wsquashfs", "Vieux.wsquashfs"},
+		{"autre jeu", "Autre.wsquashfs", "Neuf.wsquashfs", "Autre.wsquashfs"},
+	} {
+		s := testSyncer(t)
+		roms := t.TempDir()
+		rnPutFile(t, filepath.Join(roms, c.present))
+		rnPutFile(t, s.imageRecord("vieux"))
+		if err := os.WriteFile(s.imageRecord("vieux"), []byte(filepath.Join(roms, c.recorded)+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.RenameImageRecord("vieux", "Vieux", "Neuf"); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(s.imageRecord("vieux")); string(got) != filepath.Join(roms, c.want)+"\n" {
+			t.Errorf("%s : %q", c.name, got)
+		}
+	}
+	if err := testSyncer(t).RenameImageRecord("inconnu", "Vieux", "Neuf"); err != nil {
+		t.Errorf("jamais lancé : %v", err)
+	}
+}

@@ -3,10 +3,12 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeProc : processus factice sous un faux /proc (cmdline, environ, comm, stat).
@@ -193,5 +195,41 @@ func TestParseArgsStop(t *testing.T) {
 	o, err = parseArgs([]string{"--stop"})
 	if err != nil || o.action != "stop" || len(o.cmdArgs) != 0 {
 		t.Fatalf("--stop sans jeu : %+v, %v", o, err)
+	}
+}
+
+// TestLauncherPIDByShortName : un jeu lancé par le nom court (argv[0] « ws ») reste reconnu par --stop
+// et l'icône ; un autre programme nommé ws, non.
+func TestLauncherPIDByShortName(t *testing.T) {
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skip("sleep absent")
+	}
+	data, err := os.ReadFile(sleep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for exe, want := range map[string]bool{"wsquashfs-launcher": true, "autre": false} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, exe), data, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(dir, "ws")
+		if err := os.Symlink(exe, link); err != nil {
+			t.Fatal(err)
+		}
+		c := exec.Command(link, "30")
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		// Start rend la main pendant execve : /proc/PID/cmdline n'est rempli qu'un peu après.
+		for i := 0; i < 100 && len(readCmdline(c.Process.Pid)) == 0; i++ {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if got := isLauncherPID(c.Process.Pid); got != want {
+			t.Errorf("ws -> %s : isLauncherPID = %v, attendu %v", exe, got, want)
+		}
+		_ = c.Process.Kill()
+		_ = c.Wait()
 	}
 }

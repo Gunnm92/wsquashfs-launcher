@@ -85,7 +85,7 @@ func copyPreserve(src, dst string) error {
 // son nom (d'image ou d'affichage) ou par sa clé.
 func cmdSave(args []string) int {
 	name := savesync.GameNameOf(args[0])
-	key := gameKey(name)
+	key := savedKey(name)
 	if !isDirPath(conf.savesDir + "/" + key) {
 		return fail("aucune sauvegarde pour " + name)
 	}

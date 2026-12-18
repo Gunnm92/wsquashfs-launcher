@@ -37,6 +37,7 @@ type Env struct {
 	MaxBody            int64         // taille maximale d'une archive reçue ; 0 : DefaultMaxBody
 	HeaderTimeout      time.Duration // attente des en-têtes d'une réponse ; 0 : 30 s
 	FetchHeaderTimeout time.Duration // idem pour la réception d'une archive ; 0 : 10 min
+	StallTimeout       time.Duration // envoi ou réception qui n'avance plus ; 0 : 30 s
 	AutoDialTimeout    time.Duration // connexion au manager à la sortie d'un jeu ; 0 : 2 s
 }
 

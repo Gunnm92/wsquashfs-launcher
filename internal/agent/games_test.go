@@ -1007,3 +1007,28 @@ func TestGamesRenamePartTarget(t *testing.T) {
 		t.Errorf("envoi de l'ancien nom déplacé : %v", err)
 	}
 }
+
+// TestGamesRenameSteamKeepsImageRecord : jeu avec numéro Steam : la clé reste, le chemin d'image
+// mémorisé suit le fichier renommé.
+func TestGamesRenameSteamKeepsImageRecord(t *testing.T) {
+	g, dir, saves := renameRig(t)
+	if err := os.WriteFile(filepath.Join(dir, "jeua.wsquashfs"), []byte("hsqs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.s.env.Syncer().SaveIdentity("jeua", savesync.Identity{Name: "jeua", AppID: "1234"}); err != nil {
+		t.Fatal(err)
+	}
+	record := filepath.Join(saves, ".images", "jeua")
+	if err := os.MkdirAll(filepath.Dir(record), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(record, []byte(filepath.Join(dir, "jeua.wsquashfs")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if rec := renameReq(g, "jeua", "jeub", false); rec.Code != http.StatusOK {
+		t.Fatalf("renommage : %d %s", rec.Code, rec.Body.String())
+	}
+	if got, _ := os.ReadFile(record); string(got) != filepath.Join(dir, "jeub.wsquashfs")+"\n" {
+		t.Errorf("chemin mémorisé : %q", got)
+	}
+}

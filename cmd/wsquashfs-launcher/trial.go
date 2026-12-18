@@ -92,7 +92,7 @@ func allPIDs() []int {
 
 // launcherRunning : un autre lanceur de jeu ou umu-run tourne (montages et
 // préfixes en conflit). L'agent, l'essai lui-même et les actions qui ne
-// lancent pas de jeu (--doctor, --list…) ne comptent pas.
+// lancent pas de jeu (--tray, --doctor, --list…) ne comptent pas.
 func launcherRunning() bool {
 	self, parent := os.Getpid(), os.Getppid()
 	for _, pid := range allPIDs() {
@@ -129,12 +129,15 @@ func isLauncherExe(pid int) bool {
 // prépare ou démonte un jeu, au lieu d'une action d'information ou de
 // maintenance sans montage. Ligne illisible : considérée comme un jeu.
 func launchesGame(args []string) bool {
+	if len(args) > 0 && args[0] == "--complete" { // complétion du shell, traitée avant parseArgs
+		return false
+	}
 	o, err := parseArgs(args)
 	if err != nil {
 		return true
 	}
 	switch o.action {
-	case "agent", "pair", "sync", "trial", "update", "setup", "help", "doctor", "list",
+	case "agent", "tray", "stop", "pair", "sync", "trial", "update", "setup", "help", "doctor", "list",
 		"info", "show", "save", "saves", "clean", "clear", "erase", "pack", "install":
 		return false
 	}

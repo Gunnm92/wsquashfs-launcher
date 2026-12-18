@@ -6,6 +6,7 @@ package savesync
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
@@ -201,6 +202,7 @@ type Client struct {
 const (
 	defaultHeaderTimeout      = 30 * time.Second
 	defaultFetchHeaderTimeout = 10 * time.Minute
+	defaultStallTimeout       = 30 * time.Second // Env.StallTimeout (sync_stall.go)
 )
 
 // RemoteSave : un jeu tel que la machine le voit pour la synchro (routes /v1/saves/list, partagées
@@ -293,9 +295,17 @@ func (c *Client) raw(hc *http.Client, method, path string, query url.Values, bod
 	if query != nil {
 		u += "?" + query.Encode()
 	}
-	req, err := http.NewRequest(method, u, body)
+	stall := orDuration(c.s.env.StallTimeout, defaultStallTimeout)
+	ctx, cancel := context.WithCancelCause(context.Background()) // annulé par stallRecv.Close, ou ici en cas d'échec
+	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
+		cancel(nil)
 		return nil, err
+	}
+	sending := &stallTimer{cancel: cancel}
+	if req.Body != nil && req.Body != http.NoBody { // ContentLength déjà posé par NewRequest
+		tail := stall + orDuration(c.s.env.HeaderTimeout, defaultHeaderTimeout)
+		req.Body = &stallSend{ReadCloser: req.Body, timer: sending, d: stall, tail: tail}
 	}
 	req.Header.Set("Authorization", "Bearer "+c.peer.Token)
 	req.Header.Set("X-Wsq-Machine", c.id)
@@ -303,12 +313,18 @@ func (c *Client) raw(hc *http.Client, method, path string, query url.Values, bod
 		req.Header.Set(k, v)
 	}
 	resp, err := hc.Do(req)
+	sending.stop() // réponse reçue ou échec : le corps envoyé ne compte plus
 	if err != nil {
+		if errors.Is(context.Cause(ctx), errStalled) {
+			err = errStalled
+		}
+		cancel(nil)
 		if errors.Is(err, ErrCertPin) {
 			return nil, fmt.Errorf("%s : empreinte du certificat différente (machine réinstallée ? refaire --pair puis --sync wsq://…)", c.label())
 		}
 		return nil, &unreachableError{err: err}
 	}
+	resp.Body = &stallRecv{ReadCloser: resp.Body, ctx: ctx, timer: &stallTimer{cancel: cancel}, d: stall}
 	return resp, nil
 }
 

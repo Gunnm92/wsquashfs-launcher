@@ -266,6 +266,25 @@ func TestEraseResolvesDisplayName(t *testing.T) {
 	}
 }
 
+// TestCommandsSkipEmptyNamesake : le jeu existe aussi installé hors de roms/ (même nom d'affichage,
+// sans sauvegarde) : --save, --clear et --erase visent le contexte qui a des sauvegardes.
+func TestCommandsSkipEmptyNamesake(t *testing.T) {
+	keepState(t)
+	isolateSaves(t)
+	for _, k := range []string{"arcadegame", "segaallsarcadegame"} {
+		if err := syncer().SaveIdentity(k, savesync.Identity{Name: "Arcade Game"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gkSave(t, "segaallsarcadegame")
+	if got := savedKey("Arcade Game"); got != "segaallsarcadegame" {
+		t.Errorf("savedKey = %q", got)
+	}
+	if got, ok := saveTargetsOf([]string{"Arcade Game"}); !ok || len(got) != 1 || got[0] != "segaallsarcadegame" {
+		t.Errorf("saveTargetsOf = %v %v", got, ok)
+	}
+}
+
 // Les verrous d'un jeu se prennent sous sa clé, quel que soit le nom donné (synchro, agent, commandes).
 func TestLockIdleGameByKey(t *testing.T) {
 	keepState(t)

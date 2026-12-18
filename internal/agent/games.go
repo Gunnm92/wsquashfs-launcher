@@ -26,6 +26,7 @@ import (
 	"wsquashfs-launcher/internal/download"
 	"wsquashfs-launcher/internal/filetree"
 	"wsquashfs-launcher/internal/savesync"
+	"wsquashfs-launcher/internal/ui"
 )
 
 const (
@@ -768,6 +769,10 @@ func (s *service) gamesRename(w http.ResponseWriter, r *http.Request) {
 			writeDetail(w, http.StatusInternalServerError, detail)
 			return
 		}
+	}
+	if err := sy.RenameImageRecord(res.ToKey, req.From, req.To); err != nil {
+		// Le jeu est renommé : le chemin sera réécrit à son prochain lancement.
+		ui.Warn("renommage : chemin d'image de " + res.ToKey + " non mis à jour : " + err.Error())
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"renamed": installed, "moved": res.Moved, "already": already, "from_key": res.FromKey, "to_key": res.ToKey,

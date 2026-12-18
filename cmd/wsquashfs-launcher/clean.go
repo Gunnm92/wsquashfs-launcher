@@ -544,7 +544,7 @@ func saveTargetsOf(args []string) ([]string, bool) {
 		return savedGames(), true
 	}
 	name := savesync.GameNameOf(args[0])
-	key := gameKey(name)
+	key := savedKey(name)
 	if !isDirPath(conf.savesDir+"/"+key) && !isDirPath(copyUsersStash(key)) {
 		ui.StatusLine(ui.Skip, "Aucune sauvegarde pour "+name)
 		return nil, false

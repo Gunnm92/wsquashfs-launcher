@@ -451,10 +451,11 @@ func readStopPid(name string) int {
 	return pid
 }
 
-// isLauncherPID : le processus est bien un wsquashfs-launcher (PID réutilisé sinon).
+// isLauncherPID : le processus est bien un wsquashfs-launcher (PID réutilisé sinon), reconnu à son
+// argv[0], ou à son exécutable quand il est lancé par le nom court (argv[0] « ws »).
 func isLauncherPID(pid int) bool {
 	args := readCmdline(pid)
-	return len(args) > 0 && strings.Contains(filepath.Base(args[0]), "wsquashfs-launcher")
+	return len(args) > 0 && (strings.Contains(filepath.Base(args[0]), "wsquashfs-launcher") || isLauncherExe(pid))
 }
 
 // runningStopGames : jeux en cours qui répondent à --stop, triés.
