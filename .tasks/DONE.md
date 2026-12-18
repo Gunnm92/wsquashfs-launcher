@@ -1,5 +1,78 @@
 # Done
 
+## TASK-036: --stop et « Quitter » ne voient pas un jeu lancé par le nom court ws
+**Priority:** P3 | **Tags:** tray, bug
+**Updated:** 2026-12-18 15:30
+
+`isLauncherPID` (`cmd/wsquashfs-launcher/endwatch.go`) cherche « wsquashfs-launcher » dans argv[0]. Lancé par le lien `ws`, argv[0] vaut `ws` : `readStopPid` croit le fichier PID périmé et l'efface. `--stop` répond « Pas de partie en cours », et « Quitter : <jeu> » ne s'affiche pas dans l'icône.
+
+**Reproduit le 18/12/2026** avec un processus factice lancé par un lien `ws`.
+
+**À faire :** s'appuyer aussi sur `/proc/PID/exe`, comme `isLauncherExe` (`trial.go`) ; ajouter le test.
+
+### Plan
+
+- `isLauncherPID` reconnaît aussi le lanceur à son exécutable (`isLauncherExe`).
+- Test avec un vrai processus lancé par un lien `ws`, et un `ws` étranger refusé.
+
+---
+## TASK-035: Fin de partie : envoi des sauvegardes sans limite de durée si le manager se fige
+**Priority:** P2 | **Tags:** sync, bug
+**Updated:** 2026-12-18 15:30
+
+`Client.Send` (`internal/savesync/sync_http.go`) n'a pas de délai sur l'envoi du corps : `ResponseHeaderTimeout` ne compte qu'une fois le corps parti. Un manager qui accepte la connexion puis ne lit plus bloque `AutoAfterGame`, donc la sortie du jeu : image montée et verrou tenu.
+
+**Reproduit le 18/12/2026 :** serveur de test qui ne lit pas le corps, sauvegarde de 40 Mo, délai d'en-têtes à 1 s : toujours bloqué après 15 s.
+
+**À faire :** couper un envoi qui n'avance plus (délai d'inactivité plutôt que durée totale, une grosse sauvegarde sur un réseau lent doit passer) ; ajouter le test.
+
+### Plan
+
+- `sync_stall.go` : un échange sans aucune donnée pendant 30 s est coupé, à l'envoi comme à la réception ; un transfert lent qui avance passe.
+- Machine figée dite injoignable : la partie se termine, la sauvegarde reste ici.
+- Tests : envoi figé, réponse figée, transfert lent non coupé.
+
+---
+## TASK-034: Renommage d'un jeu : contexte incomplet (mode copy, jeu avec numéro Steam)
+**Priority:** P2 | **Tags:** agent, sauvegardes, bug
+**Updated:** 2026-12-18 15:30
+
+Deux défauts reproduits le 18/12/2026 par des tests jetables (`RenameContext`, `internal/savesync/rename.go`) :
+
+- **Mode copy (sans FUSE) :** `cacheDir/wine/<clé>` et `cacheDir/copy-users/<clé>` ne suivent pas le renommage. Les sauvegardes restent sous l'ancienne clé et le jeu renommé n'en voit aucune.
+- **Jeu avec numéro Steam :** la clé ne change pas, mais `saves/.images/<clé>` garde l'ancien chemin. `gameImage` ne retrouve pas l'image : `--list` ne montre plus le jeu, et `--clean`, lancé avant le prochain lancement, retire le prefix si aucune sauvegarde n'est reconnue. SteamBox : 8 contextes sur 126 ont un numéro Steam.
+
+**À faire :** déplacer aussi ces dossiers (avec annulation en cas d'échec), mettre `.images/<clé>` à jour avec le nouveau chemin, ajouter les deux tests.
+
+### Plan
+
+- Renommage : la copie de travail du mode copy, sa mise de côté et `.images/<clé>` suivent la nouvelle clé, avec annulation ; collision refusée avant tout déplacement.
+- `RenameImageRecord` : chemin d'image mis à jour après le renommage du fichier (jeu avec numéro Steam, stockage partagé).
+- 5 tests Go, dont la route de l'agent.
+
+---
+## TASK-033: Scénarios shell en échec depuis la règle de nommage
+**Priority:** P1 | **Tags:** tests
+**Updated:** 2026-12-18 15:14
+
+`tests/run-tests.sh` échoue depuis la règle de nommage du 12/12/2026 (dernier passage conforme : 3f00723, 171 + 9 scénarios).
+
+**Cause :** le harnais cherche encore les anciens noms (`saves/Solo Game`, `locks/Old32.lock`) au lieu des clés (`windowssologame`, `windowsold32`). Les scénarios « jeu en cours », « verrouillé » et « sauvegarde après ménage » ne vérifient donc plus rien.
+
+**À faire :**
+- adapter le harnais aux clés avant de régénérer les références ;
+- relire les écarts scénario par scénario : aucune régression ne doit être validée par `--update` ;
+- vérifier par mutation que les scénarios de protection échouent bien sans la protection.
+
+### Plan
+
+- Harnais adapté aux clés (saves, cache, verrous, identités) ; `lock_state` signale un verrou absent.
+- Deux régressions du lanceur trouvées et corrigées : `--sync "<nom affiché>"` ne reconnaissait pas le jeu ; `--save`, `--clear` et `--erase` visaient un homonyme sans sauvegarde (copie installée hors de roms/). `KeyAmong`, `savedKey`, 3 tests Go.
+- Références régénérées après relecture par scénario : 171 + 9 conformes dans SteamBox.
+- Mutation (verrou et jeu en cours ignorés) : 12 scénarios échouent, comme attendu.
+- Reste : la CI ne lance pas ces scénarios ; les routes de l'agent gardent `NameKey` seul (homonymes) ; `--sync "<nom>"` ne cherche pas un nom connu seulement de l'autre machine.
+
+---
 ## TASK-030: Steam Deck mode Bureau : le jeu s'ouvre dans une petite fenêtre
 **Priority:** P2 | **Tags:** bug, steamdeck
 **Updated:** 2026-12-12 16:44

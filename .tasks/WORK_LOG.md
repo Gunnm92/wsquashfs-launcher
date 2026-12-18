@@ -13,6 +13,30 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-036 — 2026-12-18
+**What:** `--stop` et « Quitter » reconnaissent un jeu lancé par `ws`.
+
+---
+
+## TASK-035 — 2026-12-18
+**What:** Envoi et réception des sauvegardes coupés après 30 s sans aucune donnée.
+**Decisions:** Délai d'inactivité, pas de durée totale ; posé dans `Client.raw`, donc valable pour toutes les requêtes.
+
+---
+
+## TASK-034 — 2026-12-18
+**What:** Le renommage emporte aussi les sauvegardes du mode copy et le chemin d'image mémorisé.
+**Decisions:** Un point de montage vide sous la nouvelle clé n'est pas une collision.
+
+---
+
+## TASK-033 — 2026-12-18
+**What:** Scénarios shell réparés après la règle de nommage ; deux régressions du lanceur corrigées (`--sync` par nom affiché, `--save`/`--clear`/`--erase` avec un homonyme).
+**Decisions:** Clés écrites en dur dans le harnais ; résolution des homonymes limitée aux commandes, `NameKey` (verrous, agent) inchangé.
+**Outcome:** 171 + 9 conformes dans SteamBox, protections vérifiées par mutation. Scénarios passés à `roms/win`, comme les machines réelles, et ajoutés à la CI.
+
+---
+
 ## TASK-030 — 2026-12-12
 **What:** Deck en mode Bureau : petite fenêtre causée par le pilote Wayland de Wine (dalle tournée, Unity en 800×800).
 **Decisions:** WAYLAND=0 pour la Steam Deck seulement (profil Portable du manager, 9c65ade) ; lanceur inchangé.
