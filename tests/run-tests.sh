@@ -70,6 +70,9 @@ trap finish EXIT
 
 # ── Environnement isolé ────────────────────────────────────────────────
 
+# Réglages hérités de la machine : tous oubliés. XDG_CONFIG_HOME (défini par GitHub
+# Actions) faisait lire et écrire la vraie configuration, hors de $HOME (18/12).
+for var in "${!XDG_@}" "${!WSQUASHFS_@}"; do unset "$var"; done
 export HOME="${ROOT}/home"
 export WSQUASHFS_CACHE="${ROOT}/cache" WSQUASHFS_SAVES_DIR="${ROOT}/saves"
 export FAKELOG="${ROOT}/wine.log"
