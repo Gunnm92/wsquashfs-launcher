@@ -2,7 +2,7 @@
 # dans un conteneur Debian, avec wine-tkg, le Wine de Debian, DXVK,
 # VKD3D-Proton et d7vk.
 #
-# Construction :  docker compose build      (ou : docker build -t wsquashfs-launcher .)
+# Construction :  make build-docker         (ou : make build, puis docker build -t wsquashfs-launcher .)
 # Lancement :     ./run-docker.sh /chemin/jeu.wsquashfs
 #
 # Les jeux lancés par Proton (images sans prefix, prefixes Heroic/Steam) ne

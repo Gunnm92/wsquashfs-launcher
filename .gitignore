@@ -5,6 +5,10 @@ games/
 batocera.linux/
 *.wsquashfs.keys
 
+# Binaire compilé (make build) : publié par les releases GitHub, jamais versionné
+/wsquashfs-launcher
+/wsquashfs-launcher.sha256
+
 # Répertoires de montage
 .squashfs/
 

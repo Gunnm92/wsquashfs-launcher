@@ -51,8 +51,8 @@ dépendance doit être justifiée.
   elle se reproduit avec go1.27.5 (ligne `toolchain` de `go.mod`, à la racine)
 - Publication : un push sur `main` lance `.github/workflows/ci.yml`, qui vérifie,
   teste, compile, puis publie une release GitHub si le binaire a changé.
-  `--update` et `install.sh` lisent la dernière release. Ne plus committer le
-  binaire : celui du dépôt ne sert qu'aux lanceurs d'avant les releases
+  `--update` et `install.sh` lisent la dernière release. Le binaire n'est
+  pas versionné (`.gitignore`)
 - `make lint` lance `gofmt` et `go vet` (et `shellcheck` sur les scripts)
 - Les fonctions gardent les noms de l'ancienne version bash quand c'est possible,
   et les dates (JJ/MM) des commentaires renvoient aux constats qui ont motivé
@@ -92,7 +92,8 @@ montages FUSE mais un faux Wine/Proton/umu qui journalise ses appels, et
 compare la trace obtenue à `tests/expected.out`. Les tests unitaires Go
 (`go test ./...` à la racine, ou `make test`) complètent cette suite.
 Les scénarios se lancent dans un environnement avec `/dev/fuse` (le conteneur
-SteamBox, par exemple), pas dans un conteneur sans FUSE.
+SteamBox, par exemple), pas dans un conteneur sans FUSE. La CI les lance à
+chaque push (job `scenarios`) : sans eux, aucune release n'est publiée.
 
 ```bash
 make test          # tests Go puis scénarios : « ✓ N scénarios conformes »

@@ -28,7 +28,7 @@ build:
 	@sha256sum wsquashfs-launcher > wsquashfs-launcher.sha256
 	@echo "✓ wsquashfs-launcher compilé (empreinte : wsquashfs-launcher.sha256)"
 
-# Le binaire du dépôt s'installe lui-même (install.sh ne sert qu'à le
+# Le binaire compilé s'installe lui-même (install.sh ne sert qu'à le
 # télécharger sur une machine qui ne l'a pas encore).
 install:
 	@./wsquashfs-launcher --setup
@@ -68,7 +68,7 @@ clean:
 	@echo "✓ Copies supprimées"
 	@echo "  Les sauvegardes overlay sont préservées dans ~/.local/share/wsquashfs/saves/"
 
-build-docker:
+build-docker: build
 	@echo "Construction de l'image Docker..."
 	@docker compose build
 	@echo "✓ Image construite"

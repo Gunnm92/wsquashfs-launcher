@@ -93,7 +93,7 @@ Toutes les clés : [README.md](README.md) et [autorun.cmd.example](autorun.cmd.e
 ## 🐳 Docker
 
 ```bash
-make build-docker                          # ou : docker compose build
+make build-docker                          # ou : make build && docker compose build
 ./run-docker.sh /chemin/vers/MonJeu.wsquashfs
 ./run-docker.sh --doctor
 ```
