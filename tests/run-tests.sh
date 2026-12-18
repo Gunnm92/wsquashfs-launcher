@@ -367,6 +367,7 @@ normalize() {
         -e 's#^\(  ✓ [a-z0-9-]*\) (\(/\|ROOT/sysbin/\)[^)]*)#\1 (PATH)#' \
         -e 's/^\(Environnement *: \).*/\1ENV/' \
         -e 's/ \{1,\}[0-9][0-9.,]*[KMGT] │/ SIZE │/g' \
+        -e 's# \{1,\}0 │ ROOT/# SIZE │ ROOT/#' \
         -e 's/^\(Taille *: \).*/\1SIZE/' \
         -e 's/associée le [0-9-]* [0-9:]*)/associée le DATE)/' \
         -e 's/^Machines associées ([0-9]*)$/Machines associées (N)/' \

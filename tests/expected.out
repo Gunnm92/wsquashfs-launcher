@@ -4814,13 +4814,13 @@ Mode             : overlay (image + fuse-overlayfs)
 ├──────────────────────┼───────┼─────────┼─────────────┼──────────────────────────────────────────────────────────────────────────────┤
 │ Arcade Game          │ -     │ 1.2.3   │ SIZE │ ROOT/userdata/roms/win/Arcade Game.wsquashfs          │
 │ Hook Game            │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Hook Game.wsquashfs            │
-│ Joint Game           │ -     │ -       │           0 │ ROOT/userdata/roms/win/Joint Game.wsquashfs           │
+│ Joint Game           │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Joint Game.wsquashfs           │
 │ Loader Game          │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Loader Game.wsquashfs          │
 │ Missing Runner Game  │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Missing Runner Game.wsquashfs  │
 │ Named Game           │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Named Game.wsquashfs           │
 │ Old32                │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Old32.wsquashfs                │
 │ Pre Fail Game        │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Pre Fail Game.wsquashfs        │
-│ Proton Game          │ -     │ -       │           0 │ ROOT/userdata/roms/win/Proton Game.wsquashfs          │
+│ Proton Game          │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Proton Game.wsquashfs          │
 │ Relative Runner Game │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Relative Runner Game.wsquashfs │
 │ Solo Game            │ monté │ -       │ SIZE │ ROOT/userdata/roms/win/Solo Game.wsquashfs            │
 │ Two Runners Game     │ -     │ -       │ SIZE │ ROOT/userdata/roms/win/Two Runners Game.wsquashfs     │
@@ -6484,19 +6484,19 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 ╭──────────────────────┬──────┬─────────┬─────────────┬──────────────────────────────────────────────────────────────────────────────╮
 │ Jeu                  │ État │ Version │ Sauvegardes │ Image                                                                        │
 ├──────────────────────┼──────┼─────────┼─────────────┼──────────────────────────────────────────────────────────────────────────────┤
-│ Arcade Game          │ -    │ 1.2.3   │           0 │ ROOT/userdata/roms/win/Arcade Game.wsquashfs          │
-│ Hook Game            │ -    │ -       │           0 │ ROOT/userdata/roms/win/Hook Game.wsquashfs            │
+│ Arcade Game          │ -    │ 1.2.3   │ SIZE │ ROOT/userdata/roms/win/Arcade Game.wsquashfs          │
+│ Hook Game            │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Hook Game.wsquashfs            │
 │ Joint Game           │ -    │ -       │      aucune │ ROOT/userdata/roms/win/Joint Game.wsquashfs           │
-│ Loader Game          │ -    │ -       │           0 │ ROOT/userdata/roms/win/Loader Game.wsquashfs          │
-│ Missing Runner Game  │ -    │ -       │           0 │ ROOT/userdata/roms/win/Missing Runner Game.wsquashfs  │
-│ Named Game           │ -    │ -       │           0 │ ROOT/userdata/roms/win/Named Game.wsquashfs           │
-│ Old32                │ -    │ -       │           0 │ ROOT/userdata/roms/win/Old32.wsquashfs                │
-│ Pre Fail Game        │ -    │ -       │           0 │ ROOT/userdata/roms/win/Pre Fail Game.wsquashfs        │
+│ Loader Game          │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Loader Game.wsquashfs          │
+│ Missing Runner Game  │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Missing Runner Game.wsquashfs  │
+│ Named Game           │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Named Game.wsquashfs           │
+│ Old32                │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Old32.wsquashfs                │
+│ Pre Fail Game        │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Pre Fail Game.wsquashfs        │
 │ Proton Game          │ -    │ -       │      aucune │ ROOT/userdata/roms/win/Proton Game.wsquashfs          │
-│ Relative Runner Game │ -    │ -       │           0 │ ROOT/userdata/roms/win/Relative Runner Game.wsquashfs │
-│ Solo Game            │ -    │ -       │           0 │ ROOT/userdata/roms/win/Solo Game.wsquashfs            │
-│ Two Runners Game     │ -    │ -       │           0 │ ROOT/userdata/roms/win/Two Runners Game.wsquashfs     │
-│ Wine Joint Game      │ -    │ -       │           0 │ ROOT/userdata/roms/win/Wine Joint Game.wsquashfs      │
+│ Relative Runner Game │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Relative Runner Game.wsquashfs │
+│ Solo Game            │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Solo Game.wsquashfs            │
+│ Two Runners Game     │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Two Runners Game.wsquashfs     │
+│ Wine Joint Game      │ -    │ -       │ SIZE │ ROOT/userdata/roms/win/Wine Joint Game.wsquashfs      │
 ╰──────────────────────┴──────┴─────────┴─────────────┴──────────────────────────────────────────────────────────────────────────────╯
 
 Sauvegardes      : ROOT/saves (SIZE au total)
@@ -7693,19 +7693,19 @@ Erreur : Old32 est déjà lancé
 ╭──────────────────────┬──────────┬─────────┬─────────────┬──────────────────────────────────────────────────────────────────────────────╮
 │ Jeu                  │ État     │ Version │ Sauvegardes │ Image                                                                        │
 ├──────────────────────┼──────────┼─────────┼─────────────┼──────────────────────────────────────────────────────────────────────────────┤
-│ Arcade Game          │ -        │ 1.2.3   │           0 │ ROOT/userdata/roms/win/Arcade Game.wsquashfs          │
-│ Hook Game            │ -        │ -       │           0 │ ROOT/userdata/roms/win/Hook Game.wsquashfs            │
+│ Arcade Game          │ -        │ 1.2.3   │ SIZE │ ROOT/userdata/roms/win/Arcade Game.wsquashfs          │
+│ Hook Game            │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Hook Game.wsquashfs            │
 │ Joint Game           │ -        │ -       │      aucune │ ROOT/userdata/roms/win/Joint Game.wsquashfs           │
-│ Loader Game          │ -        │ -       │           0 │ ROOT/userdata/roms/win/Loader Game.wsquashfs          │
-│ Missing Runner Game  │ -        │ -       │           0 │ ROOT/userdata/roms/win/Missing Runner Game.wsquashfs  │
-│ Named Game           │ -        │ -       │           0 │ ROOT/userdata/roms/win/Named Game.wsquashfs           │
-│ Old32                │ en cours │ -       │           0 │ ROOT/userdata/roms/win/Old32.wsquashfs                │
-│ Pre Fail Game        │ -        │ -       │           0 │ ROOT/userdata/roms/win/Pre Fail Game.wsquashfs        │
+│ Loader Game          │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Loader Game.wsquashfs          │
+│ Missing Runner Game  │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Missing Runner Game.wsquashfs  │
+│ Named Game           │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Named Game.wsquashfs           │
+│ Old32                │ en cours │ -       │ SIZE │ ROOT/userdata/roms/win/Old32.wsquashfs                │
+│ Pre Fail Game        │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Pre Fail Game.wsquashfs        │
 │ Proton Game          │ -        │ -       │      aucune │ ROOT/userdata/roms/win/Proton Game.wsquashfs          │
-│ Relative Runner Game │ -        │ -       │           0 │ ROOT/userdata/roms/win/Relative Runner Game.wsquashfs │
-│ Solo Game            │ -        │ -       │           0 │ ROOT/userdata/roms/win/Solo Game.wsquashfs            │
-│ Two Runners Game     │ -        │ -       │           0 │ ROOT/userdata/roms/win/Two Runners Game.wsquashfs     │
-│ Wine Joint Game      │ -        │ -       │           0 │ ROOT/userdata/roms/win/Wine Joint Game.wsquashfs      │
+│ Relative Runner Game │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Relative Runner Game.wsquashfs │
+│ Solo Game            │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Solo Game.wsquashfs            │
+│ Two Runners Game     │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Two Runners Game.wsquashfs     │
+│ Wine Joint Game      │ -        │ -       │ SIZE │ ROOT/userdata/roms/win/Wine Joint Game.wsquashfs      │
 ╰──────────────────────┴──────────┴─────────┴─────────────┴──────────────────────────────────────────────────────────────────────────────╯
 
 Sauvegardes      : ROOT/saves (SIZE au total)
@@ -7838,19 +7838,19 @@ Erreur : Old32 est déjà lancé
 ╭──────────────────────┬────────────┬─────────┬─────────────┬──────────────────────────────────────────────────────────────────────────────╮
 │ Jeu                  │ État       │ Version │ Sauvegardes │ Image                                                                        │
 ├──────────────────────┼────────────┼─────────┼─────────────┼──────────────────────────────────────────────────────────────────────────────┤
-│ Arcade Game          │ -          │ 1.2.3   │           0 │ ROOT/userdata/roms/win/Arcade Game.wsquashfs          │
-│ Hook Game            │ -          │ -       │           0 │ ROOT/userdata/roms/win/Hook Game.wsquashfs            │
+│ Arcade Game          │ -          │ 1.2.3   │ SIZE │ ROOT/userdata/roms/win/Arcade Game.wsquashfs          │
+│ Hook Game            │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Hook Game.wsquashfs            │
 │ Joint Game           │ -          │ -       │      aucune │ ROOT/userdata/roms/win/Joint Game.wsquashfs           │
-│ Loader Game          │ -          │ -       │           0 │ ROOT/userdata/roms/win/Loader Game.wsquashfs          │
-│ Missing Runner Game  │ -          │ -       │           0 │ ROOT/userdata/roms/win/Missing Runner Game.wsquashfs  │
-│ Named Game           │ -          │ -       │           0 │ ROOT/userdata/roms/win/Named Game.wsquashfs           │
-│ Old32                │ verrouillé │ -       │           0 │ ROOT/userdata/roms/win/Old32.wsquashfs                │
-│ Pre Fail Game        │ -          │ -       │           0 │ ROOT/userdata/roms/win/Pre Fail Game.wsquashfs        │
+│ Loader Game          │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Loader Game.wsquashfs          │
+│ Missing Runner Game  │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Missing Runner Game.wsquashfs  │
+│ Named Game           │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Named Game.wsquashfs           │
+│ Old32                │ verrouillé │ -       │ SIZE │ ROOT/userdata/roms/win/Old32.wsquashfs                │
+│ Pre Fail Game        │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Pre Fail Game.wsquashfs        │
 │ Proton Game          │ -          │ -       │      aucune │ ROOT/userdata/roms/win/Proton Game.wsquashfs          │
-│ Relative Runner Game │ -          │ -       │           0 │ ROOT/userdata/roms/win/Relative Runner Game.wsquashfs │
+│ Relative Runner Game │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Relative Runner Game.wsquashfs │
 │ Solo Game            │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Solo Game.wsquashfs            │
-│ Two Runners Game     │ -          │ -       │           0 │ ROOT/userdata/roms/win/Two Runners Game.wsquashfs     │
-│ Wine Joint Game      │ -          │ -       │           0 │ ROOT/userdata/roms/win/Wine Joint Game.wsquashfs      │
+│ Two Runners Game     │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Two Runners Game.wsquashfs     │
+│ Wine Joint Game      │ -          │ -       │ SIZE │ ROOT/userdata/roms/win/Wine Joint Game.wsquashfs      │
 ╰──────────────────────┴────────────┴─────────┴─────────────┴──────────────────────────────────────────────────────────────────────────────╯
 
 Sauvegardes      : ROOT/saves (SIZE au total)
