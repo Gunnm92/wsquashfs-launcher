@@ -13,6 +13,11 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-032 — 2026-12-18
+**What:** `--trial` n'est plus refusé quand l'icône tourne ; vérifié dans SteamBox.
+
+---
+
 ## TASK-036 — 2026-12-18
 **What:** `--stop` et « Quitter » reconnaissent un jeu lancé par `ws`.
 
