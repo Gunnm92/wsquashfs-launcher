@@ -4,23 +4,23 @@
 │ Arcade Game · version 1.2.3 │
 ╰─────────────────────────────╯
 Environnement    : ENV
-Fichier          : ROOT/userdata/roms/windows/Arcade Game.wsquashfs
+Fichier          : ROOT/userdata/roms/win/Arcade Game.wsquashfs
 Mode             : overlay noyau (image + overlayfs, namespace utilisateur)
 ✓ Préfixe Wine détecté (structure Batocera)
 Préfixe          : mise à jour pour wine-9.0 (fake)
 → Import des fichiers de registre...
   b.reg
-Sauvegardes      : ROOT/userdata/saves/windows/Arcade Game (SAVEDIR/SAVEFILES)
+Sauvegardes      : ROOT/userdata/saves/win/Arcade Game (SAVEDIR/SAVEFILES)
 
 ▍Lancement
-  Exécutable   : ROOT/cache/wine/Arcade Game/drive_c/Game Dir/Bin/Game.EXE
+  Exécutable   : ROOT/cache/wine/arcadegame/drive_c/Game Dir/Bin/Game.EXE
   Arguments    : -fullscreen -w 1
   Wine         : ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/bin/wine (win64)
   Version Wine : wine-9.0 (fake)
-  Jeu          : ROOT/cache/wine/Arcade Game
-  Préfixe      : ROOT/cache/wine/Arcade Game
+  Jeu          : ROOT/cache/wine/arcadegame
+  Préfixe      : ROOT/cache/wine/arcadegame
   Utilisateur  : steamuser (adapté au prefix)
-  Sauvegardes  : ROOT/saves/Arcade Game
+  Sauvegardes  : ROOT/saves/arcadegame
   Manettes     : XInput, manette Xbox
   DXVK         : activé
   VKD3D        : activé
@@ -33,7 +33,7 @@ Sauvegardes      : ROOT/userdata/saves/windows/Arcade Game (SAVEDIR/SAVEFILES)
 ✓ Jeu terminé (code : 0)
 == rc=0
 WINE wine-tkg-fake cwd=ROOT args: [--version]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -45,7 +45,7 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=mscoree,mshtml=;winemenubuilder.exe=d
   WINEDEBUG=-all
@@ -57,8 +57,8 @@ WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINESERVER -w
-WINE wine-tkg-fake cwd=ROOT args: [regedit] [//?/unixROOT/cache/wine/Arcade Game/regs/b.reg]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+WINE wine-tkg-fake cwd=ROOT args: [regedit] [//?/unixROOT/cache/wine/arcadegame/regs/b.reg]
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -72,7 +72,7 @@ WINE wine-tkg-fake cwd=ROOT args: [regedit] [//?/unixROOT/cache/wine/Arcade Game
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -88,7 +88,7 @@ WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Ser
 WINESERVER -k
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [--version]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -99,8 +99,8 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-WINE wine-tkg-fake cwd=ROOT/cache/wine/Arcade Game/drive_c/Game Dir/Bin args: [ROOT/cache/wine/Arcade Game/drive_c/Game Dir/Bin/Game.EXE] [-fullscreen] [-w] [1]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+WINE wine-tkg-fake cwd=ROOT/cache/wine/arcadegame/drive_c/Game Dir/Bin args: [ROOT/cache/wine/arcadegame/drive_c/Game Dir/Bin/Game.EXE] [-fullscreen] [-w] [1]
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -121,7 +121,7 @@ d cache ->
 d cache/copy-users -> 
 d cache/locks -> 
 d cache/mnt -> 
-d cache/mnt/Arcade Game -> 
+d cache/mnt/arcadegame -> 
 d cache/ns -> 
 d cache/sessions -> 
 d cache/shaders -> 
@@ -129,23 +129,24 @@ d cache/shaders/dxvk ->
 d cache/shaders/nvidia -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
-d cache/wine/Arcade Game -> 
+d cache/wine/arcadegame -> 
 d saves -> 
+d saves/.games -> 
 d saves/.images -> 
 d saves/.work -> 
-d saves/Arcade Game -> 
-d saves/Arcade Game/pfx -> 
-d saves/Arcade Game/pfx/drive_c -> 
-d saves/Arcade Game/pfx/drive_c/Game Dir -> 
-d saves/Arcade Game/pfx/drive_c/Game Dir/Bin -> 
-d saves/Arcade Game/pfx/drive_c/users -> 
-d saves/Arcade Game/pfx/drive_c/users/steamuser -> 
-d saves/Arcade Game/pfx/drive_c/users/steamuser/Music -> 
-d saves/Arcade Game/pfx/drive_c/users/wsqtest -> 
-d saves/Arcade Game/pfx/drive_c/windows -> 
-d saves/Arcade Game/pfx/drive_c/windows/system32 -> 
-d saves/Arcade Game/pfx/drive_c/windows/syswow64 -> 
-d saves/Arcade Game/pfx/regs -> 
+d saves/arcadegame -> 
+d saves/arcadegame/pfx -> 
+d saves/arcadegame/pfx/drive_c -> 
+d saves/arcadegame/pfx/drive_c/Game Dir -> 
+d saves/arcadegame/pfx/drive_c/Game Dir/Bin -> 
+d saves/arcadegame/pfx/drive_c/users -> 
+d saves/arcadegame/pfx/drive_c/users/steamuser -> 
+d saves/arcadegame/pfx/drive_c/users/steamuser/Music -> 
+d saves/arcadegame/pfx/drive_c/users/wsqtest -> 
+d saves/arcadegame/pfx/drive_c/windows -> 
+d saves/arcadegame/pfx/drive_c/windows/system32 -> 
+d saves/arcadegame/pfx/drive_c/windows/syswow64 -> 
+d saves/arcadegame/pfx/regs -> 
 d src -> 
 d src/Arcade Game.wine -> 
 d src/Arcade Game.wine/drive_c -> 
@@ -244,32 +245,45 @@ d src/Wine Joint Game/runners/wine-mine/share ->
 d src/Wine Joint Game/runners/wine-mine/share/wine -> 
 d userdata -> 
 d userdata/roms -> 
-d userdata/roms/windows -> 
+d userdata/roms/win -> 
 d userdata/saves -> 
-d userdata/saves/windows -> 
-d userdata/saves/windows/Arcade Game -> 
-d userdata/saves/windows/Old32 -> 
-d userdata/saves/windows/Old32/drive_c -> 
-d userdata/saves/windows/Old32/drive_c/game -> 
-f cache/locks/Arcade Game.lock -> 
-f cache/locks/Folder Game.lock -> 
-f cache/locks/Hook Game.lock -> 
-f cache/locks/Joint Game.lock -> 
-f cache/locks/Loader Game.lock -> 
-f cache/locks/Missing Runner Game.lock -> 
-f cache/locks/Named Game.lock -> 
-f cache/locks/Old32.lock -> 
-f cache/locks/Pre Fail Game.lock -> 
-f cache/locks/Proton Game.lock -> 
-f cache/locks/Relative Runner Game.lock -> 
-f cache/locks/Solo Game.lock -> 
-f cache/locks/Two Runners Game.lock -> 
-f cache/locks/Wine Joint Game.lock -> 
-f saves/.images/Arcade Game -> 
-f saves/.images/Joint Game -> 
-f saves/.images/Proton Game -> 
-f saves/Arcade Game/pfx/drive_c/Game Dir/Bin/Game.EXE -> 
-f saves/Arcade Game/pfx/regs/b.reg -> 
+d userdata/saves/win -> 
+d userdata/saves/win/Arcade Game -> 
+d userdata/saves/win/Old32 -> 
+d userdata/saves/win/Old32/drive_c -> 
+d userdata/saves/win/Old32/drive_c/game -> 
+f cache/locks/arcadegame.lock -> 
+f cache/locks/foldergame.lock -> 
+f cache/locks/hookgame.lock -> 
+f cache/locks/jointgame.lock -> 
+f cache/locks/loadergame.lock -> 
+f cache/locks/missingrunnergame.lock -> 
+f cache/locks/namedgame.lock -> 
+f cache/locks/old32.lock -> 
+f cache/locks/prefailgame.lock -> 
+f cache/locks/protongame.lock -> 
+f cache/locks/relativerunnergame.lock -> 
+f cache/locks/sologame.lock -> 
+f cache/locks/tworunnersgame.lock -> 
+f cache/locks/winejointgame.lock -> 
+f saves/.games/arcadegame.json -> 
+f saves/.games/hookgame.json -> 
+f saves/.games/jointgame.json -> 
+f saves/.games/loadergame.json -> 
+f saves/.games/missingrunnergame.json -> 
+f saves/.games/namedgame.json -> 
+f saves/.games/old32.json -> 
+f saves/.games/prefailgame.json -> 
+f saves/.games/protongame.json -> 
+f saves/.games/relativerunnergame.json -> 
+f saves/.games/sologame.json -> 
+f saves/.games/tworunnersgame.json -> 
+f saves/.games/winejointgame.json -> 
+f saves/.images/arcadegame -> 
+f saves/.images/jointgame -> 
+f saves/.images/protongame -> 
+f saves/arcadegame/pfx/drive_c/Game Dir/Bin/Game.EXE -> 
+f saves/arcadegame/pfx/regs/b.reg -> 
 f src/Arcade Game.wine/autorun.cmd -> 
 f src/Arcade Game.wine/drive_c/Game Dir/Bin/Config.exe -> 
 f src/Arcade Game.wine/drive_c/Game Dir/Bin/Game.EXE -> 
@@ -348,33 +362,33 @@ f src/Wine Joint Game/runners/wine-mine/lib/wine/i386-windows/kernel32.dll ->
 f src/Wine Joint Game/runners/wine-mine/lib/wine/x86_64-windows/explorer.exe -> 
 f src/Wine Joint Game/runners/wine-mine/lib/wine/x86_64-windows/kernel32.dll -> 
 f src/Wine Joint Game/runners/wine-mine/share/wine/wine.inf -> 
-f userdata/roms/windows/Arcade Game.wsquashfs -> 
-f userdata/roms/windows/Hook Game.wsquashfs -> 
-f userdata/roms/windows/Joint Game.wsquashfs -> 
-f userdata/roms/windows/Loader Game.wsquashfs -> 
-f userdata/roms/windows/Missing Runner Game.wsquashfs -> 
-f userdata/roms/windows/Named Game.wsquashfs -> 
-f userdata/roms/windows/Old32.wsquashfs -> 
-f userdata/roms/windows/Pre Fail Game.wsquashfs -> 
-f userdata/roms/windows/Proton Game.wsquashfs -> 
-f userdata/roms/windows/Relative Runner Game.wsquashfs -> 
-f userdata/roms/windows/Solo Game.wsquashfs -> 
-f userdata/roms/windows/Two Runners Game.wsquashfs -> 
-f userdata/roms/windows/Wine Joint Game.wsquashfs -> 
-f userdata/saves/windows/Arcade Game/slot1 -> 
-l saves/Arcade Game/pfx/drive_c/Game Dir/Saves -> ROOT/userdata/saves/windows/Arcade Game
-l saves/Arcade Game/pfx/drive_c/windows/system32/d3d11.dll -> ROOT/dxvk/x64/d3d11.dll
-l saves/Arcade Game/pfx/drive_c/windows/system32/d3d12.dll -> ROOT/vkd3d/x64/d3d12.dll
-l saves/Arcade Game/pfx/drive_c/windows/system32/d3d9.dll -> ROOT/dxvk/x64/d3d9.dll
-l saves/Arcade Game/pfx/drive_c/windows/system32/dxgi.dll -> ROOT/dxvk/x64/dxgi.dll
-l saves/Arcade Game/pfx/drive_c/windows/system32/kernel32.dll -> ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/lib/wine/x86_64-windows/kernel32.dll
-l saves/Arcade Game/pfx/drive_c/windows/syswow64/d3d11.dll -> ROOT/dxvk/x32/d3d11.dll
-l saves/Arcade Game/pfx/drive_c/windows/syswow64/d3d12.dll -> ROOT/vkd3d/x86/d3d12.dll
-l saves/Arcade Game/pfx/drive_c/windows/syswow64/d3d9.dll -> ROOT/dxvk/x32/d3d9.dll
-l saves/Arcade Game/pfx/drive_c/windows/syswow64/ddraw.dll -> ROOT/d7vk/x32/ddraw.dll
-l saves/Arcade Game/pfx/drive_c/windows/syswow64/ddraw_.dll -> ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/lib/wine/i386-windows/ddraw.dll
-l saves/Arcade Game/pfx/drive_c/windows/syswow64/dxgi.dll -> ROOT/dxvk/x32/dxgi.dll
-l saves/Arcade Game/pfx/drive_c/windows/syswow64/kernel32.dll -> ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/lib/wine/i386-windows/kernel32.dll
+f userdata/roms/win/Arcade Game.wsquashfs -> 
+f userdata/roms/win/Hook Game.wsquashfs -> 
+f userdata/roms/win/Joint Game.wsquashfs -> 
+f userdata/roms/win/Loader Game.wsquashfs -> 
+f userdata/roms/win/Missing Runner Game.wsquashfs -> 
+f userdata/roms/win/Named Game.wsquashfs -> 
+f userdata/roms/win/Old32.wsquashfs -> 
+f userdata/roms/win/Pre Fail Game.wsquashfs -> 
+f userdata/roms/win/Proton Game.wsquashfs -> 
+f userdata/roms/win/Relative Runner Game.wsquashfs -> 
+f userdata/roms/win/Solo Game.wsquashfs -> 
+f userdata/roms/win/Two Runners Game.wsquashfs -> 
+f userdata/roms/win/Wine Joint Game.wsquashfs -> 
+f userdata/saves/win/Arcade Game/slot1 -> 
+l saves/arcadegame/pfx/drive_c/Game Dir/Saves -> ROOT/userdata/saves/win/Arcade Game
+l saves/arcadegame/pfx/drive_c/windows/system32/d3d11.dll -> ROOT/dxvk/x64/d3d11.dll
+l saves/arcadegame/pfx/drive_c/windows/system32/d3d12.dll -> ROOT/vkd3d/x64/d3d12.dll
+l saves/arcadegame/pfx/drive_c/windows/system32/d3d9.dll -> ROOT/dxvk/x64/d3d9.dll
+l saves/arcadegame/pfx/drive_c/windows/system32/dxgi.dll -> ROOT/dxvk/x64/dxgi.dll
+l saves/arcadegame/pfx/drive_c/windows/system32/kernel32.dll -> ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/lib/wine/x86_64-windows/kernel32.dll
+l saves/arcadegame/pfx/drive_c/windows/syswow64/d3d11.dll -> ROOT/dxvk/x32/d3d11.dll
+l saves/arcadegame/pfx/drive_c/windows/syswow64/d3d12.dll -> ROOT/vkd3d/x86/d3d12.dll
+l saves/arcadegame/pfx/drive_c/windows/syswow64/d3d9.dll -> ROOT/dxvk/x32/d3d9.dll
+l saves/arcadegame/pfx/drive_c/windows/syswow64/ddraw.dll -> ROOT/d7vk/x32/ddraw.dll
+l saves/arcadegame/pfx/drive_c/windows/syswow64/ddraw_.dll -> ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/lib/wine/i386-windows/ddraw.dll
+l saves/arcadegame/pfx/drive_c/windows/syswow64/dxgi.dll -> ROOT/dxvk/x32/dxgi.dll
+l saves/arcadegame/pfx/drive_c/windows/syswow64/kernel32.dll -> ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/lib/wine/i386-windows/kernel32.dll
 l src/Arcade Game.wine/drive_c/users/steamuser/Music -> /userdata/system/Music
 l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/wine/dxvk/x64/dxgi.dll
 ## opaques : Bin=y regs=y
@@ -386,23 +400,23 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 │ Arcade Game · version 1.2.3 │
 ╰─────────────────────────────╯
 Environnement    : ENV
-Fichier          : ROOT/userdata/roms/windows/Arcade Game.wsquashfs
+Fichier          : ROOT/userdata/roms/win/Arcade Game.wsquashfs
 Mode             : overlay (image + fuse-overlayfs)
 ✓ Préfixe Wine détecté (structure Batocera)
 Préfixe          : mise à jour pour wine-9.0 (fake)
 → Import des fichiers de registre...
   b.reg
-Sauvegardes      : ROOT/userdata/saves/windows/Arcade Game (SAVEDIR/SAVEFILES)
+Sauvegardes      : ROOT/userdata/saves/win/Arcade Game (SAVEDIR/SAVEFILES)
 
 ▍Lancement
-  Exécutable   : ROOT/cache/wine/Arcade Game/drive_c/Game Dir/Bin/Game.EXE
+  Exécutable   : ROOT/cache/wine/arcadegame/drive_c/Game Dir/Bin/Game.EXE
   Arguments    : -fullscreen -w 1
   Wine         : ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/bin/wine (win64)
   Version Wine : wine-9.0 (fake)
-  Jeu          : ROOT/cache/wine/Arcade Game
-  Préfixe      : ROOT/cache/wine/Arcade Game
+  Jeu          : ROOT/cache/wine/arcadegame
+  Préfixe      : ROOT/cache/wine/arcadegame
   Utilisateur  : steamuser (adapté au prefix)
-  Sauvegardes  : ROOT/saves/Arcade Game
+  Sauvegardes  : ROOT/saves/arcadegame
   Manettes     : XInput, manette Xbox
   DXVK         : activé
   VKD3D        : activé
@@ -415,7 +429,7 @@ Sauvegardes      : ROOT/userdata/saves/windows/Arcade Game (SAVEDIR/SAVEFILES)
 ✓ Jeu terminé (code : 0)
 == rc=0
 WINE wine-tkg-fake cwd=ROOT args: [--version]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -427,7 +441,7 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=mscoree,mshtml=;winemenubuilder.exe=d
   WINEDEBUG=-all
@@ -439,8 +453,8 @@ WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINESERVER -w
-WINE wine-tkg-fake cwd=ROOT args: [regedit] [//?/unixROOT/cache/wine/Arcade Game/regs/b.reg]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+WINE wine-tkg-fake cwd=ROOT args: [regedit] [//?/unixROOT/cache/wine/arcadegame/regs/b.reg]
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -454,7 +468,7 @@ WINE wine-tkg-fake cwd=ROOT args: [regedit] [//?/unixROOT/cache/wine/Arcade Game
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -470,7 +484,7 @@ WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Ser
 WINESERVER -k
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [--version]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -481,8 +495,8 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-WINE wine-tkg-fake cwd=ROOT/cache/wine/Arcade Game/drive_c/Game Dir/Bin args: [ROOT/cache/wine/Arcade Game/drive_c/Game Dir/Bin/Game.EXE] [-fullscreen] [-w] [1]
-  WINEPREFIX=ROOT/cache/wine/Arcade Game
+WINE wine-tkg-fake cwd=ROOT/cache/wine/arcadegame/drive_c/Game Dir/Bin args: [ROOT/cache/wine/arcadegame/drive_c/Game Dir/Bin/Game.EXE] [-fullscreen] [-w] [1]
+  WINEPREFIX=ROOT/cache/wine/arcadegame
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -504,20 +518,20 @@ WINESERVER -w
 │ Solo Game          │
 ╰────────────────────╯
 Environnement    : ENV
-Fichier          : ROOT/userdata/roms/windows/Solo Game.wsquashfs
+Fichier          : ROOT/userdata/roms/win/Solo Game.wsquashfs
 Overlay noyau    : échec, namespace utilisateur refusé (Operation not permitted)
 Mode             : overlay (image + fuse-overlayfs)
 → Initialisation du préfixe Wine (win64)...
 Préfixe          : mise à jour pour wine-9.0 (fake)
 
 ▍Lancement
-  Exécutable     : ROOT/cache/wine/Solo Game/game/run me.exe
+  Exécutable     : ROOT/cache/wine/sologame/game/run me.exe
   Arguments      : --arg
   Wine           : ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/bin/wine (win64)
   Version Wine   : wine-9.0 (fake)
-  Jeu            : ROOT/cache/wine/Solo Game
-  Préfixe        : ROOT/saves/Solo Game/pfx
-  Sauvegardes    : ROOT/saves/Solo Game
+  Jeu            : ROOT/cache/wine/sologame
+  Préfixe        : ROOT/saves/sologame/pfx
+  Sauvegardes    : ROOT/saves/sologame
   Manettes       : XInput, manette Xbox
   DXVK           : activé
   VKD3D          : activé
@@ -531,7 +545,7 @@ Préfixe          : mise à jour pour wine-9.0 (fake)
 Attention : umu-run absent, prefix créé par wine-tkg-fake au lieu de Proton
 == rc=0
 WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=mscoree,mshtml=;winemenubuilder.exe=d
   WINEDEBUG=fixme-all
@@ -540,7 +554,7 @@ WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [--version]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -548,7 +562,7 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=mscoree,mshtml=;winemenubuilder.exe=d
   WINEDEBUG=-all
@@ -557,7 +571,7 @@ WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -569,15 +583,15 @@ WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Ser
 WINESERVER -k
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [--version]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-WINE wine-tkg-fake cwd=ROOT/cache/wine/Solo Game args: [explorer] [/desktop=Solo_Game,1280x720] [ROOT/cache/wine/Solo Game/game/run me.exe] [--arg]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+WINE wine-tkg-fake cwd=ROOT/cache/wine/sologame args: [explorer] [/desktop=Solo_Game,1280x720] [ROOT/cache/wine/sologame/game/run me.exe] [--arg]
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -593,7 +607,7 @@ WINESERVER -w
 │ Solo Game          │
 ╰────────────────────╯
 Environnement    : ENV
-Fichier          : ROOT/userdata/roms/windows/Solo Game.wsquashfs
+Fichier          : ROOT/userdata/roms/win/Solo Game.wsquashfs
 -- stderr
 Erreur : overlay noyau impossible : namespace utilisateur refusé (Operation not permitted)
 == rc=1
@@ -603,20 +617,20 @@ Erreur : overlay noyau impossible : namespace utilisateur refusé (Operation not
 │ Solo Game          │
 ╰────────────────────╯
 Environnement    : ENV
-Fichier          : ROOT/userdata/roms/windows/Solo Game.wsquashfs
+Fichier          : ROOT/userdata/roms/win/Solo Game.wsquashfs
 Overlay noyau    : échec, overlay refusé (simulated failure)
 Mode             : overlay (image + fuse-overlayfs)
 ✓ Préfixe Wine détecté (structure Batocera)
 Préfixe          : mise à jour pour wine-9.0 (fake)
 
 ▍Lancement
-  Exécutable     : ROOT/cache/wine/Solo Game/game/run me.exe
+  Exécutable     : ROOT/cache/wine/sologame/game/run me.exe
   Arguments      : --arg
   Wine           : ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/bin/wine (win64)
   Version Wine   : wine-9.0 (fake)
-  Jeu            : ROOT/cache/wine/Solo Game
-  Préfixe        : ROOT/saves/Solo Game/pfx
-  Sauvegardes    : ROOT/saves/Solo Game
+  Jeu            : ROOT/cache/wine/sologame
+  Préfixe        : ROOT/saves/sologame/pfx
+  Sauvegardes    : ROOT/saves/sologame
   Manettes       : XInput, manette Xbox
   DXVK           : activé
   VKD3D          : activé
@@ -627,10 +641,10 @@ Préfixe          : mise à jour pour wine-9.0 (fake)
 
 ✓ Jeu terminé (code : 0)
 -- stderr
-Attention : prefix Wine déjà créé dans ROOT/saves/Solo Game/pfx, gardé sous wine-tkg-fake — LAUNCHER --clear "Solo Game" (garde drive_c/users) pour passer sous Proton
+Attention : prefix Wine déjà créé dans ROOT/saves/sologame/pfx, gardé sous wine-tkg-fake — LAUNCHER --clear "Solo Game" (garde drive_c/users) pour passer sous Proton
 == rc=0
 WINE wine-tkg-fake cwd=ROOT args: [--version]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -638,7 +652,7 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=mscoree,mshtml=;winemenubuilder.exe=d
   WINEDEBUG=-all
@@ -647,7 +661,7 @@ WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -659,15 +673,15 @@ WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Ser
 WINESERVER -k
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [--version]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-WINE wine-tkg-fake cwd=ROOT/cache/wine/Solo Game args: [explorer] [/desktop=Solo_Game,1280x720] [ROOT/cache/wine/Solo Game/game/run me.exe] [--arg]
-  WINEPREFIX=ROOT/saves/Solo Game/pfx
+WINE wine-tkg-fake cwd=ROOT/cache/wine/sologame args: [explorer] [/desktop=Solo_Game,1280x720] [ROOT/cache/wine/sologame/game/run me.exe] [--arg]
+  WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
   WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
   WINEDEBUG=fixme-all
@@ -682,14 +696,14 @@ WINESERVER -w
 │ Jeux connus │
 │ 4 jeux      │
 ╰─────────────╯
-╭─────────────┬──────────┬─────────┬─────────────┬─────────────────────────────────────────────────────────────────────────╮
-│ Jeu         │ État     │ Version │ Sauvegardes │ Image                                                                   │
-├─────────────┼──────────┼─────────┼─────────────┼─────────────────────────────────────────────────────────────────────────┤
-│ Arcade Game │ -        │ 1.2.3   │ SIZE │ ROOT/userdata/roms/windows/Arcade Game.wsquashfs │
-│ Joint Game  │ -        │ -       │      aucune │ ROOT/userdata/roms/windows/Joint Game.wsquashfs  │
-│ Proton Game │ -        │ -       │      aucune │ ROOT/userdata/roms/windows/Proton Game.wsquashfs │
-│ Solo Game   │ en cours │ -       │ SIZE │ ROOT/userdata/roms/windows/Solo Game.wsquashfs   │
-╰─────────────┴──────────┴─────────┴─────────────┴─────────────────────────────────────────────────────────────────────────╯
+╭─────────────┬──────────┬─────────┬─────────────┬─────────────────────────────────────────────────────────────────────╮
+│ Jeu         │ État     │ Version │ Sauvegardes │ Image                                                               │
+├─────────────┼──────────┼─────────┼─────────────┼─────────────────────────────────────────────────────────────────────┤
+│ Arcade Game │ -        │ 1.2.3   │ SIZE │ ROOT/userdata/roms/win/Arcade Game.wsquashfs │
+│ Joint Game  │ -        │ -       │      aucune │ ROOT/userdata/roms/win/Joint Game.wsquashfs  │
+│ Proton Game │ -        │ -       │      aucune │ ROOT/userdata/roms/win/Proton Game.wsquashfs │
+│ Solo Game   │ en cours │ -       │ SIZE │ ROOT/userdata/roms/win/Solo Game.wsquashfs   │
+╰─────────────┴──────────┴─────────┴─────────────┴─────────────────────────────────────────────────────────────────────╯
 
 Sauvegardes      : ROOT/saves (SIZE au total)
 == rc=0
@@ -700,7 +714,7 @@ Sauvegardes      : ROOT/saves (SIZE au total)
 │ Solo Game          │
 ╰────────────────────╯
 Environnement    : ENV
-Fichier          : ROOT/userdata/roms/windows/Solo Game.wsquashfs
+Fichier          : ROOT/userdata/roms/win/Solo Game.wsquashfs
 -- stderr
 Erreur : Solo Game est déjà lancé
 == rc=1

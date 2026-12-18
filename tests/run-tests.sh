@@ -245,7 +245,7 @@ export WSQUASHFS_DXVK_DIR="${ROOT}/dxvk" WSQUASHFS_VKD3D_DIR="${ROOT}/vkd3d" \
 
 # ── Jeux de test ───────────────────────────────────────────────────────
 
-ROMS="${ROOT}/userdata/roms/windows"
+ROMS="${ROOT}/userdata/roms/win"
 mkdir -p "$ROMS"
 
 # Prefix Batocera packagé : DLL native, DLL Wine, lien DXVK cassé, profil
@@ -395,11 +395,13 @@ step() {
 }
 
 # snapshot <titre> : arborescence des sauvegardes et du cache, liens compris.
+# Écarté : .wh..opq, périphérique que les anciens fuse-overlayfs (1.13, Ubuntu 24.04)
+# ajoutent à côté du marqueur .wh..wh..opq ; la trace ne dépend pas de leur version.
 snapshot() {
     {
         echo "################ TREE $1"
         ( cd "$ROOT" && find saves cache userdata src -printf '%y %p -> %l\n' 2>/dev/null \
-            | grep -v '/work/\|/\.work/' | sort ) | normalize
+            | grep -v '/work/\|/\.work/\|/\.wh\.\.opq ' | sort ) | normalize
     } >> "$OUT"
 }
 
@@ -431,8 +433,12 @@ mounted() {
     if mountpoint -q "$1"; then echo "monté"; else echo "non monté"; fi
 }
 
+# lock_state <clé> : un verrou absent est signalé ; flock le créerait et le dirait
+# « libre », et un mauvais nom passerait sans rien vérifier.
 lock_state() {
-    if flock -n "${ROOT}/cache/locks/${1}.lock" true; then echo "libre"; else echo "tenu"; fi
+    if [[ ! -e "${ROOT}/cache/locks/${1}.lock" ]]; then
+        echo "ABSENT"
+    elif flock -n "${ROOT}/cache/locks/${1}.lock" true; then echo "libre"; else echo "tenu"; fi
 }
 
 # background <commande...> : processus de fond, arrêté par stop_background.
@@ -452,6 +458,11 @@ stop_background() {
 
 L="$LAUNCHER"
 : > "$OUT"
+
+# Saves, copies de travail et verrous sont rangés par clé, pas par nom d'image : le
+# nom technique (roms/win/Solo Game → sologame), précédé du système hors de roms/win
+# (roms/layers/Layer Game → layerslayergame). Écrites en dur ici : si la règle change,
+# la trace le dit.
 
 # shellcheck disable=SC2016
 
@@ -488,7 +499,7 @@ step info-usage    "$L" --info
 # Lancement d'un prefix Batocera (overlay)
 step run-arcade    env WSQUASHFS_UMU=0 "$L" "$ROMS/Arcade Game.wsquashfs"
 snapshot after-arcade
-note "verrou Arcade Game après la partie : $(lock_state "Arcade Game")"
+note "verrou Arcade Game après la partie : $(lock_state "arcadegame")"
 step run-arcade2   env WSQUASHFS_UMU=0 "$L" "$ROMS/Arcade Game.wsquashfs"
 printf 'CMD=Config.exe\nDXVK=\nGAME_VERSION="9.9"\n' > "$ROMS/Arcade Game.wsquashfs.autorun"
 step run-override  env WSQUASHFS_UMU=0 "$L" "$ROMS/Arcade Game.wsquashfs"
@@ -510,16 +521,16 @@ cp -a "$S" "$ROMS/Folder Game.pc"
 before=$(cd "$ROMS/Folder Game.pc" && find . -printf '%p %s\n' | sort | md5sum)
 step folder-pc     env WSQUASHFS_UMU=0 "$L" "$ROMS/Folder Game.pc"
 note "dossier .pc après le lancement : $([[ "$(cd "$ROMS/Folder Game.pc" && find . -printf '%p %s\n' | sort | md5sum)" == "$before" ]] && echo inchangé || echo MODIFIÉ)"
-note "sauvegardes : $(existing_rel "$ROOT/saves/Folder Game")"
+note "sauvegardes : $(existing_rel "$ROOT/saves/foldergame")"
 step folder-pc-mount "$L" --mount "$ROMS/Folder Game.pc"
-note "Folder Game pendant --mount : $(mounted "${ROOT}/cache/wine/Folder Game")"
+note "Folder Game pendant --mount : $(mounted "${ROOT}/cache/wine/foldergame")"
 step folder-pc-umount "$L" --umount "$ROMS/Folder Game.pc"
 step folder-pc-show "$L" --show "$ROMS/Folder Game.pc"
 step folder-pc-pack "$L" --pack "$ROMS/Folder Game.pc"
 note "image du dossier .pc : $(names_in "$ROMS" | grep '^Folder Game' | paste -sd ' ')"
 rm -f "$ROMS/Folder Game.wsquashfs"
-rm -rf "$ROMS/Folder Game.pc" "$ROOT/saves/Folder Game" "$ROOT/saves/.images/Folder Game" \
-       "$ROOT/cache/mnt/Folder Game" "$ROOT/cache/wine/Folder Game" "$ROOT/cache/locks/Folder Game.lock"
+rm -rf "$ROMS/Folder Game.pc" "$ROOT/saves/foldergame" "$ROOT/saves/.images/foldergame" "$ROOT/saves/.games/foldergame.json" \
+       "$ROOT/cache/mnt/foldergame" "$ROOT/cache/wine/foldergame" "$ROOT/cache/locks/foldergame.lock"
 # Dossier brut sans autorun.cmd : lancé comme un .pc (overlay, mêmes
 # sauvegardes) ; exécutable détecté, désinstalleur et redistribuable écartés.
 RG="$ROMS/Raw Game"
@@ -530,20 +541,20 @@ printf 'MZ' > "$RG/_CommonRedist/vcredist_x64.exe"
 before=$(cd "$RG" && find . -printf '%p %s\n' | sort | md5sum)
 step raw-one       env WSQUASHFS_UMU=0 "$L" "$RG"
 note "dossier brut après le lancement : $([[ "$(cd "$RG" && find . -printf '%p %s\n' | sort | md5sum)" == "$before" ]] && echo inchangé || echo MODIFIÉ)"
-note "sauvegardes : $(existing_rel "$ROOT/saves/Raw Game" "$ROOT/saves/.images/Raw Game")"
+note "sauvegardes : $(existing_rel "$ROOT/saves/rawgame" "$ROOT/saves/.images/rawgame")"
 note "mémo sans doute : $([[ -e "$RG.autorun" ]] && echo écrit || echo absent)"
 # Deux candidats : doute, mémo écrit à côté (le plus proche du nom), puis relu.
 printf 'MZ' > "$RG/game/other.exe"
 step raw-doubt     env WSQUASHFS_UMU=0 "$L" "$RG"
 note "mémo : $(grep -a '^\(CMD\|DIR\)=' "$RG.autorun" 2>/dev/null | tr -d '\r' | paste -sd ' ')"
 step raw-memo      env WSQUASHFS_UMU=0 "$L" "$RG"
-rm -rf "$RG" "$RG.autorun" "$ROOT/saves/Raw Game" "$ROOT/saves/.images/Raw Game" \
-       "$ROOT/cache/mnt/Raw Game" "$ROOT/cache/wine/Raw Game" "$ROOT/cache/locks/Raw Game.lock"
+rm -rf "$RG" "$RG.autorun" "$ROOT/saves/rawgame" "$ROOT/saves/.images/rawgame" "$ROOT/saves/.games/rawgame.json" \
+       "$ROOT/cache/mnt/rawgame" "$ROOT/cache/wine/rawgame" "$ROOT/cache/locks/rawgame.lock"
 # Dossier brut sans aucun exécutable : arrêt avec l'indication --set CMD=.
 mkdir -p "$RG" && printf 'MZ' > "$RG/unins000.exe"
 step raw-none      env WSQUASHFS_UMU=0 "$L" "$RG"
-rm -rf "$RG" "$ROOT/saves/Raw Game" "$ROOT/saves/.images/Raw Game" \
-       "$ROOT/cache/mnt/Raw Game" "$ROOT/cache/wine/Raw Game" "$ROOT/cache/locks/Raw Game.lock"
+rm -rf "$RG" "$ROOT/saves/rawgame" "$ROOT/saves/.images/rawgame" "$ROOT/saves/.games/rawgame.json" \
+       "$ROOT/cache/mnt/rawgame" "$ROOT/cache/wine/rawgame" "$ROOT/cache/locks/rawgame.lock"
 step proton-umu    "$L" "$ROMS/Proton Game.wsquashfs"
 step proton-nodxvk env WSQUASHFS_DXVK_DIR=/nope "$L" "$ROMS/Proton Game.wsquashfs"
 step win32-hidraw  env WSQUASHFS_UMU=0 HIDRAW_SYSFS="$ROOT/sysfs" "$L" "$ROMS/Old32.wsquashfs"
@@ -562,8 +573,8 @@ step gpu-nvidia-fsr4 env WSQUASHFS_UMU=0 WSQUASHFS_DRM_SYSFS="$ROOT/drm-nvidia" 
 mkdir -p "$WSQUASHFS_SYSROOT/usr/share/fsr4"
 cp "$ROOT/fsr4/amdxcffx64.dll" "$WSQUASHFS_SYSROOT/usr/share/fsr4/"
 step gpu-amd-fsr4-system env WSQUASHFS_UMU=0 WSQUASHFS_DRM_SYSFS="$ROOT/drm-amd" WSQUASHFS_FSR4=1 "$L" "$ROMS/Solo Game.wsquashfs"
-note "lien FSR4 -> $(readlink "$ROOT/saves/Solo Game/pfx/drive_c/windows/system32/amdxcffx64.dll" | normalize)"
-rm -f "$ROOT/saves/Solo Game/pfx/drive_c/windows/system32/amdxcffx64.dll"
+note "lien FSR4 -> $(readlink "$ROOT/saves/sologame/pfx/drive_c/windows/system32/amdxcffx64.dll" | normalize)"
+rm -f "$ROOT/saves/sologame/pfx/drive_c/windows/system32/amdxcffx64.dll"
 rm -rf "$WSQUASHFS_SYSROOT/usr/share/fsr4"
 
 # PRE= (avant le jeu) et ATTACH= (pendant le jeu, GAME_PID = PID de hook.exe)
@@ -608,7 +619,7 @@ step joint-copy    env FAIL_OVERLAY=1 "$L" "$ROMS/Joint Game.wsquashfs"
 
 # --mount / --umount : les démons FUSE ne doivent pas garder le verrou
 step mount         "$L" --mount "$ROMS/Solo Game.wsquashfs"
-note "verrou Solo Game pendant --mount : $(lock_state "Solo Game")"
+note "verrou Solo Game pendant --mount : $(lock_state "sologame")"
 step list-mounted  "$L" --list
 step mount-run     env WSQUASHFS_UMU=0 "$L" "$ROMS/Solo Game.wsquashfs"
 step umount        "$L" --umount "$ROMS/Solo Game.wsquashfs"
@@ -650,43 +661,43 @@ snapshot after-copy
 step copy2         env FAIL_OVERLAY=1 WSQUASHFS_UMU=0 "$L" "$ROMS/Arcade Game.wsquashfs"
 # Mode copy : les sauvegardes de partie (drive_c/users de la copie) survivent
 # à --clean, puis à une image modifiée (copie refaite).
-mkdir -p "$ROOT/cache/wine/Arcade Game/drive_c/users/steamuser/Documents"
-echo partie > "$ROOT/cache/wine/Arcade Game/drive_c/users/steamuser/Documents/slot1.sav"
+mkdir -p "$ROOT/cache/wine/arcadegame/drive_c/users/steamuser/Documents"
+echo partie > "$ROOT/cache/wine/arcadegame/drive_c/users/steamuser/Documents/slot1.sav"
 step copy-clean    "$L" --clean
 snapshot after-copy-clean
 step copy3         env FAIL_OVERLAY=1 WSQUASHFS_UMU=0 "$L" "$ROMS/Arcade Game.wsquashfs"
-note "sauvegarde après --clean puis relance : $(cat "$ROOT/cache/wine/Arcade Game/drive_c/users/steamuser/Documents/slot1.sav" 2>&1)"
+note "sauvegarde après --clean puis relance : $(cat "$ROOT/cache/wine/arcadegame/drive_c/users/steamuser/Documents/slot1.sav" 2>&1)"
 touch -d '2030-01-01' "$ROMS/Arcade Game.wsquashfs"
 step copy4         env FAIL_OVERLAY=1 WSQUASHFS_UMU=0 "$L" "$ROMS/Arcade Game.wsquashfs"
-note "sauvegarde après changement d'image : $(cat "$ROOT/cache/wine/Arcade Game/drive_c/users/steamuser/Documents/slot1.sav" 2>&1)"
+note "sauvegarde après changement d'image : $(cat "$ROOT/cache/wine/arcadegame/drive_c/users/steamuser/Documents/slot1.sav" 2>&1)"
 note "mises de côté restantes : $(names_in "$ROOT/cache/copy-users" | wc -l)"
 
 # Jeu en cours, reconnu par son WINEPREFIX : chemin par défaut
 # (…/wsquashfs/wine) et chemin du CACHE_DIR personnalisé.
-background env "WINEPREFIX=/x/wsquashfs/wine/Old32" sleep 30
+background env "WINEPREFIX=/x/wsquashfs/wine/old32" sleep 30
 step in-use-default env WSQUASHFS_UMU=0 "$L" "$ROMS/Old32.wsquashfs"
 stop_background
 step mount-old32   "$L" --mount "$ROMS/Old32.wsquashfs"
-background env "WINEPREFIX=${ROOT}/cache/wine/Old32/pfx" sleep 30
+background env "WINEPREFIX=${ROOT}/cache/wine/old32/pfx" sleep 30
 step in-use-cache  env WSQUASHFS_UMU=0 "$L" "$ROMS/Old32.wsquashfs"
 step list-running  "$L" --list
 step other-game    env WSQUASHFS_UMU=0 "$L" "$ROMS/Solo Game.wsquashfs"
-note "Old32 (en cours) après le lancement d'un autre jeu : $(mounted "${ROOT}/cache/wine/Old32")"
+note "Old32 (en cours) après le lancement d'un autre jeu : $(mounted "${ROOT}/cache/wine/old32")"
 step clean-running "$L" --clean
-note "Old32 (en cours) après --clean : $(mounted "${ROOT}/cache/wine/Old32")"
+note "Old32 (en cours) après --clean : $(mounted "${ROOT}/cache/wine/old32")"
 stop_background
 
 # Verrou tenu par un autre lancement (Wine pas encore démarré)
-background flock -o "${ROOT}/cache/locks/Old32.lock" sleep 30
+background flock -o "${ROOT}/cache/locks/old32.lock" sleep 30
 step locked        env WSQUASHFS_UMU=0 "$L" "$ROMS/Old32.wsquashfs"
 step list-locked   "$L" --list
 step locked-other  env WSQUASHFS_UMU=0 "$L" "$ROMS/Solo Game.wsquashfs"
-note "Old32 (verrouillé) après le lancement d'un autre jeu : $(mounted "${ROOT}/cache/wine/Old32")"
+note "Old32 (verrouillé) après le lancement d'un autre jeu : $(mounted "${ROOT}/cache/wine/old32")"
 step clean-locked  "$L" --clean
-note "Old32 (verrouillé) après --clean : $(mounted "${ROOT}/cache/wine/Old32")"
+note "Old32 (verrouillé) après --clean : $(mounted "${ROOT}/cache/wine/old32")"
 stop_background
 step unlocked      env WSQUASHFS_UMU=0 "$L" "$ROMS/Solo Game.wsquashfs"
-note "Old32 (libéré) après le lancement d'un autre jeu : $(mounted "${ROOT}/cache/wine/Old32")"
+note "Old32 (libéré) après le lancement d'un autre jeu : $(mounted "${ROOT}/cache/wine/old32")"
 
 # Runner imposé par l'autorun (fichier de surcharge)
 O="$ROMS/Old32.wsquashfs.autorun"
@@ -717,21 +728,21 @@ step solo-umu      "$L" "$ROMS/Solo Game.wsquashfs"
 
 # Prefix win32 avec un Wine WoW64 seul (sans i386-unix)
 mv "$TKG/lib/wine/i386-unix" "${ROOT}/i386-unix.bak"
-rm -rf "$ROOT/saves/Old32"
+rm -rf "$ROOT/saves/old32"
 step win32-nowine  env WSQUASHFS_UMU=0 "$L" "$ROMS/Old32.wsquashfs"
-rm -rf "$ROOT/saves/Old32"
+rm -rf "$ROOT/saves/old32"
 step win32-option  env WSQUASHFS_UMU=0 "$L" --wine tkg-fake "$ROMS/Old32.wsquashfs"
 # … et un Wine classique installé à côté : il lance le jeu ET reg add
 mkwine "$HOME/.local/share/wsquashfs/wine/wine-classic"
-rm -rf "$ROOT/saves/Old32"
+rm -rf "$ROOT/saves/old32"
 step win32-swap    env WSQUASHFS_UMU=0 "$L" "$ROMS/Old32.wsquashfs"
 rm -rf "$HOME/.local/share/wsquashfs/wine/wine-classic"
 mv "${ROOT}/i386-unix.bak" "$TKG/lib/wine/i386-unix"
 
 # --clean avec un vrai doublon (copie identique d'un fichier de l'image)
-mkdir -p "$ROOT/saves/Arcade Game/pfx/drive_c/Game Dir/Bin"
-cp "$P/drive_c/Game Dir/Bin/Config.exe" "$ROOT/saves/Arcade Game/pfx/drive_c/Game Dir/Bin/Config.exe"
-echo modified > "$ROOT/saves/Arcade Game/pfx/drive_c/Game Dir/Bin/Game.EXE"
+mkdir -p "$ROOT/saves/arcadegame/pfx/drive_c/Game Dir/Bin"
+cp "$P/drive_c/Game Dir/Bin/Config.exe" "$ROOT/saves/arcadegame/pfx/drive_c/Game Dir/Bin/Config.exe"
+echo modified > "$ROOT/saves/arcadegame/pfx/drive_c/Game Dir/Bin/Game.EXE"
 step clean-dup     "$L" --clean
 snapshot after-clean-dup
 
@@ -764,7 +775,7 @@ rm -f "$HOME/.config/wsquashfs/defaults.autorun" "$LR/_defaults.autorun" "$LR/La
 
 # --prepare : prefix préparé, jeu non lancé
 step prepare       env WSQUASHFS_UMU=0 "$L" --prepare "$LR/Layer Game.wsquashfs"
-note "Layer Game après --prepare : $(mounted "${ROOT}/cache/wine/Layer Game")"
+note "Layer Game après --prepare : $(mounted "${ROOT}/cache/wine/layerslayergame")"
 
 # --headless : jeu dans gamescope (faux gamescope qui journalise)
 mkdir -p "$ROOT/gs"
@@ -780,7 +791,7 @@ step headless      env WSQUASHFS_UMU=0 PATH="$ROOT/gs:$PATH" "$L" --headless "$L
 
 # --save / --saves : sauvegardes de partie de l'overlay copiées dans
 # userdata/saves/<système>/<jeu>, caches et fichiers supprimés exclus
-U="$ROOT/saves/Layer Game/pfx/drive_c/users/wsqtest"
+U="$ROOT/saves/layerslayergame/pfx/drive_c/users/wsqtest"
 mkdir -p "$U/Documents/My Game" "$U/AppData/Roaming/Studio" "$U/AppData/Local/Temp" \
          "$U/AppData/Local/NVIDIA/DXCache" "$U/AppData/Local/Studio"
 echo slot1 > "$U/Documents/My Game/slot1.sav"
@@ -797,15 +808,15 @@ step saves-all     "$L" --saves
 step saves-arg     "$L" --saves "Layer Game"
 step umount-layers "$L" --umount
 # Layer Game retiré : la trace de l'overlay noyau, plus bas, ne le voit pas.
-rm -rf "$ROOT/saves/Layer Game" "$ROOT/saves/.images/Layer Game" "$ROOT/saves/.work/Layer Game" \
-       "$ROOT/cache/wine/Layer Game" "$ROOT/cache/mnt/Layer Game" "$ROOT/cache/locks/Layer Game.lock" \
+rm -rf "$ROOT/saves/layerslayergame" "$ROOT/saves/.images/layerslayergame" "$ROOT/saves/.games/layerslayergame.json" "$ROOT/saves/.work/layerslayergame" \
+       "$ROOT/cache/wine/layerslayergame" "$ROOT/cache/mnt/layerslayergame" "$ROOT/cache/locks/layerslayergame.lock" \
        "$ROOT/userdata/saves/layers" "$LR" "$ROOT/src/Layer Game" "$ROOT/gs"
 
 # --erase : drive_c/users archivé, puis toutes les sauvegardes supprimées
-mkdir -p "$ROOT/saves/Arcade Game/pfx/drive_c/users/steamuser/Documents"
-echo partie > "$ROOT/saves/Arcade Game/pfx/drive_c/users/steamuser/Documents/slot1.sav"
+mkdir -p "$ROOT/saves/arcadegame/pfx/drive_c/users/steamuser/Documents"
+echo partie > "$ROOT/saves/arcadegame/pfx/drive_c/users/steamuser/Documents/slot1.sav"
 step erase-one     "$L" --erase "Arcade Game"
-note "contenu de l'archive : $(tar -tf "$BACKUPS"/Arcade\ Game-*.tar.zst 2>&1 | grep -v '/$' | sort | paste -sd ' ')"
+note "contenu de l'archive : $(tar -tf "$BACKUPS"/arcadegame-*.tar.zst 2>&1 | grep -v '/$\|/\.wh\.\.opq$' | sort | paste -sd ' ')"
 step erase-none    "$L" --erase "Unknown"
 step erase-all     "$L" --erase
 snapshot after-erase
@@ -866,8 +877,9 @@ note "agent B : état, rc=$?"
 sed -e 's/pid [0-9]*/pid N/' "$ROOT/status.out" | normalize | sed 's/^/## /' >> "$OUT"
 
 sync_step sync-self    B --sync "$CODE"            # une machine ne s'associe pas elle-même
-mkdir -p "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents"
-echo partie-A > "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/x.sav"
+mkdir -p "$ROOT/syncA/saves/syncgame/pfx/drive_c/users/steamuser/Documents" "$ROOT/syncA/saves/.games"
+echo '{"name": "Sync Game"}' > "$ROOT/syncA/saves/.games/syncgame.json"
+echo partie-A > "$ROOT/syncA/saves/syncgame/pfx/drive_c/users/steamuser/Documents/x.sav"
 sync_step sync-status  A --sync status             # rien ne change
 note "A avant synchro : $(sync_files A)"
 note "B avant synchro : $(sync_files B)"
@@ -878,20 +890,20 @@ note "B après envoi : $(sync_files B)"
 sync_step sync-again   A --sync                    # rien ne change
 sync_step sync-unknown A --sync "Inconnu"
 # B joue de son côté : A reçoit
-echo partie-B > "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav"
+echo partie-B > "$ROOT/syncB/saves/syncgame/pfx/drive_c/users/steamuser/Documents/y.sav"
 sync_step sync-receive A --sync "Sync Game"
 note "A après réception : $(sync_files A)"
 note "archives de conflit : $(names_in "$ROOT/syncA/backups" | wc -l)"
 # Les deux jouent sans synchro : la version la plus LOURDE gagne, même plus ancienne. B réécrit
 # y.sav en 4 Ko daté de 2026-01-01 ; A réécrit x.sav (10 octets, maintenant) : B gagne, A archive
 # sa version (sur A) et reçoit celle de B. Sur B, rien n'est archivé.
-yes partie-B2 | head -c 4096 > "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav"
-touch -d '2026-01-01 12:00' "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav"
-echo partie-A2 > "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/x.sav"
+yes partie-B2 | head -c 4096 > "$ROOT/syncB/saves/syncgame/pfx/drive_c/users/steamuser/Documents/y.sav"
+touch -d '2026-01-01 12:00' "$ROOT/syncB/saves/syncgame/pfx/drive_c/users/steamuser/Documents/y.sav"
+echo partie-A2 > "$ROOT/syncA/saves/syncgame/pfx/drive_c/users/steamuser/Documents/x.sav"
 sync_step sync-conflict A --sync
-note "A après conflit (B doit gagner) : y.sav = $(wc -c < "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncA/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/x.sav")"
+note "A après conflit (B doit gagner) : y.sav = $(wc -c < "$ROOT/syncA/saves/syncgame/pfx/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncA/saves/syncgame/pfx/drive_c/users/steamuser/Documents/x.sav")"
 note "archives sur A après conflit : $(names_in "$ROOT/syncA/backups" | normalize | paste -sd ' ')"
-note "B après conflit : y.sav = $(wc -c < "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncB/saves/Sync Game/pfx/drive_c/users/steamuser/Documents/x.sav")"
+note "B après conflit : y.sav = $(wc -c < "$ROOT/syncB/saves/syncgame/pfx/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncB/saves/syncgame/pfx/drive_c/users/steamuser/Documents/x.sav")"
 note "archives sur B : $(names_in "$ROOT/syncB/backups" | normalize | paste -sd ' ')"
 sync_step sync-forget  A --sync forget "$SYNC_NAME"
 sync_step sync-none    A --sync
@@ -936,7 +948,7 @@ KERNEL_SKIP=$(kernel_skip_reason)
 if [[ -z "$KERNEL_SKIP" ]]; then
     OUT="${ROOT}/actual-kernel.out"
     : > "$OUT"
-    A="$ROOT/saves/Arcade Game/pfx"
+    A="$ROOT/saves/arcadegame/pfx"
     LS_ARCADE="drive_c/Game+Dir/Bin regs"
 
     # Conversion des marqueurs de fuse-overlayfs : dossiers opaques (fichier
@@ -957,7 +969,7 @@ if [[ -z "$KERNEL_SKIP" ]]; then
     snapshot after-kernel
     note "opaques : Bin=$(getfattr --only-values -n user.overlay.opaque "$A/drive_c/Game Dir/Bin" 2>/dev/null) regs=$(getfattr --only-values -n user.overlay.opaque "$A/regs" 2>/dev/null)"
     note "serveurs d'image restants : $(pgrep -cf "serve-image.*${ROOT}")"
-    note "verrou Arcade Game après la partie : $(lock_state "Arcade Game")"
+    note "verrou Arcade Game après la partie : $(lock_state "arcadegame")"
     # Repli : fuse-overlayfs relit les sauvegardes écrites par le noyau.
     step fuse-after-kernel env WSQUASHFS_UMU=0 FAKE_LS="$LS_ARCADE" \
         "$L" "$ROMS/Arcade Game.wsquashfs"
@@ -998,13 +1010,13 @@ EOF
     BG_PIDS+=($!)
     for _ in {1..100}; do pgrep -f '^wsq-fake-game' >/dev/null && break; sleep 0.1; done
     step kernel-list   "$L" --list
-    note "Solo Game vu de l'hôte : $(mounted "${ROOT}/cache/wine/Solo Game")"
+    note "Solo Game vu de l'hôte : $(mounted "${ROOT}/cache/wine/sologame")"
     step kernel-again  env WSQUASHFS_OVERLAY=kernel WSQUASHFS_UMU=0 "$L" "$ROMS/Solo Game.wsquashfs"
     step kernel-umount "$L" --umount "$ROMS/Solo Game.wsquashfs"
     wait "${BG_PIDS[@]}" 2>/dev/null
     BG_PIDS=()
     note "partie après --umount : $(pgrep -f '^wsq-fake-game' >/dev/null && echo en cours || echo arrêtée)"
-    note "verrou Solo Game : $(lock_state "Solo Game")"
+    note "verrou Solo Game : $(lock_state "sologame")"
 
     # Lanceur arrêté (SIGTERM d'un frontend) : la partie du namespace aussi.
     WSQUASHFS_OVERLAY=kernel WSQUASHFS_UMU=0 FAKE_SLEEP=60 \
@@ -1018,7 +1030,7 @@ EOF
     kill -TERM "$pid" 2>/dev/null
     wait "$pid" 2>/dev/null
     note "partie après SIGTERM au lanceur : $(pgrep -f '^wsq-fake-game' >/dev/null && echo en cours || echo arrêtée)"
-    note "verrou Solo Game : $(lock_state "Solo Game")"
+    note "verrou Solo Game : $(lock_state "sologame")"
     note "dossiers d'échange restants : $(find "${ROOT}/cache/ns" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
     OUT="$OUT_MAIN"
 fi
@@ -1056,6 +1068,8 @@ if [[ -z "$KERNEL_SKIP" ]]; then
     compare "$EXPECTED_KERNEL" "${ROOT}/actual-kernel.out" || rc=1
 else
     echo "Overlay noyau indisponible (${KERNEL_SKIP}) : scénarios noyau ignorés" >&2
+    # CI : des scénarios ignorés sans échec ne protègent de rien.
+    [[ "${WSQ_TESTS_KERNEL:-}" == required ]] && rc=1
 fi
 # Agent pour wsquashfs-manager (sécurité des opérations, socket, inactivité)
 # Agent : tests Go (cmd/wsquashfs-launcher, agent_test.go) via « make test »
