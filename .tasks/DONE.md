@@ -1,5 +1,19 @@
 # Done
 
+## TASK-037: Agent 19 : version des jeux installés dans /v1/games/list
+**Priority:** P2
+**Updated:** 2026-12-19 01:48
+
+`GET /v1/games/list` donne `version` (`GAME_VERSION`) pour chaque image et dossier `*.pc` du dossier d'installation, pour que le manager dise si le client est à jour.
+
+### Plan
+
+- Contrat 19 : `version` facultatif dans `games` et `folders`, `versions` au premier niveau ; copié dans le manager.
+- `internal/agent/versions.go` : lecture en arrière-plan, une image à la fois, gardée tant que taille et date (image, `.autorun`, `autorun.cmd`) n'ont pas changé.
+- Champ absent tant que la version n'est pas lue, `""` si elle n'est pas renseignée.
+- Tests Go avec `-race` réussis ; `tests/run-tests.sh` laissé à la CI (pas de FUSE dans l'environnement de dev), qui publie ensuite la release.
+
+---
 ## TASK-014: Intégration continue, distribution par les Releases GitHub, docs à jour
 **Priority:** P2
 **Updated:** 2026-12-18 16:29

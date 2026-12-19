@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-037 — 2026-12-19
+**What:** Agent 19 : `GET /v1/games/list` donne la version (`GAME_VERSION`) des jeux installés.
+**Decisions:** Lecture en arrière-plan, une image à la fois ; champ absent tant qu'elle n'est pas lue.
+**Outcome:** Poussé sur main ; scénarios shell et release par la CI (pas de FUSE en local).
+
+---
+
 ## TASK-014 — 2026-12-18
 **What:** CI complète (scénarios shell compris) exigée avant chaque release ; binaire retiré du dépôt.
 **Outcome:** Release 2026.12.18-20-8d2ad3c. Deck à vérifier : s'il a un lanceur d'avant les releases, install.sh.

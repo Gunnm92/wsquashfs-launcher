@@ -36,6 +36,7 @@ func agentEnv() agent.Env {
 		ListRunners:  listWineRunners,
 		LockIdleGame: lockIdleGame,
 		BackupDir:    backupDir,
+		GameVersion:  gameVersion,
 		SetInterrupt: func(hook func()) {
 			if hook == nil {
 				interruptHook.Store(nil)

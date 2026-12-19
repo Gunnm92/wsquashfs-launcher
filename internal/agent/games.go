@@ -315,17 +315,19 @@ func (s *service) gamesList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type gameFile struct {
-		Name  string `json:"name"`
-		Size  int64  `json:"size"`
-		MTime int64  `json:"mtime"`
+		Name    string  `json:"name"`
+		Size    int64   `json:"size"`
+		MTime   int64   `json:"mtime"`
+		Version *string `json:"version,omitempty"` // absent : pas encore lue
 	}
 	type partFile struct {
 		Name string `json:"name"`
 		Size int64  `json:"size"`
 	}
 	type folderEntry struct {
-		Name  string `json:"name"`
-		MTime int64  `json:"mtime"`
+		Name    string  `json:"name"`
+		MTime   int64   `json:"mtime"`
+		Version *string `json:"version,omitempty"`
 	}
 	games, parts, folders := []gameFile{}, []partFile{}, []folderEntry{}
 	if entries, err := os.ReadDir(dir); err == nil {
@@ -353,9 +355,28 @@ func (s *service) gamesList(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	paths := make([]string, 0, len(games)+len(folders))
+	for _, g := range games {
+		paths = append(paths, filepath.Join(dir, g.Name))
+	}
+	for _, f := range folders {
+		paths = append(paths, filepath.Join(dir, f.Name))
+	}
+	versions := s.gamesVersions(paths)
+	for i := range games {
+		if v, ok := versions[filepath.Join(dir, games[i].Name)]; ok {
+			games[i].Version = &v
+		}
+	}
+	for i := range folders {
+		if v, ok := versions[filepath.Join(dir, folders[i].Name)]; ok {
+			folders[i].Version = &v
+		}
+	}
 	roms := loadConfig().Roms
 	writeJSON(w, http.StatusOK, map[string]any{
-		"dir": dir, "set": set, "free": gamesFree(dir), "games": games, "parts": parts, "folders": folders,
+		"versions": s.env.GameVersion != nil,
+		"dir":      dir, "set": set, "free": gamesFree(dir), "games": games, "parts": parts, "folders": folders,
 		"system": gamesSystem(roms, dir), "others": s.gamesOthers(r.Context(), roms, dir, refresh),
 	})
 }

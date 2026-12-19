@@ -68,6 +68,7 @@ func jsonBody(v any) []byte {
 func newContractRig(t *testing.T) (*contractRig, *service) {
 	t.Helper()
 	svc, h, _ := agentFixture(t)
+	svc.env.GameVersion = func(string) string { return "1.0" } // champ version de /v1/games/list validé
 	return &contractRig{t: t, c: contracttest.Load(t), h: h}, svc
 }
 
@@ -247,6 +248,16 @@ func TestContractGames(t *testing.T) {
 	r.want(r.call(true, "POST", "/v1/games/dir", nil, jsonBody(map[string]string{"dir": dir})), 200)
 	r.want(r.call(false, "POST", "/v1/games/dir", nil, jsonBody(map[string]string{"dir": "/usr"})), 400)
 	r.want(r.call(true, "GET", "/v1/games/list?refresh=1", nil, nil), 200)
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) { // lue à part, puis dans la liste
+		rec := r.call(true, "GET", "/v1/games/list", nil, nil)
+		r.want(rec, 200)
+		if strings.Contains(rec.Body.String(), `"version":"1.0"`) {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("version absente : %s", rec.Body.String())
+		}
+	}
 
 	image := []byte("0123456789abcdef")
 	total := strconv.Itoa(len(image))

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "18"
+  version: "19"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -10,7 +10,7 @@ info:
     `backend/tests/test_contract.py`). Il décrit ce que fait le serveur réel, pas ce qu'on aimerait
     qu'il fasse. Un écart connu entre les deux côtés est dit dans la description de la route.
 
-    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (18).
+    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (19).
     Elle est montée à chaque évolution du protocole. L'extension `x-since-agent: N` d'une route
     donne la première version de l'agent qui la sert. Un client qui reçoit un 404 en texte brut
     (`404 page not found`, sans `detail`) sait que la route manque : agent plus ancien.
@@ -737,6 +737,8 @@ paths:
         Dossier d'installation effectif (toujours dans un dossier roms déclaré), espace libre, images
         `.wsquashfs` et envois en cours (`.wsquashfs.part`). Dossier absent : listes vides et
         espace du premier parent existant. Un agent d'avant la version 6 répond 404 en texte brut.
+        Depuis l'agent 19, `version` est la `GAME_VERSION` de chaque jeu, lue à part : absente tant
+        qu'elle n'est pas lue (redemander plus tard), `""` si elle n'est pas renseignée.
       x-since-agent: 6
       x-served-by: [agent]
       parameters:
@@ -1504,6 +1506,7 @@ components:
               name: {type: string}
               size: {type: integer, minimum: 0}
               mtime: {type: integer, description: "Secondes Unix."}
+              version: {type: string, description: "Depuis l'agent 19. `GAME_VERSION` du jeu, `\"\"` si elle n'est pas renseignée ; absent tant qu'elle n'est pas lue."}
         parts:
           type: array
           items:
@@ -1523,6 +1526,8 @@ components:
             properties:
               name: {type: string}
               mtime: {type: integer, description: "Secondes Unix."}
+              version: {type: string, description: "Depuis l'agent 19. Comme pour `games`."}
+        versions: {type: boolean, description: "Depuis l'agent 19. Vrai : l'agent lit la version des jeux ; absent avant."}
         system:
           type: string
           description: "Depuis l'agent 15. Sous-dossier du dossier roms qui contient `dir` (`win`), `\"\"` si `dir` est ce dossier (sauf `roms/<système>` déclaré lui-même)."

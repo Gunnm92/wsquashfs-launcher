@@ -684,7 +684,7 @@ func TestGamesRenameImage(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(saves, "jeua")); !os.IsNotExist(err) {
 		t.Errorf("ancien contexte encore présent : %v", err)
 	}
-	if rec := g.req("GET", "/v1/info", nil, nil); decodeGames(t, rec)["version"] != "18" {
+	if rec := g.req("GET", "/v1/info", nil, nil); decodeGames(t, rec)["version"] != agentVersion {
 		t.Errorf("version de l'agent : %v", decodeGames(t, rec)["version"])
 	}
 }

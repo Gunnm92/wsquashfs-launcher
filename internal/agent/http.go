@@ -49,6 +49,9 @@ type service struct {
 	others        []gameOther
 	othersKey     []string
 	othersReading chan struct{}
+	// Versions des jeux installés (versions.go), par chemin ; versionsReading : lecture en cours.
+	versions        map[string]gameVersionEntry
+	versionsReading bool
 }
 
 func (s *Server) newService(cfg Config, logOn bool) *service {

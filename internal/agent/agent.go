@@ -55,7 +55,7 @@ import (
 )
 
 const (
-	agentVersion     = "18"
+	agentVersion     = "19"
 	agentDefaultPort = 8790
 )
 
@@ -70,6 +70,7 @@ type Env struct {
 	SetInterrupt func(hook func())                  // crochet appelé à la place de la sortie quand un signal arrive (nil : le retire), pendant que --pair attend ou que l'agent sert
 	StopGrace    time.Duration                      // délai laissé aux requêtes en cours à l'arrêt (signal) ; 0 : 3 s
 	MaxBody      func() int64                       // taille maximale d'une archive de sauvegardes reçue, relue à chaque envoi ; absent ou 0 : savesync.DefaultMaxBody
+	GameVersion  func(path string) string           // GAME_VERSION= d'une image ou d'un dossier de jeu, "" si elle n'est pas renseignée (GET /v1/games/list) ; absent : versions non lues
 	// Activité de la machine (GET /v1/info) et mise à jour (POST /v1/update), voir activity.go.
 	// Chacun est facultatif : absent, l'information est vide ou la route répond 501.
 	Build       func() string       // version du lanceur (début de l'empreinte SHA-256 du binaire)
