@@ -4,7 +4,7 @@ package agent
 // lanceur ou une lecture de dossier borné ; aucune commande fournie par le
 // client, aucun chemin hors des dossiers roms/ ou des runners installés.
 // Les routes sont réparties par famille : pair_http.go, actions.go,
-// runner.go, saves.go, games.go et config.go (réglages du manager).
+// runner.go, saves.go, games.go, steam.go et config.go (réglages du manager).
 
 import (
 	"context"
@@ -52,6 +52,12 @@ type service struct {
 	// Versions des jeux installés (versions.go), par chemin ; versionsReading : lecture en cours.
 	versions        map[string]gameVersionEntry
 	versionsReading bool
+	// Raccourcis Steam (steam.go). steamWatched : agent en service, il guette la fermeture de Steam.
+	steamMu         sync.Mutex
+	steamWatched    bool
+	steamWatching   bool
+	steamRestarting bool
+	steamErr        string // dernier échec d'une demande en attente
 }
 
 func (s *Server) newService(cfg Config, logOn bool) *service {
@@ -88,6 +94,11 @@ func (s *service) httpServer() *http.Server {
 	mux.HandleFunc("POST /v1/games/commit", s.auth(s.gamesCommit))
 	mux.HandleFunc("DELETE /v1/games/file", s.auth(s.gamesDelete))
 	mux.HandleFunc("POST /v1/games/rename", s.auth(s.gamesRename))
+	mux.HandleFunc("GET /v1/steam", s.auth(s.steamGet))
+	mux.HandleFunc("POST /v1/steam/shortcut", s.auth(s.steamAdd))
+	mux.HandleFunc("DELETE /v1/steam/shortcut", s.auth(s.steamRemove))
+	mux.HandleFunc("PUT /v1/steam/art", s.auth(s.steamArt))
+	mux.HandleFunc("POST /v1/steam/restart", s.auth(s.steamRestart))
 	var h http.Handler = mux
 	if s.logOn {
 		h = s.logged(mux)

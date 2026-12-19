@@ -188,16 +188,40 @@ Elle tourne à part, une à la fois : les routes `/v1/games/*` l'attendent, et `
 | `PUT /v1/games/file?name=&offset=` | en-tête `X-Wsq-Total-Size` (taille totale de l'image). Ajoute le corps au `<nom>.part`. Réponse `{part_size}`. 409 `{detail: "décalage", part_size}` si `offset` n'est pas la taille reçue (reprendre là) ; 409 `déjà installé` ; 409 `envoi en cours` (un envoi à la fois par nom) ; 507 `{detail: "espace insuffisant", free}` si l'espace ne couvre pas le reste plus 1 Gio ; 413 si le corps dépasse le total |
 | `POST /v1/games/commit` `{name, size, sha256}` | valide le `.part` : 404 sans envoi, 409 `{detail: "taille", part_size}` si la taille diffère, 422 `empreinte incorrecte, envoi à refaire` (le `.part` est supprimé), 409 `déjà installé`, sinon renommage en image installée. Réponse `{name, size}` |
 | `DELETE /v1/games/file?name=` | supprime l'image installée et son `.part` ; 409 `jeu monté ou en cours` si le jeu tourne, est monté ou verrouillé. Réponse `{removed}` |
-| `POST /v1/games/rename` `{from, to, folder}` (depuis l'agent 18) | renomme l'image installée (ou le dossier `<nom>.pc` si `folder`) et déplace le contexte du jeu (sauvegardes, identité, synchro) de `from` vers `to` ; 409 `jeu monté ou en cours` si l'un des deux noms tourne, est monté ou verrouillé, `cible déjà présente`, `contexte déjà présent sous la nouvelle clé` (rien n'est modifié) ; 400 nom refusé. Réponse `{renamed, moved, already, from_key, to_key}` (`renamed` faux si rien n'était installé ; `already` vrai si la copie était déjà renommée sous `to`, cible de bon type : 200, fichiers non touchés) |
+| `POST /v1/games/rename` `{from, to, folder}` (depuis l'agent 18) | renomme l'image installée (ou le dossier `<nom>.pc` si `folder`) et déplace le contexte du jeu (sauvegardes, identité, synchro) de `from` vers `to` ; 409 `jeu monté ou en cours` si l'un des deux noms tourne, est monté ou verrouillé, `cible déjà présente`, `contexte déjà présent sous la nouvelle clé` (rien n'est modifié) ; 400 nom refusé. Réponse `{renamed, moved, already, from_key, to_key}` (`renamed` faux si rien n'était installé ; `already` vrai si la copie était déjà renommée sous `to`, cible de bon type : 200, fichiers non touchés) ; depuis l'agent 20, le raccourci Steam du jeu suit le nouveau fichier |
 
 `name` est un nom de fichier seul (`Jeu.wsquashfs`) dont la tige passe le contrôle des noms de
 jeu : sinon 400. Une coupure pendant un envoi laisse le `.part` avec ce qui a été reçu : on reprend
 avec `GET /v1/games/part`, puis `PUT` à partir de `part_size`.
 
+### Jeux ajoutés à Steam (depuis l'agent 20)
+
+Raccourcis « jeux non-Steam » du compte connecté en dernier, et leurs images (`internal/steam`, routes dans
+`internal/agent/steam.go`). Le client ne donne qu'un nom de jeu du dossier d'installation, un titre et des
+images : ni chemin, ni commande.
+
+| Route | Rôle |
+|---|---|
+| `GET /v1/steam` | `{present, running, playing, restarting, relaunch, managed_by, error, shortcuts: [{name, title, appid, pending, art}]}` : seulement les jeux du dossier d'installation ; un jeu ajouté par Steam ROM Manager est reconnu (programme : le lanceur ; argument : ce fichier) |
+| `POST /v1/steam/shortcut` `{name, title}` | ajoute le jeu, ou change son nom affiché ; numéro calculé comme Steam ROM Manager, jamais changé ensuite. Réponse `{appid, state}` |
+| `PUT /v1/steam/art?name=&kind=` | une image PNG ou JPEG (16 Mo au plus) ; `kind` : `cover`, `banner`, `hero`, `logo`, `icon` |
+| `DELETE /v1/steam/shortcut?name=` | retire le raccourci et ses images ; `{removed, state}` |
+| `POST /v1/steam/restart` | ferme Steam, fait les demandes en attente, le laisse revenir ; 409 pendant un jeu, 504 s'il ne se ferme pas |
+
+- **Écriture** : `shortcuts.vdf` n'est jamais écrit pendant que Steam est ouvert (il le réécrirait). La demande
+  est gardée dans `steam.json` (dossier de l'agent), `state` vaut `pending`, et l'agent la fait à la fermeture de
+  Steam, ou à son propre démarrage s'il le trouve fermé. Il ne guette Steam que s'il reste une demande.
+- **Sécurité du fichier** : l'ancien est gardé en `shortcuts.vdf.wsquashfs.bak` (pas remplacé pendant 10 min : c'est le fichier d'avant une série d'ajouts), le nouveau le remplace en une fois.
+  Les autres raccourcis et les champs inconnus sont recopiés tels quels. Un fichier qui ne serait pas réécrit à
+  l'octet près est laissé intact (409, avec la raison).
+- **Relance** : Steam a 10 s pour revenir seul (mode Jeu du Steam Deck), sinon l'agent le relance avec ses
+  arguments et ses variables d'origine, dans sa propre unité systemd si la session en a une. Ouvert par
+  EmulationStation, ES-DE, Moonshine ou Sunshine, il est fermé sans être relancé (`managed_by`).
+
 ### Maintenance (`POST /v1/maintenance`)
 
 Table fermée (`maintenanceActions` dans `internal/agent/actions.go`), contrat commun avec
-wsquashfs-manager (version de l'agent : **18**, route `GET /v1/info`).
+wsquashfs-manager (version de l'agent : **20**, route `GET /v1/info`).
 
 | `action` | Lanceur | `rel` (image du jeu) |
 |---|---|---|

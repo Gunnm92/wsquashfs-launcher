@@ -371,6 +371,7 @@ func (s *Server) serve(logOn bool) int {
 	}
 	served := make(chan error, 1)
 	go func() { served <- httpSrv.Serve(tls.NewListener(ln, tlsConf)) }()
+	go ag.steamResume()
 	select {
 	case err := <-served:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {

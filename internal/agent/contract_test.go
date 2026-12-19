@@ -303,6 +303,60 @@ func TestContractGames(t *testing.T) {
 	r.want(r.call(true, "POST", "/v1/games/dir", nil, jsonBody(map[string]string{"dir": ""})), 200)
 }
 
+// Raccourcis Steam (steam.go, agent 20).
+func TestContractSteam(t *testing.T) {
+	r, _ := newContractRig(t)
+	oldProc, oldTerminate, oldWait := steamProc, steamTerminate, steamCloseWait
+	t.Cleanup(func() { steamProc, steamTerminate, steamCloseWait = oldProc, oldTerminate, oldWait })
+	steamProc, steamTerminate, steamCloseWait = t.TempDir(), func(int) {}, 100*time.Millisecond
+	add := func(name string) []byte { return jsonBody(map[string]string{"name": name, "title": "Jeu"}) }
+	const one, art = "/v1/steam/shortcut?name=Jeu.wsquashfs", "/v1/steam/art?name=Jeu.wsquashfs&kind=icon"
+	png := map[string]string{"Content-Type": "application/octet-stream"}
+	// Sans Steam.
+	r.want(r.call(true, "GET", "/v1/steam", nil, nil), 200)
+	r.want(r.call(true, "POST", "/v1/steam/shortcut", nil, add("Jeu.wsquashfs")), 409)
+	r.want(r.call(true, "PUT", art, png, []byte(steamPNG)), 409)
+	r.want(r.call(true, "DELETE", one, nil, nil), 200)
+	r.want(r.call(true, "POST", "/v1/steam/restart", nil, nil), 409)
+	root := filepath.Join(os.Getenv("HOME"), ".local/share/Steam")
+	if err := os.MkdirAll(filepath.Join(root, "userdata/42/config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.want(r.call(true, "PUT", art, png, []byte(steamPNG)), 404)
+	r.want(r.call(true, "POST", "/v1/steam/shortcut", nil, add("Jeu.wsquashfs")), 200)
+	r.want(r.call(true, "PUT", art, png, []byte(steamPNG)), 200)
+	r.want(r.call(true, "PUT", art, png, []byte("<svg/>")), 400)
+	r.want(r.call(true, "PUT", art, png, bytes.Repeat([]byte("x"), steamArtMax+1)), 413)
+	rec := r.call(true, "GET", "/v1/steam", nil, nil)
+	if r.want(rec, 200); !strings.Contains(rec.Body.String(), `"art":["icon"]`) {
+		t.Errorf("raccourci absent de la liste : %s", rec.Body.String())
+	}
+	r.want(r.call(true, "POST", "/v1/steam/restart", nil, nil), 200) // déjà fermé
+	r.want(r.call(true, "POST", "/v1/steam/shortcut", nil, add("Absent.pc")), 404)
+	r.want(r.call(false, "POST", "/v1/steam/shortcut", nil, add("Jeu.exe")), 400)
+	r.want(r.call(false, "PUT", "/v1/steam/art?name=Jeu.wsquashfs&kind=autre", png, []byte(steamPNG)), 400)
+	r.want(r.call(false, "DELETE", "/v1/steam/shortcut?name=x", nil, nil), 400)
+	// Ouvert, et il ne se ferme pas.
+	proc := filepath.Join(steamProc, "50")
+	if err := os.MkdirAll(proc, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"comm": "steam", "cmdline": "/x/steam"} {
+		if err := os.WriteFile(filepath.Join(proc, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "steam.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.want(r.call(true, "DELETE", one, nil, nil), 200)
+	rec = r.call(true, "GET", "/v1/steam", nil, nil)
+	if r.want(rec, 200); !strings.Contains(rec.Body.String(), `"pending":"remove"`) {
+		t.Errorf("retrait en attente absent : %s", rec.Body.String())
+	}
+	r.want(r.call(true, "POST", "/v1/steam/restart", nil, nil), 504)
+}
+
 func TestContractPair(t *testing.T) {
 	r, _ := newContractRig(t)
 	pair := func(valid bool, secret, machine string, body []byte) *httptest.ResponseRecorder {

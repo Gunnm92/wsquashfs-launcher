@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "19"
+  version: "20"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -10,7 +10,7 @@ info:
     `backend/tests/test_contract.py`). Il décrit ce que fait le serveur réel, pas ce qu'on aimerait
     qu'il fasse. Un écart connu entre les deux côtés est dit dans la description de la route.
 
-    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (19).
+    `info.version` est la version de protocole : la valeur de `version` de `GET /v1/info` (20).
     Elle est montée à chaque évolution du protocole. L'extension `x-since-agent: N` d'une route
     donne la première version de l'agent qui la sert. Un client qui reçoit un 404 en texte brut
     (`404 page not found`, sans `detail`) sait que la route manque : agent plus ancien.
@@ -901,7 +901,8 @@ paths:
         rejeu) : pas de 409 `cible déjà présente`, les fichiers ne sont pas touchés, le contexte est renommé
         et la réponse est 200 avec `already` vrai (`renamed` faux). Un mauvais type sous `to` reste en 409
         `cible déjà présente`. 409 `envoi en cours` si un envoi porte l'un des noms. 500 si la lecture de la
-        copie échoue.
+        copie échoue. Depuis l'agent 20, le raccourci Steam du jeu suit le nouveau fichier (même numéro, même
+        nom affiché).
       x-since-agent: 18
       x-served-by: [agent]
       parameters:
@@ -953,6 +954,152 @@ paths:
         "409": {$ref: "#/components/responses/ConflictPart"}
         "422": {$ref: "#/components/responses/Unprocessable"}
         "500": {$ref: "#/components/responses/ServerError"}
+
+  /v1/steam:
+    get:
+      tags: [agent]
+      operationId: steamState
+      summary: État de Steam et jeux installés qui y sont
+      description: |
+        Steam du compte connecté en dernier sur cette machine, et raccourcis « jeux non-Steam » des jeux
+        du dossier d'installation : ceux dont le programme est le lanceur et l'argument ce fichier, quel
+        que soit l'outil qui les a ajoutés. `present` faux : pas de Steam, ou compte inconnu (`error` dit
+        lequel des deux). `shortcuts.vdf` illisible ou d'une forme inconnue : `error`, liste vide, et les
+        écritures répondent 409.
+      x-since-agent: 20
+      x-served-by: [agent]
+      parameters:
+        - $ref: "#/components/parameters/Machine"
+      responses:
+        "200":
+          description: État.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SteamState"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "500": {$ref: "#/components/responses/ServerError"}
+        "503": {$ref: "#/components/responses/ServerError"}
+
+  /v1/steam/shortcut:
+    post:
+      tags: [agent]
+      operationId: steamAdd
+      summary: Ajoute un jeu installé à Steam
+      description: |
+        `name` : fichier du dossier d'installation (`Jeu.wsquashfs` ou `Jeu.pc`) ; `title` : nom affiché par
+        Steam. Jeu déjà dans Steam : son nom est changé, jamais son numéro (`appid`). L'agent choisit seul le
+        programme (lui-même) et le chemin. Steam n'est jamais écrit ouvert : `state` vaut alors `pending`, et
+        l'agent fait la demande à sa fermeture. 404 jeu non installé ; 409 pas de Steam, ou fichier des
+        raccourcis illisible (il n'est pas réécrit). Corps de 4096 octets au plus.
+      x-since-agent: 20
+      x-served-by: [agent]
+      parameters:
+        - $ref: "#/components/parameters/Machine"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SteamAddRequest"}
+      responses:
+        "200":
+          description: Fait, ou en attente.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SteamAddReply"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+        "503": {$ref: "#/components/responses/ServerError"}
+    delete:
+      tags: [agent]
+      operationId: steamRemove
+      summary: Retire un jeu de Steam
+      description: |
+        Retire le raccourci et ses images ; le jeu peut déjà être désinstallé. Un ajout encore en attente est
+        annulé. `removed` faux : il n'était pas dans Steam.
+      x-since-agent: 20
+      x-served-by: [agent]
+      parameters:
+        - $ref: "#/components/parameters/Machine"
+        - $ref: "#/components/parameters/SteamGame"
+      responses:
+        "200":
+          description: Fait, ou en attente.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SteamRemoveReply"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+        "503": {$ref: "#/components/responses/ServerError"}
+
+  /v1/steam/art:
+    put:
+      tags: [agent]
+      operationId: steamArt
+      summary: Pose une image d'un jeu dans Steam
+      description: |
+        Corps : une image PNG ou JPEG de 16 Mo au plus, pour un jeu présent dans Steam ou en attente d'ajout
+        (404 sinon). Remplace celle du même type. Écrite tout de suite ; `pending` : Steam est ouvert et la
+        montrera à son prochain démarrage.
+      x-since-agent: 20
+      x-served-by: [agent]
+      parameters:
+        - $ref: "#/components/parameters/Machine"
+        - $ref: "#/components/parameters/SteamGame"
+        - name: kind
+          in: query
+          required: true
+          description: "`cover` affiche verticale, `banner` bannière horizontale, `hero` fond, `logo`, `icon`."
+          schema: {$ref: "#/components/schemas/SteamArtKind"}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, contentEncoding: base64, description: "Octets de l'image."}
+      responses:
+        "200":
+          description: Image posée.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SteamArtReply"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "500": {$ref: "#/components/responses/ServerError"}
+        "503": {$ref: "#/components/responses/ServerError"}
+
+  /v1/steam/restart:
+    post:
+      tags: [agent]
+      operationId: steamRestart
+      summary: Redémarre Steam pour faire les demandes en attente
+      description: |
+        Ferme Steam (45 s au plus, 504 s'il reste ouvert), fait les demandes en attente, répond, puis laisse
+        Steam revenir : relancé par sa session (mode Jeu du Steam Deck) ou, après 10 s, par l'agent avec ses
+        arguments d'origine. `relaunch` faux avec `managed_by` : un autre programme avait ouvert Steam comme un
+        jeu et reprend la main, Steam n'est pas relancé. 409 pendant un jeu. Steam déjà fermé : `closed` faux.
+        Corps ignoré.
+      x-since-agent: 20
+      x-served-by: [agent]
+      parameters:
+        - $ref: "#/components/parameters/Machine"
+      responses:
+        "200":
+          description: Steam fermé, demandes faites.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SteamRestartReply"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+        "504": {$ref: "#/components/responses/GatewayTimeout"}
 
   /v1/events:
     post:
@@ -1024,6 +1171,12 @@ components:
       required: true
       description: Nom de fichier seul d'une image, `Jeu.wsquashfs` (400 sinon).
       schema: {type: string, pattern: "\\.wsquashfs$"}
+    SteamGame:
+      name: name
+      in: query
+      required: true
+      description: Nom seul d'un jeu du dossier d'installation, `Jeu.wsquashfs` ou `Jeu.pc` (400 sinon).
+      schema: {type: string, pattern: "\\.(wsquashfs|pc)$"}
     RunnerPath:
       name: path
       in: query
@@ -1607,6 +1760,69 @@ components:
         already: {type: boolean, description: "Vrai si la copie était déjà renommée sous `to` (rien touché sur les fichiers)."}
         from_key: {type: string}
         to_key: {type: string}
+
+    SteamArtKind:
+      enum: [cover, banner, hero, logo, icon]
+    SteamShortcut:
+      type: object
+      additionalProperties: false
+      required: [name, title, appid, pending, art]
+      properties:
+        name: {type: string, description: "Fichier du jeu dans le dossier d'installation."}
+        title: {type: string, description: "Nom affiché par Steam."}
+        appid: {type: integer, minimum: 0, description: "Numéro du raccourci dans Steam."}
+        pending: {enum: ["", add, update, remove], description: "Demande faite à la fermeture de Steam ; `\"\"` : aucune."}
+        art: {type: array, items: {$ref: "#/components/schemas/SteamArtKind"}, description: "Images présentes."}
+    SteamState:
+      type: object
+      additionalProperties: false
+      required: [present, running, playing, restarting, relaunch, managed_by, error, shortcuts]
+      properties:
+        present: {type: boolean, description: "Steam installé, avec un compte."}
+        running: {type: boolean, description: "Steam ouvert."}
+        playing: {type: boolean, description: "Un jeu est en cours : Steam ne peut pas être redémarré."}
+        restarting: {type: boolean, description: "Redémarrage demandé, pas encore fini."}
+        relaunch: {type: boolean, description: "Faux : `POST /v1/steam/restart` fermerait Steam sans le relancer."}
+        managed_by: {type: string, description: "Programme qui a ouvert Steam comme un jeu, `\"\"` sinon."}
+        error: {type: string, description: "Raison d'un échec, `\"\"` sinon."}
+        shortcuts: {type: array, items: {$ref: "#/components/schemas/SteamShortcut"}}
+    SteamAddRequest:
+      type: object
+      description: Les champs inconnus sont ignorés par l'agent.
+      required: [name, title]
+      properties:
+        name: {type: string, pattern: "\\.(wsquashfs|pc)$"}
+        title: {type: string, minLength: 1, maxLength: 200}
+    SteamWriteState:
+      enum: [done, pending]
+    SteamAddReply:
+      type: object
+      additionalProperties: false
+      required: [appid, state]
+      properties:
+        appid: {type: integer, minimum: 1}
+        state: {$ref: "#/components/schemas/SteamWriteState"}
+    SteamArtReply:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state: {$ref: "#/components/schemas/SteamWriteState"}
+    SteamRemoveReply:
+      type: object
+      additionalProperties: false
+      required: [removed, state]
+      properties:
+        removed: {type: boolean}
+        state: {$ref: "#/components/schemas/SteamWriteState"}
+    SteamRestartReply:
+      type: object
+      additionalProperties: false
+      required: [closed, relaunch, managed_by]
+      properties:
+        closed: {type: boolean, description: "Steam était ouvert, il a été fermé."}
+        relaunch: {type: boolean, description: "L'agent s'assure que Steam revient."}
+        managed_by: {type: string}
 
     Event:
       type: object
