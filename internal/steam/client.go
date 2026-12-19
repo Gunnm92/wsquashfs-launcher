@@ -15,7 +15,7 @@ import (
 
 var (
 	// ErrAbsent : pas de Steam, ou aucun compte identifiable.
-	ErrAbsent = errors.New("Steam absent de cette machine")
+	ErrAbsent = errors.New("aucun Steam sur cette machine")
 	// ErrImage : ni PNG ni JPEG.
 	ErrImage = errors.New("image refusée : PNG ou JPEG attendu")
 )

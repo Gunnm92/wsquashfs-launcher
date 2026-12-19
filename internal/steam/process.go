@@ -188,7 +188,7 @@ func (c Client) Close(ctx context.Context, s Session, wait time.Duration) error 
 	for c.Running() {
 		select {
 		case <-ctx.Done():
-			return errors.New("Steam ne s'est pas fermé")
+			return errors.New("fermeture de Steam trop longue")
 		case <-half:
 			if c.Terminate != nil && c.comm(s.PID) == "steam" { // pas un autre processus qui aurait repris ce PID
 				c.Terminate(s.PID)

@@ -187,7 +187,7 @@ func (st *steamState) apply() error {
 	return steamSavePending(nil)
 }
 
-var errSteamOpen = errors.New("Steam est ouvert")
+var errSteamOpen = errors.New("écriture reportée : Steam est ouvert")
 
 // steamSettle enregistre les demandes, puis les fait si Steam est fermé. Retourne « done » ou « pending ».
 func (s *service) steamSettle(st *steamState) (string, error) {
