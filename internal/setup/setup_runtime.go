@@ -250,7 +250,7 @@ func downloadGEProton() bool {
 func downloadProtonCachyos() bool {
 	repo := "CachyOS/proton-cachyos"
 	tag, reachable := githubLatestTag(repo, "cachyos-11.0-20261015-slr")
-	if protonInstalled(tag) || !reachable && keepProton("proton-cachyos-") {
+	if !reachable && keepProton("proton-cachyos-") || protonInstalled(tag) {
 		return true
 	}
 	name := "proton-" + tag + "-" + cachyosArch()
@@ -323,7 +323,7 @@ func keepProton(family string) bool {
 func downloadProtonRelease(repo, fallbackTag, size string) bool {
 	tag, reachable := githubLatestTag(repo, fallbackTag)
 	family, _, _ := strings.Cut(fallbackTag, "-Proton")
-	if protonInstalled(tag) || !reachable && keepProton(family+"-Proton") {
+	if !reachable && keepProton(family+"-Proton") || protonInstalled(tag) {
 		return true
 	}
 	base := "https://github.com/" + repo + "/releases/download/" + tag
@@ -512,11 +512,11 @@ func downloadOptiscaler() bool {
 	if isFile(filepath.Join(optiscalerDir, "OptiScaler.dll")) {
 		data, _ := os.ReadFile(filepath.Join(optiscalerDir, "VERSION"))
 		switch version := strings.TrimSpace(string(data)); {
-		case version == tag:
-			setupHave("OptiScaler " + tag + " : " + optiscalerDir)
-			return true
 		case !reachable:
 			setupKeep(strings.TrimSpace("OptiScaler "+version) + " : " + optiscalerDir)
+			return true
+		case version == tag:
+			setupHave("OptiScaler " + tag + " : " + optiscalerDir)
 			return true
 		}
 	}
@@ -540,11 +540,11 @@ func downloadGxvk() bool {
 	if isFile(filepath.Join(gxvkDir, probe)) {
 		data, _ := os.ReadFile(filepath.Join(gxvkDir, "VERSION"))
 		switch version := strings.TrimSpace(string(data)); {
-		case version == tag:
-			setupHave("GXVK " + tag + " : " + gxvkDir)
-			return true
 		case !reachable:
 			setupKeep(strings.TrimSpace("GXVK "+version) + " : " + gxvkDir)
+			return true
+		case version == tag:
+			setupHave("GXVK " + tag + " : " + gxvkDir)
 			return true
 		}
 	}

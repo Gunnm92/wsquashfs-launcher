@@ -27,7 +27,7 @@ var (
 var (
 	stageN     int
 	stageTotal int
-	setupCount struct{ installed, present, skipped, failed int }
+	setupCount struct{ installed, present, skipped, failed, kept int } // kept : présents, non vérifiés
 )
 
 // setupPlanTotal : nombre d'étapes du parcours, calculé avant le premier

@@ -35,6 +35,7 @@ import (
 	"github.com/godbus/dbus/v5"
 
 	"wsquashfs-launcher/internal/savesync"
+	"wsquashfs-launcher/internal/setup"
 	"wsquashfs-launcher/internal/ui"
 )
 
@@ -645,23 +646,93 @@ func runnerUpdateSteps(installed func(string) string) []runnerStep {
 	return steps
 }
 
-// runnerReport : titre et corps de la notification, une ligne par composant.
-func runnerReport(steps []runnerStep, outs []string, errs []error) (string, string) {
-	failed := 0
-	lines := make([]string, len(steps))
-	for i, st := range steps {
-		if errs[i] != nil {
-			failed++
-			lines[i] = st.label + resultSuffix(errs[i]) + " — " + summarize(outs[i])
-		} else {
-			lines[i] = st.label + resultSuffix(nil)
+// toolVersion : version installée d'un outil, "" si absent ou inconnue.
+type toolVersion struct{ name, version string }
+
+// toolVersions : versions de ce que « --setup comp » met à jour, lues là où il installe.
+func toolVersions(comp string) []toolVersion {
+	switch comp {
+	case "umu":
+		data, _ := os.ReadFile(filepath.Join(os.Getenv("HOME"), ".local/share/wsquashfs/umu/version"))
+		return []toolVersion{{"umu-run", strings.TrimSpace(string(data))}, {"UMU-Proton", setupProtonVersion(reUmu)}}
+	case "proton-cachyos":
+		return []toolVersion{{"Proton-CachyOS", setupProtonVersion(reCachyos)}}
+	case "ge-proton":
+		return []toolVersion{{"GE-Proton", setupProtonVersion(reGEProton)}}
+	case "optiscaler":
+		return []toolVersion{{"OptiScaler", optiscalerVersion()}}
+	}
+	return nil
+}
+
+// setupProtonVersion : dossier du Proton le plus récent d'une famille parmi ceux de --setup. Ceux de Heroic
+// et du système ne comptent pas : plus récents, ils cacheraient la mise à jour.
+func setupProtonVersion(family *regexp.Regexp) string {
+	best := ""
+	dirs, _ := filepath.Glob(filepath.Join(os.Getenv("HOME"), ".local/share/Steam/compatibilitytools.d", "*"))
+	for _, d := range dirs {
+		if name := filepath.Base(d); family.MatchString(d) && isExecutable(filepath.Join(d, "proton")) && (best == "" || versionLess(best, name)) {
+			best = name
 		}
 	}
-	title := "Tools : à jour"
-	if failed > 0 {
-		title = fmt.Sprintf("Tools : %d échec(s)", failed)
+	return best
+}
+
+// runnerResult : une étape faite, avec les versions d'avant et d'après.
+type runnerResult struct {
+	step          runnerStep
+	before, after []toolVersion
+	out           string
+	err           error
+}
+
+// runnerReport : titre et corps de la notification. Par outil, la version d'avant et la nouvelle, ou
+// « déjà à jour » ; ce qui a changé ou échoué d'abord, la notification pouvant être coupée.
+func runnerReport(runs []runnerResult) (string, string) {
+	failed, updated, unchecked := 0, 0, 0
+	var first, rest []string
+	for _, r := range runs {
+		offline := strings.Contains(r.out, setup.NoGithub)
+		if offline {
+			unchecked++
+		}
+		for i, now := range r.after {
+			old := r.before[i].version
+			switch {
+			case now.version != old && old == "":
+				updated++
+				first = append(first, now.name+" : "+now.version+" installé")
+			case now.version != old:
+				updated++
+				first = append(first, now.name+" : "+old+" → "+now.version)
+			case r.err != nil: // dit une fois pour l'étape, plus bas
+			case now.version == "":
+				rest = append(rest, now.name+" : géré par le système")
+			case offline:
+				rest = append(rest, now.name+" : non vérifié, "+now.version+" gardé")
+			default:
+				rest = append(rest, now.name+" : déjà à jour ("+now.version+")")
+			}
+		}
+		if r.err != nil {
+			failed++
+			first = append(first, r.step.label+resultSuffix(r.err)+" — "+summarize(r.out))
+		}
 	}
-	return title, ui.Truncate(strings.Join(lines, "\n"), 500)
+	var parts []string
+	if failed > 0 {
+		parts = append(parts, ui.Plural(failed, "échec", "échecs"))
+	}
+	if updated > 0 {
+		parts = append(parts, ui.Plural(updated, "mise à jour", "mises à jour"))
+	}
+	if len(parts) == 0 {
+		parts = []string{"déjà à jour"}
+		if unchecked > 0 {
+			parts[0] = setup.NoGithub
+		}
+	}
+	return "Tools : " + strings.Join(parts, ", "), ui.Truncate(strings.Join(append(first, rest...), "\n"), 500)
 }
 
 // updateRunners : met à jour umu, les Proton et OptiScaler installés. Refusé pendant une partie : le ménage
@@ -678,12 +749,14 @@ func (a *trayApp) updateRunners() {
 	defer a.end()
 	notify("Tools", "Mise à jour en cours (téléchargements possibles)…")
 	steps := runnerUpdateSteps(toolInstalled)
-	outs := make([]string, len(steps))
-	errs := make([]error, len(steps))
+	runs := make([]runnerResult, len(steps))
 	for i, st := range steps {
-		outs[i], errs[i] = launcherRun("--setup", st.comp)
+		r := runnerResult{step: st, before: toolVersions(st.comp)}
+		r.out, r.err = launcherRun("--setup", st.comp)
+		r.after = toolVersions(st.comp)
+		runs[i] = r
 	}
-	title, body := runnerReport(steps, outs, errs)
+	title, body := runnerReport(runs)
 	notify(title, body)
 }
 

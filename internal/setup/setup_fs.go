@@ -39,9 +39,14 @@ func githubLatestTag(repo, fallback string) (tag string, reachable bool) {
 	return rel.TagName, true
 }
 
+// NoGithub : constat affiché quand la dernière version n'a pas pu être lue ; l'icône le cherche dans la
+// sortie de --setup pour ne pas dire « à jour » sans l'avoir vérifié.
+const NoGithub = "GitHub ne répond pas"
+
 // setupKeep : GitHub ne répond pas, la version installée est gardée.
 func setupKeep(what string) {
-	setupHave(what, "GitHub ne répond pas : dernière version inconnue, rien n'est changé")
+	setupCount.kept++
+	setupHave(what, NoGithub+" : dernière version inconnue, rien n'est changé")
 }
 
 // githubAssetSHA256 : empreinte SHA-256 qu'affiche GitHub pour un fichier

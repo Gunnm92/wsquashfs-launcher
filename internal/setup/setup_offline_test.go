@@ -93,3 +93,16 @@ func TestInstallOfflineUsesFallback(t *testing.T) {
 		t.Errorf("GE-Proton de repli non installé (installés +%d)", setupCount.installed-installed)
 	}
 }
+
+// TestOfflineFallbackNotCalledUpToDate : la version installée est justement celle de repli, mais GitHub
+// ne répond pas : non vérifiée, jamais « à jour ».
+func TestOfflineFallbackNotCalledUpToDate(t *testing.T) {
+	offlineSetup(t)
+	writeExec(t, filepath.Join(optiscalerDir, "OptiScaler.dll"), "")
+	writeExec(t, filepath.Join(optiscalerDir, "VERSION"), "v0.9.5\n")
+	writeExec(t, filepath.Join(protonInstallDir, "GE-Proton11-5/proton"), "")
+	kept := setupCount.kept
+	if !downloadOptiscaler() || !downloadGEProton() || setupCount.kept != kept+2 {
+		t.Errorf("versions dites non vérifiées : %d, attendu 2", setupCount.kept-kept)
+	}
+}

@@ -1,5 +1,21 @@
 # Done
 
+## TASK-039: Mise à jour des Tools : dire ce qui a changé ou non
+**Priority:** P2
+**Updated:** 2026-12-19 11:24
+
+La notification du menu « Tools » dit « umu : terminé » que l'outil ait été mis à jour ou non, et `--setup <outil>` finit toujours par « Installation terminée ».
+
+Attendu : par outil, l'ancienne et la nouvelle version, « déjà à jour », ou « GitHub ne répond pas ».
+
+### Plan
+
+- `tray.go` : versions lues avant et après chaque `--setup` ; notification « ancienne → nouvelle », « déjà à jour (version) », « non vérifié » si GitHub ne répond pas ; titre avec le nombre de mises à jour et d'échecs.
+- Versions lues là où `--setup` installe, pas chez Heroic.
+- `--setup <outil>` dans un terminal : « Déjà à jour » au lieu de « Installation terminée » quand rien n'a changé.
+- Tests : `TestRunnerReport`, `TestToolVersions`.
+
+---
 ## TASK-037: Agent 19 : version des jeux installés dans /v1/games/list
 **Priority:** P2
 **Updated:** 2026-12-19 01:48

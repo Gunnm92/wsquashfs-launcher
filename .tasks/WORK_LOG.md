@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-039 — 2026-12-19
+**What:** Mise à jour des « Tools » : version d'avant et nouvelle par outil, « déjà à jour », ou « GitHub ne répond pas ».
+**Decisions:** Versions lues là où `--setup` installe ; GitHub muet : jamais dit « à jour », même si la version installée est celle de repli.
+**Outcome:** Publié avec l'agent 20.
+
+---
+
 ## TASK-037 — 2026-12-19
 **What:** Agent 19 : `GET /v1/games/list` donne la version (`GAME_VERSION`) des jeux installés.
 **Decisions:** Lecture en arrière-plan, une image à la fois ; champ absent tant qu'elle n'est pas lue.

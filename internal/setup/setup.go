@@ -670,6 +670,11 @@ func setupEnd(abort string) int {
 	msg := "Installation terminée"
 	if dryRun {
 		msg = "Simulation terminée"
+	} else if stageTotal == 1 && setupCount.installed == 0 { // un seul composant demandé, rien de neuf
+		msg = "Déjà à jour"
+		if setupCount.kept > 0 {
+			msg = NoGithub + " : version installée gardée"
+		}
 	}
 	ok := setupCount.failed == 0
 	if !ok {
@@ -690,7 +695,7 @@ func setupEnd(abort string) int {
 func Run(args []string, e Env) int {
 	env = e
 	dryRun, assumeYes = false, false
-	stageN, stageTotal, setupCount = 0, 0, struct{ installed, present, skipped, failed int }{}
+	stageN, stageTotal, setupCount = 0, 0, struct{ installed, present, skipped, failed, kept int }{}
 	action := "install"
 	for _, a := range args {
 		switch a {

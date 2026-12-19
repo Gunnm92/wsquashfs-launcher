@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"wsquashfs-launcher/internal/savesync"
+	"wsquashfs-launcher/internal/setup"
 )
 
 // fakeBin : dossier qui devient le PATH du test, avec des commandes factices (scripts vides).
@@ -362,16 +364,72 @@ func TestRunnerUpdateSteps(t *testing.T) {
 }
 
 func TestRunnerReport(t *testing.T) {
-	steps := []runnerStep{{"umu", "umu"}, {"GE-Proton", "ge-proton"}}
-	title, body := runnerReport(steps, []string{"ok", "réseau\nindisponible"}, []error{nil, errors.New("x")})
-	if title != "Tools : 1 échec(s)" {
-		t.Fatalf("titre : %q", title)
+	umu := runnerStep{"umu", "umu"}
+	ge := runnerStep{"GE-Proton", "ge-proton"}
+	opti := runnerStep{"OptiScaler", "optiscaler"}
+	same := []toolVersion{{"umu-run", "1.4.4"}, {"UMU-Proton", "UMU-Proton-10.0-4"}}
+	offline := "  ✓ OptiScaler v0.9.5\n      " + setup.NoGithub + " : dernière version inconnue"
+	for _, c := range []struct {
+		name  string
+		runs  []runnerResult
+		title string
+		lines []string
+	}{
+		{"rien de neuf", []runnerResult{{step: umu, before: same, after: same}}, "Tools : déjà à jour",
+			[]string{"umu-run : déjà à jour (1.4.4)", "UMU-Proton : déjà à jour (UMU-Proton-10.0-4)"}},
+		{"une mise à jour", []runnerResult{
+			{step: umu, before: same, after: same},
+			{step: ge, before: []toolVersion{{"GE-Proton", "GE-Proton11-5"}}, after: []toolVersion{{"GE-Proton", "GE-Proton11-6"}}},
+		}, "Tools : 1 mise à jour", []string{"GE-Proton : GE-Proton11-5 → GE-Proton11-6", "umu-run : déjà à jour (1.4.4)"}},
+		{"première installation", []runnerResult{{step: ge, before: []toolVersion{{"GE-Proton", ""}}, after: []toolVersion{{"GE-Proton", "GE-Proton11-6"}}}},
+			"Tools : 1 mise à jour", []string{"GE-Proton : GE-Proton11-6 installé"}},
+		{"GitHub muet", []runnerResult{{step: opti, before: []toolVersion{{"OptiScaler", "v0.9.5"}}, after: []toolVersion{{"OptiScaler", "v0.9.5"}}, out: offline}},
+			"Tools : " + setup.NoGithub, []string{"OptiScaler : non vérifié, v0.9.5 gardé"}},
+		{"échec et mise à jour", []runnerResult{
+			{step: umu, before: same, after: []toolVersion{{"umu-run", "1.4.5"}, {"UMU-Proton", "UMU-Proton-10.0-4"}}},
+			{step: ge, before: []toolVersion{{"GE-Proton", "GE-Proton11-5"}}, after: []toolVersion{{"GE-Proton", "GE-Proton11-5"}}, out: "réseau\nindisponible", err: errors.New("x")},
+		}, "Tools : 1 échec, 1 mise à jour", []string{"umu-run : 1.4.4 → 1.4.5", "GE-Proton : échec — réseau · indisponible"}},
+		{"version inconnue (paquet du système)", []runnerResult{{step: umu, before: []toolVersion{{"umu-run", ""}}, after: []toolVersion{{"umu-run", ""}}}},
+			"Tools : déjà à jour", []string{"umu-run : géré par le système"}},
+	} {
+		title, body := runnerReport(c.runs)
+		if title != c.title {
+			t.Errorf("%s : titre %q, attendu %q", c.name, title, c.title)
+		}
+		for _, l := range c.lines {
+			if !strings.Contains(body, l) {
+				t.Errorf("%s : %q absent de %q", c.name, l, body)
+			}
+		}
 	}
-	if !strings.Contains(body, "umu : terminé") || !strings.Contains(body, "GE-Proton : échec — réseau · indisponible") {
-		t.Fatalf("corps : %q", body)
+}
+
+// TestToolVersions : versions lues là où --setup installe, pas celles de Heroic (jamais mises à jour ici).
+func TestToolVersions(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	put := func(rel, text string, mode os.FileMode) {
+		p := filepath.Join(home, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
 	}
-	title, _ = runnerReport(steps[:1], []string{""}, []error{nil})
-	if title != "Tools : à jour" {
-		t.Fatalf("titre : %q", title)
+	for _, d := range []string{".local/share/Steam/compatibilitytools.d/GE-Proton11-5", ".local/share/Steam/compatibilitytools.d/GE-Proton9-2",
+		".local/share/Steam/compatibilitytools.d/UMU-Proton-10.0-4", ".config/heroic/tools/proton/GE-Proton12-1"} {
+		put(d+"/proton", "#!/bin/sh\n", 0o755)
+		put(d+"/files/bin/wine", "#!/bin/sh\n", 0o755)
+	}
+	put(".local/share/wsquashfs/umu/version", "1.4.4\n", 0o644)
+	if got := toolVersions("umu"); !slices.Equal(got, []toolVersion{{"umu-run", "1.4.4"}, {"UMU-Proton", "UMU-Proton-10.0-4"}}) {
+		t.Errorf("umu : %+v", got)
+	}
+	if got := toolVersions("ge-proton"); !slices.Equal(got, []toolVersion{{"GE-Proton", "GE-Proton11-5"}}) {
+		t.Errorf("ge-proton : %+v", got)
+	}
+	if got := toolVersions("proton-cachyos"); !slices.Equal(got, []toolVersion{{"Proton-CachyOS", ""}}) {
+		t.Errorf("proton-cachyos : %+v", got)
 	}
 }
