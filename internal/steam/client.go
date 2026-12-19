@@ -119,9 +119,11 @@ func lastAccount(path string) string {
 	return best
 }
 
+// textToken : un mot, et sa place dans le texte (guillemets compris).
 type textToken struct {
-	text   string
-	quoted bool
+	text       string
+	quoted     bool
+	start, end int
 }
 
 // textTokens : mots d'un VDF en texte (chaînes entre guillemets et accolades).
@@ -130,16 +132,17 @@ func textTokens(s string) []textToken {
 	for i := 0; i < len(s); i++ {
 		switch s[i] {
 		case '{', '}':
-			out = append(out, textToken{text: s[i : i+1]})
+			out = append(out, textToken{text: s[i : i+1], start: i, end: i + 1})
 		case '"':
 			var b strings.Builder
+			start := i
 			for i++; i < len(s) && s[i] != '"'; i++ {
 				if s[i] == '\\' && i+1 < len(s) {
 					i++
 				}
 				b.WriteByte(s[i])
 			}
-			out = append(out, textToken{text: b.String(), quoted: true})
+			out = append(out, textToken{text: b.String(), quoted: true, start: start, end: min(i+1, len(s))})
 		}
 	}
 	return out
@@ -161,21 +164,28 @@ func (u User) Load() (*File, error) {
 // d'avant une série d'ajouts (chaque jeu écrit le fichier deux fois : le raccourci, puis son icône).
 const backupKeep = 10 * time.Minute
 
-// Save remplace shortcuts.vdf en une fois, après avoir gardé l'ancien en « .wsquashfs.bak ». À
-// n'appeler que Steam fermé : il garde ses raccourcis en mémoire et réécrirait le fichier.
+const backupExt = ".wsquashfs.bak"
+
+// Save remplace shortcuts.vdf en une fois, après avoir gardé l'ancien. À n'appeler que Steam fermé : il
+// garde ses raccourcis en mémoire et réécrirait le fichier.
 func (u User) Save(f *File) error {
 	data := f.Bytes()
 	if _, err := Parse(data); err != nil {
 		return err
 	}
-	old, err := os.ReadFile(u.shortcuts())
+	return replaceKept(u.shortcuts(), data)
+}
+
+// replaceKept remplace un fichier de Steam en une fois, après avoir gardé l'ancien en « .wsquashfs.bak ».
+func replaceKept(path string, data []byte) error {
+	old, err := os.ReadFile(path)
 	mode := fs.FileMode(0o644)
 	switch {
 	case err == nil:
-		if st, err := os.Stat(u.shortcuts()); err == nil {
+		if st, err := os.Stat(path); err == nil {
 			mode = st.Mode().Perm()
 		}
-		bak := u.shortcuts() + ".wsquashfs.bak"
+		bak := path + backupExt
 		if st, err := os.Stat(bak); err != nil || time.Since(st.ModTime()) > backupKeep {
 			if err := replaceFile(bak, old, mode); err != nil {
 				return fmt.Errorf("copie de sauvegarde impossible : %w", err)
@@ -184,7 +194,7 @@ func (u User) Save(f *File) error {
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
-	return replaceFile(u.shortcuts(), data, mode)
+	return replaceFile(path, data, mode)
 }
 
 // replaceFile : écriture dans un fichier temporaire du même dossier, puis remplacement.

@@ -965,7 +965,7 @@ paths:
         du dossier d'installation : ceux dont le programme est le lanceur et l'argument ce fichier, quel
         que soit l'outil qui les a ajoutés. `present` faux : pas de Steam, ou compte inconnu (`error` dit
         lequel des deux). `shortcuts.vdf` illisible ou d'une forme inconnue : `error`, liste vide, et les
-        écritures répondent 409.
+        écritures répondent 409. `error` dit aussi pourquoi le dernier jeu ajouté n'est pas dans la collection.
       x-since-agent: 20
       x-served-by: [agent]
       parameters:
@@ -988,8 +988,9 @@ paths:
       summary: Ajoute un jeu installé à Steam
       description: |
         `name` : fichier du dossier d'installation (`Jeu.wsquashfs` ou `Jeu.pc`) ; `title` : nom affiché par
-        Steam. Jeu déjà dans Steam : son nom est changé, jamais son numéro (`appid`). L'agent choisit seul le
-        programme (lui-même) et le chemin. Steam n'est jamais écrit ouvert : `state` vaut alors `pending`, et
+        Steam. Jeu déjà dans Steam : son nom est changé, jamais son numéro (`appid`). Le jeu est rangé dans la
+        collection « WSquash » de la bibliothèque, créée au besoin. L'agent choisit seul le programme
+        (lui-même) et le chemin. Steam n'est jamais écrit ouvert : `state` vaut alors `pending`, et
         l'agent fait la demande à sa fermeture. 404 jeu non installé ; 409 pas de Steam, ou fichier des
         raccourcis illisible (il n'est pas réécrit). Corps de 4096 octets au plus.
       x-since-agent: 20
@@ -1018,7 +1019,7 @@ paths:
       operationId: steamRemove
       summary: Retire un jeu de Steam
       description: |
-        Retire le raccourci et ses images ; le jeu peut déjà être désinstallé. Un ajout encore en attente est
+        Retire le raccourci, ses images et sa place dans la collection ; le jeu peut déjà être désinstallé. Un ajout encore en attente est
         annulé. `removed` faux : il n'était pas dans Steam.
       x-since-agent: 20
       x-served-by: [agent]

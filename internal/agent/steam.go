@@ -78,6 +78,7 @@ func steamClient() steam.Client {
 
 // steamState : raccourcis du compte et demandes en attente, lus ensemble (steamMu tenu).
 type steamState struct {
+	svc     *service
 	client  steam.Client
 	user    steam.User
 	file    *steam.File
@@ -87,7 +88,7 @@ type steamState struct {
 }
 
 func (s *service) steamOpen() (*steamState, error) {
-	st := &steamState{client: steamClient(), pending: steamLoadPending(), dirs: map[string]string{}, exe: s.env.Exe()}
+	st := &steamState{svc: s, client: steamClient(), pending: steamLoadPending(), dirs: map[string]string{}, exe: s.env.Exe()}
 	var err error
 	if st.user, err = st.client.User(); err != nil {
 		return nil, err
@@ -131,10 +132,11 @@ func (st *steamState) entries(path string) []steam.Entry {
 	return out
 }
 
-// apply : écrit les demandes dans shortcuts.vdf. Steam fermé seulement.
+// apply : écrit les demandes dans shortcuts.vdf et range les jeux ajoutés dans la collection du lanceur.
+// Steam fermé seulement.
 func (st *steamState) apply() error {
 	changed := false
-	var gone []uint32
+	var gone, added []uint32
 	for _, path := range slices.Sorted(maps.Keys(st.pending)) {
 		req := st.pending[path]
 		found := st.entries(path)
@@ -158,6 +160,9 @@ func (st *steamState) apply() error {
 				e.SetTitle(req.Title)
 				changed = true
 			}
+			if req.Title != "" { // ajout demandé ; un renommage ou une image ne reclasse pas le jeu
+				added = append(added, e.ID())
+			}
 			if req.From != "" {
 				e.SetImage(path)
 				changed = true
@@ -168,10 +173,10 @@ func (st *steamState) apply() error {
 			}
 		}
 	}
+	if (changed || len(added) > 0) && st.client.Running() {
+		return errSteamOpen
+	}
 	if changed {
-		if st.client.Running() {
-			return errSteamOpen
-		}
 		if err := st.user.Save(st.file); err != nil {
 			return err
 		}
@@ -181,6 +186,14 @@ func (st *steamState) apply() error {
 			if err := st.user.RemoveArt(id); err != nil {
 				ui.Warn("images Steam non retirées : " + err.Error())
 			}
+		}
+	}
+	if len(added)+len(gone) > 0 {
+		// Le jeu est déjà dans Steam : un échec ici est dit, sans annuler l'ajout.
+		st.svc.steamShelfErr = ""
+		if err := st.user.Collect(added, gone); err != nil {
+			st.svc.steamShelfErr = "collection « " + steam.Collection + " » de Steam non mise à jour : " + err.Error()
+			ui.Warn(st.svc.steamShelfErr)
 		}
 	}
 	st.pending = map[string]steamRequest{}
@@ -342,7 +355,7 @@ func (s *service) steamGet(w http.ResponseWriter, r *http.Request) {
 	c := steamClient()
 	reply := map[string]any{
 		"present": true, "running": c.Running(), "playing": s.steamPlaying(c), "restarting": s.steamRestarting,
-		"relaunch": true, "managed_by": "", "error": s.steamErr, "shortcuts": []steamShortcut{},
+		"relaunch": true, "managed_by": "", "error": cmp.Or(s.steamErr, s.steamShelfErr), "shortcuts": []steamShortcut{},
 	}
 	if session, ok := c.Session(); ok && session.ManagedBy != "" {
 		reply["relaunch"], reply["managed_by"] = false, session.ManagedBy

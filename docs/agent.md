@@ -203,9 +203,9 @@ images : ni chemin, ni commande.
 | Route | Rôle |
 |---|---|
 | `GET /v1/steam` | `{present, running, playing, restarting, relaunch, managed_by, error, shortcuts: [{name, title, appid, pending, art}]}` : seulement les jeux du dossier d'installation ; un jeu ajouté par Steam ROM Manager est reconnu (programme : le lanceur ; argument : ce fichier) |
-| `POST /v1/steam/shortcut` `{name, title}` | ajoute le jeu, ou change son nom affiché ; numéro calculé comme Steam ROM Manager, jamais changé ensuite. Réponse `{appid, state}` |
+| `POST /v1/steam/shortcut` `{name, title}` | ajoute le jeu, ou change son nom affiché, et le range dans la collection « WSquash » ; numéro calculé comme Steam ROM Manager, jamais changé ensuite. Réponse `{appid, state}` |
 | `PUT /v1/steam/art?name=&kind=` | une image PNG ou JPEG (16 Mo au plus) ; `kind` : `cover`, `banner`, `hero`, `logo`, `icon` |
-| `DELETE /v1/steam/shortcut?name=` | retire le raccourci et ses images ; `{removed, state}` |
+| `DELETE /v1/steam/shortcut?name=` | retire le raccourci, ses images et sa place dans la collection ; `{removed, state}` |
 | `POST /v1/steam/restart` | ferme Steam, fait les demandes en attente, le laisse revenir ; 409 pendant un jeu, 504 s'il ne se ferme pas |
 
 - **Écriture** : `shortcuts.vdf` n'est jamais écrit pendant que Steam est ouvert (il le réécrirait). La demande
@@ -214,6 +214,13 @@ images : ni chemin, ni commande.
 - **Sécurité du fichier** : l'ancien est gardé en `shortcuts.vdf.wsquashfs.bak` (pas remplacé pendant 10 min : c'est le fichier d'avant une série d'ajouts), le nouveau le remplace en une fois.
   Les autres raccourcis et les champs inconnus sont recopiés tels quels. Un fichier qui ne serait pas réécrit à
   l'octet près est laissé intact (409, avec la raison).
+- **Collection « WSquash »** (`internal/steam/collection.go`) : créée au premier ajout ; une collection de ce nom
+  déjà faite à la main sert telle quelle, et si l'on renomme la nôtre dans Steam, elle reste suivie. Comme Steam
+  le fait : son nom va dans `cloudstorage/cloud-storage-namespace-1.json` (envoyé au compte, donc commun à tous
+  les clients), ses jeux dans `localconfig.vdf` (propres à la machine). Vide, elle n'est pas supprimée : elle le
+  serait pour tout le compte. Un jeu qu'on en sort à la main n'y revient ni par une image ni par un renommage.
+  Les deux fichiers ont leur `.wsquashfs.bak` ; une forme inconnue est laissée intacte, le jeu est ajouté quand
+  même et `error` (`GET /v1/steam`) dit pourquoi la collection n'a pas suivi.
 - **Relance** : Steam a 10 s pour revenir seul (mode Jeu du Steam Deck), sinon l'agent le relance avec ses
   arguments et ses variables d'origine, dans sa propre unité systemd si la session en a une. Ouvert par
   EmulationStation, ES-DE, Moonshine ou Sunshine, il est fermé sans être relancé (`managed_by`).

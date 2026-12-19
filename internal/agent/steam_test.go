@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -35,6 +36,18 @@ func newSteamRig(t *testing.T) *steamRig {
 	user := filepath.Join(g.home, ".local/share/Steam/userdata/42")
 	for _, d := range []string{proc, filepath.Join(user, "config")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(user, "config/cloudstorage"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"cloudstorage/cloud-storage-namespace-1.json":          "[]",
+		"cloudstorage/cloud-storage-namespace-1.modified.json": "[]",
+		"localconfig.vdf": "\"UserLocalConfigStore\"\n{\n\t\"WebStorage\"\n\t{\n\t}\n}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(user, "config", name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,6 +101,26 @@ func (g *steamRig) titles() []string {
 		out = append(out, e.Title()+" → "+filepath.Base(e.Image(filepath.Base(testExe))))
 	}
 	return out
+}
+
+// shelf : numéros des jeux rangés dans la collection du lanceur ; faux si elle n'existe pas.
+func (g *steamRig) shelf() ([]uint32, bool) {
+	g.t.Helper()
+	read := func(name string) string {
+		data, err := os.ReadFile(filepath.Join(g.user.Dir, "config", name))
+		if err != nil {
+			g.t.Fatal(err)
+		}
+		return string(data)
+	}
+	var all map[string]struct{ Added []uint32 }
+	if _, rest, ok := strings.Cut(read("localconfig.vdf"), "\"user-collections\"\t\t\""); ok {
+		value, _, _ := strings.Cut(rest, "\"\n")
+		if err := json.Unmarshal([]byte(strings.ReplaceAll(value, `\"`, `"`)), &all); err != nil {
+			g.t.Fatal(err)
+		}
+	}
+	return all["wsquashfs"].Added, strings.Contains(read("cloudstorage/cloud-storage-namespace-1.json"), `\"name\":\"WSquash\"`)
 }
 
 func (g *steamRig) shortcuts() []steamShortcut {
@@ -420,4 +453,87 @@ func TestSteamRestart(t *testing.T) {
 		t.Errorf("SIGTERM : %v, attendu une fois à Steam", g.terminated)
 	}
 	dead()
+}
+
+func TestSteamCollection(t *testing.T) {
+	g := newSteamRig(t)
+	if err := os.Mkdir(filepath.Join(g.dir, "Autre.pc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	appid := func(v map[string]any) uint32 { return uint32(v["appid"].(float64)) }
+	want := func(when string, ids ...uint32) {
+		t.Helper()
+		if got, ok := g.shelf(); !ok || !slices.Equal(got, ids) {
+			t.Fatalf("%s : %v (collection : %v), attendu %v", when, got, ok, ids)
+		}
+	}
+	a := appid(g.add("Jeu.wsquashfs", "Jeu"))
+	want("ajout, Steam fermé", a)
+	// Steam ouvert : rien n'est écrit, la collection suit à sa fermeture.
+	stop := g.process(50, "steam", "steam")
+	b := appid(g.add("Autre.pc", "Autre"))
+	want("ajout, Steam ouvert", a)
+	stop()
+	g.s.steamResume()
+	want("Steam fermé", a, b)
+	// Sorti de la collection à la main : une image ou un renommage ne l'y remet pas.
+	if err := g.user.Collect(nil, []uint32{a}); err != nil {
+		t.Fatal(err)
+	}
+	g.call(200, "PUT", "/v1/steam/art?name=Jeu.wsquashfs&kind=icon", steamPNG)
+	g.call(200, "POST", "/v1/games/rename", `{"from":"Jeu","to":"Deux","folder":false}`)
+	want("image et renommage", b)
+	g.call(200, "DELETE", "/v1/steam/shortcut?name=Autre.pc", "")
+	want("retrait")
+	// Fichier de Steam inconnu : le jeu est ajouté quand même, la raison est dite jusqu'au prochain ajout réussi.
+	path := filepath.Join(g.user.Dir, "config/localconfig.vdf")
+	good, _ := os.ReadFile(path)
+	if err := os.WriteFile(path, []byte("abîmé"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v := g.add("Autre.pc", "Autre"); v["state"] != "done" || len(g.titles()) != 2 {
+		t.Fatalf("ajout : %v %v", v, g.titles())
+	}
+	g.call(200, "PUT", "/v1/steam/art?name=Autre.pc&kind=icon", steamPNG)
+	if v := g.call(200, "GET", "/v1/steam", ""); !strings.Contains(v["error"].(string), "collection « WSquash »") {
+		t.Errorf("raison absente : %v", v)
+	}
+	if data, _ := os.ReadFile(path); string(data) != "abîmé" {
+		t.Error("fichier inconnu réécrit")
+	}
+	if err := os.WriteFile(path, good, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g.add("Autre.pc", "Autre")
+	want("ajout refait", b)
+	if v := g.call(200, "GET", "/v1/steam", ""); v["error"] != "" {
+		t.Errorf("raison gardée : %v", v)
+	}
+}
+
+// Steam ouvert entre le contrôle et l'écriture : rien n'est écrit, la demande reste.
+func TestSteamOpenedJustBeforeWriting(t *testing.T) {
+	g := newSteamRig(t)
+	id := uint32(g.add("Jeu.wsquashfs", "Jeu")["appid"].(float64))
+	if err := g.user.Collect(nil, []uint32{id}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Jeu", "Autre titre"} { // même titre : seule la collection serait écrite
+		st, err := g.s.steamOpen()
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.pending[filepath.Join(g.dir, "Jeu.wsquashfs")] = steamRequest{Title: title}
+		if err := steamSavePending(st.pending); err != nil {
+			t.Fatal(err)
+		}
+		stop := g.process(50, "steam", "steam")
+		if err := st.apply(); !errors.Is(err, errSteamOpen) {
+			t.Errorf("%s : %v", title, err)
+		}
+		if got, _ := g.shelf(); len(got) != 0 || !slices.Equal(g.titles(), []string{"Jeu → Jeu.wsquashfs"}) || len(steamLoadPending()) != 1 {
+			t.Errorf("%s : écrit Steam ouvert : %v %v", title, got, g.titles())
+		}
+		stop()
+	}
 }

@@ -58,6 +58,7 @@ type service struct {
 	steamWatching   bool
 	steamRestarting bool
 	steamErr        string // dernier échec d'une demande en attente
+	steamShelfErr   string // dernier échec de la collection (le jeu, lui, est ajouté)
 }
 
 func (s *Server) newService(cfg Config, logOn bool) *service {
