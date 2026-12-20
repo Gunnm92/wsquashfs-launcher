@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-038 — 2026-12-20
+**What:** Agent 20 : raccourcis Steam des jeux installés, avec images et collection « WSquash ».
+**Decisions:** Écriture Steam fermé seulement ; collection rangée comme Steam (nom au compte, jeux dans localconfig.vdf).
+**Outcome:** Essai réel validé par l'utilisateur.
+
+---
+
 ## TASK-039 — 2026-12-19
 **What:** Mise à jour des « Tools » : version d'avant et nouvelle par outil, « déjà à jour », ou « GitHub ne répond pas ».
 **Decisions:** Versions lues là où `--setup` installe ; GitHub muet : jamais dit « à jour », même si la version installée est celle de repli.

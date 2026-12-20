@@ -1,5 +1,19 @@
 # Done
 
+## TASK-038: Agent 20 : raccourcis Steam des jeux installés (/v1/steam)
+**Priority:** P2
+**Updated:** 2026-12-20 21:04
+
+Ajouter, mettre à jour et retirer le raccourci Steam d'un jeu installé, avec ses images, sans toucher aux autres raccourcis. Steam ouvert : demande gardée et appliquée à sa fermeture ; redémarrage sur demande.
+
+### Plan
+
+- Fait : `internal/steam` (shortcuts.vdf, compte, images, processus, collection) et routes `/v1/steam*` (agent 20), contrat et `docs/agent.md`.
+- Jamais d'écriture Steam ouvert : demande gardée, faite à sa fermeture ou par le redémarrage ; fichiers sauvegardés, forme inconnue laissée intacte.
+- Collection « WSquash » comme Steam : nom dans le fichier du compte, jeux non-Steam dans localconfig.vdf.
+- Essai réel validé par l'utilisateur le 20/12 (version 2026.12.19-25-391e020).
+
+---
 ## TASK-039: Mise à jour des Tools : dire ce qui a changé ou non
 **Priority:** P2
 **Updated:** 2026-12-19 11:24
