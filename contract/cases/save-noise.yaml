@@ -1,0 +1,44 @@
+# Tables de cas partagées du contrat (contract/cases/). Règle codée des deux côtés : les deux suites la
+# vérifient (Go : internal/savesync, IsNoiseFile ; Python : backend/tests/test_contract_cases.py,
+# saves_measure.is_noise).
+#
+# Fichiers hors partie : écrits par le jeu ou ses outils à chaque démarrage (journaux, rapports de
+# plantage, caches de pipeline et de shaders). Ils restent dans les sauvegardes et circulent comme avant,
+# mais ne comptent ni dans la taille de la partie, ni dans sa date, ni dans son contenu
+# (game_size, game_newest, game_content) : ce sont ces trois valeurs qui départagent deux copies.
+#
+# Règle (chemins relatifs avec « / », casse ignorée) :
+# - un dossier du chemin (hors nom du fichier) s'appelle logs, crashes, crashreportclient, crashdumps,
+#   temp, d3dscache, dxcache, inetcache ou nvidia, ou contient « shadercache » ;
+# - le nom du fichier finit par .log, .dmp, .mdmp, .upipelinecache ou .ushaderprecache, ou par .log.<n>,
+#   .log.old ou .log.bak, ou vaut output_log.txt.
+# Les .ini restent comptés : des jeux y gardent leur partie.
+noise:
+  - "_profil_/AppData/Local/Epic Games/Epic Online Services/Bootstrapper/Logs/EOSBootstrapper.log"
+  - "_profil_/AppData/Local/L5LT_UE/Saved/Config/CrashReportClient/UECC-Windows-612E8ABE47E51C26AF99C59A7B42F594/CrashReportClient.ini"
+  - "_profil_/AppData/Local/L5LT_UE/Saved/L5LT_UE_PCD3D_SM6.upipelinecache"
+  - "_profil_/AppData/Local/Game/Saved/Logs/Game-backup-2026.12.20.txt"
+  - "_profil_/AppData/Local/Game/Saved/Crashes/UECC-1/UEMinidump.dmp"
+  - "_profil_/AppData/Local/Game/Saved/Game.ushaderprecache"
+  - "_profil_/AppData/LocalLow/Studio/Game/Player.log"
+  - "_profil_/AppData/LocalLow/Studio/Game/Player-prev.LOG"
+  - "_profil_/AppData/LocalLow/Studio/Game/output_log.txt"
+  - "_profil_/Documents/My Games/Game/game.log.1"
+  - "_profil_/Documents/My Games/Game/game.log.old"
+  - "_profil_/AppData/Local/Game/ShaderCache/abc.bin"
+  - "_profil_/AppData/Local/Game/vkd3d-shadercache/x.cache"
+  - "_profil_/AppData/Local/Temp/x.sav"
+  - "_profil_/AppData/Local/CrashDumps/game.exe.1234.dmp"
+  - "Public/Documents/Steam/CODEX/123/logs/run.txt"
+save:
+  - "_profil_/AppData/LocalLow/LEVEL5 Inc_/Professor Layton and the New World of Steam/Remote/Users/76561197960287777/Save0.sav"
+  - "_profil_/AppData/LocalLow/LEVEL5 Inc_/Professor Layton and the New World of Steam/Remote/Users/ffffffcca95adee7/UserSettings0.sav"
+  - "_profil_/AppData/Local/L5LT_UE/Saved/Config/Windows/GameUserSettings.ini"
+  - "_profil_/AppData/Local/L5LT_UE/Saved/SaveGames/slot0.sav"
+  - "_profil_/Documents/Logbook/save1.sav"
+  - "_profil_/Documents/My Games/Game/blog.txt"
+  - "_profil_/Documents/My Games/Game/save.login"
+  - "_profil_/Documents/My Games/Game/catalog.logs"
+  - "_profil_/Saved Games/Game/profile.dat"
+  - "Public/Documents/Steam/CODEX/123/remote/save.dat"
+  - "save.dat"

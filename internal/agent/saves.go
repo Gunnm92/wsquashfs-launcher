@@ -89,7 +89,9 @@ func (s *service) savesList(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		games = append(games, savesync.RemoteSave{Name: name, Label: label, AppID: appid, Dir: t.RelDir(), Fingerprint: fp, Content: t.Content(files), Newest: savesync.NewestSave(files), Size: savesync.SaveSize(files), State: st.Fingerprint})
+		game := t.Game(files)
+		games = append(games, savesync.RemoteSave{Name: name, Label: label, AppID: appid, Dir: t.RelDir(), Fingerprint: fp, Content: t.Content(files), Newest: savesync.NewestSave(files), Size: savesync.SaveSize(files), State: st.Fingerprint,
+			GameSize: &game.Size, GameNewest: game.Newest, GameContent: game.Content})
 	}
 	slices.SortFunc(games, func(a, b savesync.RemoteSave) int { return cmp.Compare(a.Name, b.Name) })
 	writeJSON(w, http.StatusOK, map[string]any{"games": games})

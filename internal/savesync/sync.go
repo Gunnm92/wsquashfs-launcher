@@ -209,10 +209,14 @@ func fileContentHash(path string, size, mtime int64) (string, bool) {
 // le profil unique est remplacé par syncProfileToken comme dans saveFingerprint. "" sans fichier,
 // ou si un fichier est illisible (on retombe alors sur l'empreinte habituelle).
 func contentFingerprint(root string, files []File, game bool) string {
+	return contentFingerprintOf(root, files, game && len(fileProfiles(files)) == 1)
+}
+
+// contentFingerprintOf : contentFingerprint, le profil unique remplacé par syncProfileToken si single.
+func contentFingerprintOf(root string, files []File, single bool) string {
 	if len(files) == 0 {
 		return ""
 	}
-	single := game && len(fileProfiles(files)) == 1
 	lines := make([]string, 0, len(files))
 	for _, f := range files {
 		sum, ok := fileContentHash(filepath.Join(root, filepath.FromSlash(f.Rel)), f.Size, f.MTime)
@@ -788,46 +792,79 @@ const (
 	syncConflict // les deux ont changé : rien n'est écrasé, l'utilisateur départage dans le manager
 )
 
-// decideSync : sens de la synchro (règle d'Unison, comme le manager), d'après les empreintes locale
-// et distante et l'état de la dernière synchro (chacune son empreinte) :
-//   - même empreinte, ou mêmes contenus non vides : à jour ;
-//   - un côté n'a rien : l'autre est copié ;
-//   - un seul côté a changé depuis son état : il gagne (envoi ou réception) ;
-//   - état inconnu des deux côtés (première synchro) : la copie la plus récente gagne, à égalité
-//     de date (localNewest, remoteNewest : MTime le plus récent, en s) c'est un conflit ;
-//   - les deux ont changé : conflit, jamais tranché ici (ni par la taille, ni par la date).
-//
-// localContent et remoteContent : empreintes de contenu (contentFingerprint) ; égales et non vides,
-// les copies sont identiques même si leurs dates diffèrent. "" (inconnue, ancien agent) : seule
-// l'empreinte compte.
-func decideSync(localFP, localState string, localNewest int64, remoteFP, remoteState string, remoteNewest int64, localContent, remoteContent string) syncAction {
+// syncSide : un côté d'une synchro. FP : empreinte ("" sans sauvegarde) ; State : empreinte de la
+// dernière synchro vue de ce côté ("" inconnue) ; Size : taille de la partie (GameMeasure, sans
+// journaux ni caches), -1 si inconnue ; Newest et Content : ceux de la partie quand les deux tailles
+// sont connues, sinon ceux de tout le périmètre ("" : contenu inconnu).
+type syncSide struct {
+	FP, State, Content string
+	Newest, Size       int64
+}
+
+// decideSync : sens de la synchro (règle d'Unison, comme decide du manager ; mêmes cas :
+// contract/cases/sync-decisions.yaml) :
+//   - même empreinte, mêmes contenus non vides, ou aucune partie des deux côtés : à jour ;
+//   - un côté n'a rien : l'autre est copié (une copie sans partie face à rien : à jour) ;
+//   - un seul côté a changé depuis son état : il gagne, sauf une copie sans partie face à une copie
+//     qui en a (conflit) ; les deux ont changé : conflit ;
+//   - état inconnu des deux côtés (première synchro) : règle de la taille (ahead), taille inconnue
+//     d'un côté : conflit, jamais la date seule.
+func decideSync(local, remote syncSide) syncAction {
 	switch {
-	case localFP == remoteFP:
+	case local.FP == remote.FP:
 		return syncUpToDate
-	case localContent != "" && localContent == remoteContent:
+	case local.Content != "" && local.Content == remote.Content:
 		return syncUpToDate
-	case localFP == "":
+	case local.FP == "":
 		return syncReceive
-	case remoteFP == "":
+	case remote.FP == "":
+		if local.Size == 0 {
+			return syncUpToDate // rien à envoyer : pas de partie
+		}
 		return syncSend
-	case localState == "" && remoteState == "":
-		switch {
-		case localNewest > remoteNewest:
+	case local.Size == 0 && remote.Size == 0:
+		return syncUpToDate
+	case local.State == "" && remote.State == "":
+		if local.Size < 0 || remote.Size < 0 {
+			return syncConflict
+		}
+		switch ahead(local.Size, local.Newest, remote.Size, remote.Newest) {
+		case 1:
 			return syncSend
-		case localNewest < remoteNewest:
+		case -1:
 			return syncReceive
 		}
 		return syncConflict
 	}
-	lc := localFP != localState
-	rc := remoteFP != remoteState
+	lc := local.FP != local.State
+	rc := remote.FP != remote.State
 	switch {
 	case !lc && rc:
+		if remote.Size == 0 && local.Size > 0 {
+			return syncConflict
+		}
 		return syncReceive
 	case lc && !rc:
+		if local.Size == 0 && remote.Size > 0 {
+			return syncConflict
+		}
 		return syncSend
 	}
 	return syncConflict
+}
+
+// sides : les deux côtés d'une synchro pour decideSync, d'après les fichiers d'ici et la liste
+// distante (game_size de l'agent 21 ; absent : taille inconnue).
+func sides(t Target, files []File, fp, state string, remote RemoteSave) (syncSide, syncSide) {
+	game := t.Game(files)
+	local := syncSide{FP: fp, State: state, Newest: NewestSave(files), Content: t.Content(files), Size: game.Size}
+	other := syncSide{FP: remote.Fingerprint, State: remote.State, Newest: remote.Newest, Content: remote.Content, Size: -1}
+	if remote.GameSize != nil {
+		other.Size = *remote.GameSize
+		local.Newest, local.Content = game.Newest, game.Content
+		other.Newest, other.Content = remote.GameNewest, remote.GameContent
+	}
+	return local, other
 }
 
 // String : libellé court affiché à l'utilisateur.

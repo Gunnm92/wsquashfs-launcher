@@ -55,7 +55,7 @@ import (
 )
 
 const (
-	agentVersion     = "20"
+	agentVersion     = "21"
 	agentDefaultPort = 8790
 )
 

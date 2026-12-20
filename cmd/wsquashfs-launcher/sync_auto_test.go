@@ -274,6 +274,16 @@ func TestAutoSyncAfterGame(t *testing.T) {
 	target := syncer().GameTarget(game, users)
 	m, peer := newAutoManager(t)
 
+	// Premier lancement qui n'écrit qu'un journal (cas Layton) : pas de partie, rien n'est envoyé.
+	logOnly := filepath.Join(conf.savesDir, "Journal", "pfx", "drive_c", "users")
+	syncTestPut(t, filepath.Join(logOnly, "deck", "AppData", "Local", "Epic Games", "Logs", "EOSBootstrapper.log"),
+		"journal", syncTestTime)
+	autoConfig(t, true, peer)
+	autoSyncAfterGame("Journal")
+	if m.puts != 0 {
+		t.Fatalf("copie sans partie : %d envoi(s), attendu 0", m.puts)
+	}
+
 	// Synchro automatique désactivée : rien n'est envoyé, même manager déclaré.
 	autoConfig(t, false, peer)
 	autoSyncAfterGame(game)

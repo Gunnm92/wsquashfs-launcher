@@ -14,9 +14,19 @@
 #   go « à jour »      (même empreinte, même contenu) <->  manager « à jour »
 #   go « à jour »      (ni l'un ni l'autre : Go ne décide pas, rien à transférer) <->  manager « rien »
 #   go « conflit »     <->  manager « conflit »
-# Règle commune : base connue, un seul côté a changé depuis la base : il gagne ; les deux : conflit.
-# Base inconnue : la copie la plus récente gagne (remonter / envoi), la plus ancienne reçoit (descendre /
-# réception), à égalité de date : conflit. Même contenu (non vide des deux côtés) : à jour.
+# `size` : taille de la partie (game_size : octets des fichiers de sauvegarde sans les fichiers hors partie,
+# save-noise.yaml) ; absente = inconnue. `newest` et `content` sont alors ceux de la partie (game_newest,
+# game_content).
+#
+# Règle commune :
+# - même empreinte, ou même contenu (non vide des deux côtés) : à jour ; aucune partie des deux côtés
+#   (size 0 et 0) : à jour ;
+# - un côté n'a pas le jeu : l'autre est copié, sauf une copie sans partie (size 0) face à rien : rien ;
+# - base connue, un seul côté a changé depuis la base : il gagne, sauf si sa copie n'a pas de partie
+#   (size 0) et l'autre en a une : conflit ; les deux ont changé : conflit ;
+# - base inconnue (règle de la taille) : une copie avec partie gagne sur une copie sans partie ; sinon la
+#   plus lourde gagne quand l'autre fait moins de 90 % de son poids ; à 10 % près, la plus récente gagne ;
+#   même date : conflit. Taille inconnue d'un côté : conflit (jamais la date seule).
 cases:
   - name: identiques, base connue
     base: "ab"
@@ -114,26 +124,104 @@ cases:
     manager: {fingerprint: "ab", newest: 5}
     expect: {go: "conflit", manager: "conflit"}
 
-  - name: base inconnue, client plus récent
+  - name: base inconnue, tailles inconnues, client plus récent
     base: ""
     client: {fingerprint: "cd", newest: 20}
     manager: {fingerprint: "ab", newest: 10}
-    expect: {go: "envoi", manager: "remonter"}
+    expect: {go: "conflit", manager: "conflit"}
 
-  - name: base inconnue, client plus récent, contenus différents
+  - name: base inconnue, taille du manager inconnue
     base: ""
-    client: {fingerprint: "cd", newest: 20, content: "C1"}
-    manager: {fingerprint: "ab", newest: 10, content: "C2"}
-    expect: {go: "envoi", manager: "remonter"}
-
-  - name: base inconnue, client plus ancien
-    base: ""
-    client: {fingerprint: "cd", newest: 10}
-    manager: {fingerprint: "ab", newest: 20}
-    expect: {go: "réception", manager: "descendre"}
-
-  - name: base inconnue, même date
-    base: ""
-    client: {fingerprint: "cd", newest: 10}
+    client: {fingerprint: "cd", newest: 20, size: 500}
     manager: {fingerprint: "ab", newest: 10}
     expect: {go: "conflit", manager: "conflit"}
+
+  - name: base inconnue, client plus récent, contenus différents, mêmes tailles
+    base: ""
+    client: {fingerprint: "cd", newest: 20, content: "C1", size: 100}
+    manager: {fingerprint: "ab", newest: 10, content: "C2", size: 100}
+    expect: {go: "envoi", manager: "remonter"}
+
+  - name: base inconnue, client plus ancien, mêmes tailles
+    base: ""
+    client: {fingerprint: "cd", newest: 10, size: 100}
+    manager: {fingerprint: "ab", newest: 20, size: 100}
+    expect: {go: "réception", manager: "descendre"}
+
+  - name: base inconnue, mêmes tailles, même date
+    base: ""
+    client: {fingerprint: "cd", newest: 10, size: 100}
+    manager: {fingerprint: "ab", newest: 10, size: 100}
+    expect: {go: "conflit", manager: "conflit"}
+
+  - name: cas Layton, nouvelle machine sans partie et plus récente face à une partie
+    base: ""
+    client: {fingerprint: "deck", newest: 1797803040, size: 0}
+    manager: {fingerprint: "box", newest: 1796950000, size: 29635}
+    expect: {go: "réception", manager: "descendre"}
+
+  - name: cas Layton vu de l'autre côté, la partie face à une copie sans partie
+    base: ""
+    client: {fingerprint: "box", newest: 1796950000, size: 29635}
+    manager: {fingerprint: "deck", newest: 1797803040, size: 0}
+    expect: {go: "envoi", manager: "remonter"}
+
+  - name: base inconnue, client plus lourd mais plus ancien
+    base: ""
+    client: {fingerprint: "cd", newest: 10, size: 30000}
+    manager: {fingerprint: "ab", newest: 20, size: 7000}
+    expect: {go: "envoi", manager: "remonter"}
+
+  - name: base inconnue, client nettement plus léger mais plus récent
+    base: ""
+    client: {fingerprint: "cd", newest: 20, size: 7000}
+    manager: {fingerprint: "ab", newest: 10, size: 30000}
+    expect: {go: "réception", manager: "descendre"}
+
+  - name: base inconnue, tailles à 10 % près, client plus léger mais plus récent
+    base: ""
+    client: {fingerprint: "cd", newest: 20, size: 9100}
+    manager: {fingerprint: "ab", newest: 10, size: 10000}
+    expect: {go: "envoi", manager: "remonter"}
+
+  - name: base inconnue, tailles à 10 % près, client plus lourd mais plus ancien
+    base: ""
+    client: {fingerprint: "cd", newest: 10, size: 10000}
+    manager: {fingerprint: "ab", newest: 20, size: 9100}
+    expect: {go: "réception", manager: "descendre"}
+
+  - name: aucune partie des deux côtés, empreintes différentes
+    base: ""
+    client: {fingerprint: "cd", newest: 20, size: 0}
+    manager: {fingerprint: "ab", newest: 10, size: 0}
+    expect: {go: "à jour", manager: "à jour"}
+
+  - name: aucune partie des deux côtés, base connue, client changé
+    base: "ab"
+    client: {fingerprint: "cd", newest: 20, size: 0}
+    manager: {fingerprint: "ab", newest: 10, size: 0}
+    expect: {go: "à jour", manager: "à jour"}
+
+  - name: manager sans le jeu, client sans partie
+    base: ""
+    client: {fingerprint: "cd", newest: 20, size: 0}
+    manager: {fingerprint: "", newest: 0}
+    expect: {go: "à jour", manager: "rien"}
+
+  - name: base connue, client seul changé mais sans partie, le manager en a une
+    base: "ab"
+    client: {fingerprint: "cd", newest: 20, size: 0}
+    manager: {fingerprint: "ab", newest: 10, size: 29635}
+    expect: {go: "conflit", manager: "conflit"}
+
+  - name: base connue, manager seul changé mais sans partie, le client en a une
+    base: "ab"
+    client: {fingerprint: "ab", newest: 10, size: 29635}
+    manager: {fingerprint: "cd", newest: 20, size: 0}
+    expect: {go: "conflit", manager: "conflit"}
+
+  - name: base connue, client seul changé et plus léger
+    base: "ab"
+    client: {fingerprint: "cd", newest: 20, size: 100}
+    manager: {fingerprint: "ab", newest: 10, size: 29635}
+    expect: {go: "envoi", manager: "remonter"}

@@ -10,11 +10,22 @@ import (
 	"wsquashfs-launcher/internal/contracttest"
 )
 
-// caseSide : une machine d'un cas (client ou manager) : empreinte, date du plus récent, contenu.
+// caseSide : une machine d'un cas (client ou manager) : empreinte, date du plus récent, contenu, taille de
+// la partie (absente : inconnue).
 type caseSide struct {
 	Fingerprint string `yaml:"fingerprint"`
 	Newest      int64  `yaml:"newest"`
 	Content     string `yaml:"content"`
+	Size        *int64 `yaml:"size"`
+}
+
+// side : la machine du cas vue par decideSync, avec l'état commun `base`.
+func (c caseSide) side(base string) syncSide {
+	size := int64(-1)
+	if c.Size != nil {
+		size = *c.Size
+	}
+	return syncSide{FP: c.Fingerprint, State: base, Newest: c.Newest, Content: c.Content, Size: size}
 }
 
 type syncCase struct {
@@ -53,10 +64,31 @@ func TestContractSyncDecisions(t *testing.T) {
 			t.Errorf("%s : action inconnue dans la table : %q", c.Name, c.Expect.Go)
 			continue
 		}
-		got := decideSync(c.Client.Fingerprint, c.Base, c.Client.Newest,
-			c.Manager.Fingerprint, c.Base, c.Manager.Newest, c.Client.Content, c.Manager.Content)
+		got := decideSync(c.Client.side(c.Base), c.Manager.side(c.Base))
 		if got != want {
 			t.Errorf("%s : decideSync = %v, attendu %v (%q)", c.Name, got, want, c.Expect.Go)
+		}
+	}
+}
+
+// TestContractSaveNoise : fichiers hors partie (journaux, caches) et fichiers de partie.
+func TestContractSaveNoise(t *testing.T) {
+	var table struct {
+		Noise []string `yaml:"noise"`
+		Save  []string `yaml:"save"`
+	}
+	contracttest.LoadCases(t, "save-noise.yaml", &table)
+	if len(table.Noise) < 10 || len(table.Save) < 8 {
+		t.Fatalf("table trop courte : %d / %d", len(table.Noise), len(table.Save))
+	}
+	for _, rel := range table.Noise {
+		if !IsNoiseFile(rel) {
+			t.Errorf("%q : compté dans la partie, attendu hors partie", rel)
+		}
+	}
+	for _, rel := range table.Save {
+		if IsNoiseFile(rel) {
+			t.Errorf("%q : hors partie, attendu dans la partie", rel)
 		}
 	}
 }

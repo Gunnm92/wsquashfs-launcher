@@ -99,13 +99,13 @@ func TestContentCacheBounded(t *testing.T) {
 // TestDecideSyncContent : contenus égaux → à jour malgré des empreintes différentes ; contenu
 // distant inconnu → comportement inchangé.
 func TestDecideSyncContent(t *testing.T) {
-	if got := decideSync("a2", "a", 10, "b2", "b", 20, "c", "c"); got != syncUpToDate {
+	if got := decideSync(syncSide{FP: "a2", State: "a", Newest: 10, Content: "c", Size: -1}, syncSide{FP: "b2", State: "b", Newest: 20, Content: "c", Size: -1}); got != syncUpToDate {
 		t.Errorf("contenus égaux : %v", got)
 	}
-	if got := decideSync("a2", "a", 10, "b2", "b", 20, "c", ""); got != syncConflict {
+	if got := decideSync(syncSide{FP: "a2", State: "a", Newest: 10, Content: "c", Size: -1}, syncSide{FP: "b2", State: "b", Newest: 20, Content: "", Size: -1}); got != syncConflict {
 		t.Errorf("contenu distant inconnu : %v", got)
 	}
-	if got := decideSync("a2", "a", 10, "b2", "b", 20, "c", "d"); got != syncConflict {
+	if got := decideSync(syncSide{FP: "a2", State: "a", Newest: 10, Content: "c", Size: -1}, syncSide{FP: "b2", State: "b", Newest: 20, Content: "d", Size: -1}); got != syncConflict {
 		t.Errorf("contenus différents : %v", got)
 	}
 }

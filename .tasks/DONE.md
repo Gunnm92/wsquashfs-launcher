@@ -1,5 +1,16 @@
 # Done
 
+## TASK-044: Synchro : règle de la taille de la partie dans decideSync (agent 21)
+**Priority:** P0 | **Tags:** sync, sauvegardes, bug
+**Updated:** 2026-12-20 23:21
+
+Suit TASK-038 du manager (cas Professor Layton, 20/12/2026). La doc disait « la plus lourde gagne », mais `decideSync` tranchait par la date seule quand aucun des deux côtés n'avait d'état.
+
+Fait (21/12) : `decideSync(local, remote syncSide)` suit `contract/cases/sync-decisions.yaml` (règle de la taille ; taille inconnue → conflit ; une copie sans partie ne remplace jamais une partie). `IsNoiseFile` et `Target.Game` mesurent la partie sans journaux ni caches (`contract/cases/save-noise.yaml`, mêmes valeurs que le manager sur l'archive). La liste de l'agent donne `game_size`, `game_newest`, `game_content` (agent et contrat 21). `AutoAfterGame` n'envoie rien quand la copie n'a pas de partie. Tests : contrat, mesure, règle de la taille, liste, envoi à la sortie ; lint vert.
+
+Reste : publier (push sur main = release) après accord de l'utilisateur.
+
+---
 ## TASK-042: umu-run introuvable hors du PATH : le Deck lance sous wine-tkg au lieu de Proton
 **Priority:** P1 | **Tags:** bug, steamdeck, proton
 **Updated:** 2026-12-20 22:01

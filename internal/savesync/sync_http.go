@@ -217,6 +217,10 @@ type RemoteSave struct {
 	Newest      int64  `json:"newest"`
 	Size        int64  `json:"size"`
 	State       string `json:"state"`
+	// Partie seule, sans les fichiers hors partie (agent 21 ; GameSize nil : agent plus ancien)
+	GameSize    *int64 `json:"game_size,omitempty"`
+	GameNewest  int64  `json:"game_newest,omitempty"`
+	GameContent string `json:"game_content,omitempty"`
 }
 
 // StateRequest : corps de POST /v1/saves/state (confirmation de l'empreinte commune).

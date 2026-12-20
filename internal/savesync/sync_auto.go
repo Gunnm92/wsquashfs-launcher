@@ -38,9 +38,10 @@ func (s *Syncer) AutoAfterGame(name string, outsidePrefix bool) {
 		return
 	}
 	t := s.GameTarget(name, s.UsersDir(name))
-	fp := t.Fingerprint(t.Files())
-	if fp == "" {
-		return
+	files := t.Files()
+	fp := t.Fingerprint(files)
+	if fp == "" || t.Game(files).Size == 0 {
+		return // rien, ou pas de partie (journaux, caches d'un lancement) : rien à envoyer
 	}
 	peerID := PeerID(peer)
 	if fp == LoadState(s.StateRoot(), peerID, name).Fingerprint {

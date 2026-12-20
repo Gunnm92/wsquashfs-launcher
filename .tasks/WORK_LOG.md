@@ -11,6 +11,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 **Outcome:** Result or follow-ups (skip if obvious from What).
 
 ---
+
+## TASK-044 — 2026-12-21
+**What:** `decideSync` applique « la plus lourde gagne » (mesure sans journaux ni caches), liste de l'agent avec game_size/game_newest/game_content (agent 21), pas d'envoi à la sortie d'un jeu sans partie.
+**Decisions:** Taille inconnue → conflit ; mêmes cas que le manager (`sync-decisions.yaml`, `save-noise.yaml`).
+**Outcome:** Non commité ; publication (push sur main) après accord.
+
+---
 ```
 
 ## TASK-042 — 2026-12-20

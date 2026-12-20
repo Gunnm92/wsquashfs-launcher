@@ -627,11 +627,17 @@ voit simplement pas la machine (pastille « auto », envois vers elle), ce que
   (émulateurs Steam : `Public/Documents/Steam/RUNE/<appid>`…). Les caches sont exclus.
   Agents plus anciens que la version 14 : ils refusent une archive qui contient
   `Public`, mettre à jour tous les clients.
-- **Conflit** (les deux machines ont changé depuis la dernière synchro) : la
-  plus lourde gagne (à moins de 10 % d'écart, la plus récente) ; l'autre version est
-  archivée dans le dossier
-  `backups` (`~/.local/share/wsquashfs/backups`), dont `--clean` ne garde que
-  les 3 dernières archives.
+- **Première synchro** (aucun état commun) : la copie qui contient une partie
+  gagne sur une copie sans partie, sinon la plus lourde (à moins de 10 % d'écart,
+  la plus récente) ; taille inconnue (machine d'agent < 21) : conflit. Taille,
+  date et contenu sont ceux de la partie, sans journaux ni caches
+  (`contract/cases/save-noise.yaml`). La version d'ici remplacée est archivée dans
+  le dossier `backups` (`~/.local/share/wsquashfs/backups`), dont `--clean` ne
+  garde que les 3 dernières archives.
+- **Conflit** (les deux machines ont changé depuis la dernière synchro) : rien
+  n'est écrasé, la copie d'ici part au manager, où l'on départage.
+- **Sortie d'un jeu** : une copie sans partie (seulement des journaux ou des
+  caches, par exemple un premier lancement) n'est pas envoyée au manager.
 - **Limites** : les jeux qui sauvegardent hors de leur prefix (dossier
   SAVEDIR ou SAVEFILES, registre Windows) ne sont pas synchronisés. Le jeu doit
   être arrêté sur les deux machines.

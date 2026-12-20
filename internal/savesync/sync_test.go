@@ -310,8 +310,9 @@ func TestSyncDecide(t *testing.T) {
 		{"local changé seul", "a2", "a", 10, "b", "b", 5, syncSend},
 		{"local changé, jamais synchro", "a", "", 10, "b", "b", 5, syncSend},
 		{"distant changé seul", "a", "a", 10, "b2", "b", 5, syncReceive},
-		{"état inconnu des deux, local plus récent", "a", "", 20, "b", "", 10, syncSend},
-		{"état inconnu des deux, distant plus récent", "a", "", 10, "b", "", 20, syncReceive},
+		// Tailles de partie inconnues : jamais la date seule (règle de la taille, sync-decisions.yaml)
+		{"état inconnu des deux, local plus récent", "a", "", 20, "b", "", 10, syncConflict},
+		{"état inconnu des deux, distant plus récent", "a", "", 10, "b", "", 20, syncConflict},
 		{"état inconnu des deux, même date", "a", "", 10, "b", "", 10, syncConflict},
 		{"deux inchangés, empreintes différentes", "a", "a", 10, "b", "b", 5, syncConflict},
 		{"deux changés, local plus récent", "a2", "a", 20, "b2", "b", 10, syncConflict},
@@ -320,7 +321,8 @@ func TestSyncDecide(t *testing.T) {
 		{"état connu d'un seul côté, deux changés", "a2", "a", 10, "b", "", 20, syncConflict},
 	}
 	for _, c := range cases {
-		if got := decideSync(c.lfp, c.lst, c.lnew, c.rfp, c.rst, c.rnew, "", ""); got != c.want {
+		if got := decideSync(syncSide{FP: c.lfp, State: c.lst, Newest: c.lnew, Size: -1},
+			syncSide{FP: c.rfp, State: c.rst, Newest: c.rnew, Size: -1}); got != c.want {
 			t.Errorf("%s : %v, attendu %v", c.name, got, c.want)
 		}
 	}

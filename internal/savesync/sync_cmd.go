@@ -576,7 +576,7 @@ func (s *Syncer) SyncTarget(c *Client, peerName, peerID, stateRoot, name string,
 		return ui.Skip, "aucune sauvegarde ici ni sur " + peerName
 	}
 	state := LoadState(stateRoot, peerID, name).Fingerprint
-	action := decideSync(fp, state, NewestSave(files), remote.Fingerprint, remote.State, remote.Newest, t.Content(files), remote.Content)
+	action := decideSync(sides(t, files, fp, state, remote))
 	if dryRun {
 		return ui.Info, action.String()
 	}

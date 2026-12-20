@@ -226,6 +226,12 @@ func TestSyncListStates(t *testing.T) {
 	if size := savesync.SaveSize(savesync.CollectSaveFiles(r.users)); games[1].Size == 0 || games[1].Size != size {
 		t.Errorf("taille Game : %d, attendue %d", games[1].Size, size)
 	}
+	// Agent 21 : mesure de la partie (sans journaux ni caches)
+	game := syncer().GameTarget(syncRigGame, r.users).Game(savesync.CollectSaveFiles(r.users))
+	if g := games[1]; g.GameSize == nil || *g.GameSize != game.Size || game.Size == 0 ||
+		g.GameNewest != game.Newest || g.GameContent != game.Content || game.Content == "" {
+		t.Errorf("mesure de la partie : %+v, attendue %+v", g, game)
+	}
 }
 
 func TestSyncFetchThenAck(t *testing.T) {
