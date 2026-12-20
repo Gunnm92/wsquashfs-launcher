@@ -1,22 +1,5 @@
 # Backlog
 
-## TASK-043: Bootstrapper EOS (WaitForExit=0) : jeu tué à la sortie du lanceur Epic sous Wine
-**Priority:** P3 | **Tags:** bug, wine
-**Updated:** 2026-12-20 22:01
-
-**Constat (20/12/2026, Deck, wine-tkg 11.21) :** Professor Layton and the New World of Steam quitte en ~8 s, code 0, sans erreur. `LaytonGame.exe` est le bootstrapper EOS : `LaytonGame.ini` contient `ApplicationPath=L5LT_UE\Binaries\Win64\LaytonGame-Win64-Shipping.exe` et `WaitForExit=0`. Il place le jeu dans un job object puis quitte. Trace `+relay` : le jeu meurt 2 ms après `KERNEL32.ExitProcess` du bootstrapper. L'erreur `hid:udev_bus_init UDEV monitor creation failed` est sans rapport (présente aussi sur les jeux qui marchent).
-
-Vérifié : avec `CMD=L5LT_UE/Binaries/Win64/LaytonGame-Win64-Shipping.exe` dans une surcharge `.autorun`, le jeu tourne (D3D12, steam_api64, EOSSDK chargés). Sous Proton (SteamBox), le bootstrapper fonctionne.
-
-**À décider après la tâche umu-run :** si Proton suffit sur toutes les machines, rien à faire. Sinon, reconnaître ce bootstrapper (exe + `.ini` au même nom avec `ApplicationPath=` et `WaitForExit=0`) et lancer directement la cible.
-
-L'utilisateur s'en occupe (20/12).
-
-### Plan
-
-20/12 : sous Proton (TASK-042), le bootstrapper fonctionne sur le Deck avec la commande d'origine (jeu en marche à 170 s). Le défaut ne reste que pour une machine sans umu ni Proton (Wine seul). À décider : détecter le bootstrapper, ou ne rien faire.
-
----
 ## TASK-041: Premier lancement sur une machine : partir de la sauvegarde du manager
 **Priority:** P1 | **Tags:** sync, sauvegardes
 **Updated:** 2026-12-20 21:55
