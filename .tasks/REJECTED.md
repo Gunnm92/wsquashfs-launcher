@@ -1,5 +1,28 @@
 # Rejected
 
+## TASK-040: Agent : mettre de côté les sauvegardes avant d'appliquer une poussée du manager
+**Priority:** P0 | **Tags:** agent, sync, sauvegardes
+**Updated:** 2026-12-20 22:09
+
+Le 20/12/2026, une poussée du manager a remplacé le profil de Professor Layton sur SteamBox par celui du Deck, quasi vide. Les fichiers de la partie ont disparu sans aucune copie locale (`~/.local/share/wsquashfs/backups` n'a rien pour ce jeu).
+
+**Cause (lecture du code) :** `savesPut` ([internal/agent/saves.go:224-233](internal/agent/saves.go#L224-L233)) n'archive la copie locale (`ArchiveLocal`) que si son empreinte diffère de l'état mémorisé. Il suppose que le manager a déjà cette version. Or le manager n'en garde que 3 (`KEEP_ARCHIVES`) : la version de SteamBox du 11/12 en était déjà sortie. Ensuite, `replaceFromArchive` ([internal/savesync/sync.go:667-671](internal/savesync/sync.go#L667-L671)) efface tout le périmètre de sauvegarde avant de poser l'archive reçue.
+
+**Attendu :**
+- avant de remplacer les sauvegardes d'un jeu par une poussée, l'agent archive **toujours** ce qu'il va écraser (sauf si c'est vide ou identique à ce qui arrive), dans `backups/<clé>-AAAAMMJJ-HHMMSS.tar.zst` comme `--erase` ;
+- il garde les dernières archives (`backupsKept`, [backup.go:26](cmd/wsquashfs-launcher/backup.go#L26)), et la restauration se fait en une commande.
+
+**Tests :**
+- poussée sur un profil identique à l'état mémorisé → archive créée quand même, contenu restaurable ;
+- poussée sur un jeu sans sauvegarde → pas d'archive vide.
+
+Liée : manager TASK-038 (une sauvegarde sans partie ne doit jamais écraser les autres machines) et TASK-039 (historique).
+
+### Plan
+
+Close le 20/12 sans changement : ce n'est pas au client de gérer les sauvegardes, c'est le rôle du manager (décision de l'utilisateur). Le trou est la rotation du manager (3 versions), couvert par TASK-039 du manager.
+
+---
 ## TASK-043: Bootstrapper EOS (WaitForExit=0) : jeu tué à la sortie du lanceur Epic sous Wine
 **Priority:** P3 | **Tags:** bug, wine
 **Updated:** 2026-12-20 22:03
