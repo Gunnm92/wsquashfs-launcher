@@ -176,13 +176,18 @@ func listWineRunners() []string {
 	return append(out, protonRunnerDirs()...)
 }
 
-// findUmuRun : umu-run (paquet umu-launcher, ou celui de Heroic).
+// findUmuRun : umu-run (paquet umu-launcher, celui de --setup umu, ou celui de
+// Heroic). Celui de --setup est cherché à sa place : le PATH de Steam et de
+// Plasma sur le Deck n'a pas ~/.local/bin, où --setup pose son lien.
 // WSQUASHFS_UMU=0 : Wine lancé directement.
 func findUmuRun() string {
 	if os.Getenv("WSQUASHFS_UMU") == "0" {
 		return ""
 	}
 	if p, err := exec.LookPath("umu-run"); err == nil && isExecutable(p) {
+		return p
+	}
+	if p := filepath.Join(os.Getenv("HOME"), ".local/share/wsquashfs/umu/umu-run"); isExecutable(p) {
 		return p
 	}
 	heroic := filepath.Join(os.Getenv("HOME"), ".config/heroic/tools/runtimes/umu/umu_run.py")
@@ -631,7 +636,11 @@ func setupUmu() {
 		} else if launch.autoProton {
 			launch.umuRun = ""
 			launch.wineBinary = findWineBinary()
-			ui.Warn("umu-run absent, prefix créé par " + runnerName(launch.wineBinary) + " au lieu de Proton")
+			missing := "umu-run absent"
+			if findUmuRunLookup() != "" {
+				missing = "aucun Proton installé"
+			}
+			ui.Warn(missing + ", prefix créé par " + runnerName(launch.wineBinary) + " au lieu de Proton")
 		} else {
 			launch.umuRun = ""
 			ui.Warn("prefix Proton lancé directement par Wine (umu-run ou Proton absent) — rendu ou stabilité possiblement dégradés")
