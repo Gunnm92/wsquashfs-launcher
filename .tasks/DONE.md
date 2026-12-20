@@ -1,5 +1,30 @@
 # Done
 
+## TASK-042: umu-run introuvable hors du PATH : le Deck lance sous wine-tkg au lieu de Proton
+**Priority:** P1 | **Tags:** bug, steamdeck, proton
+**Updated:** 2026-12-20 22:01
+
+**Constat (20/12/2026, Steam Deck) :** « umu-run absent, prefix créé par wine-11.21-staging-tkg-amd64 au lieu de Proton ». Or `~/.local/bin/umu-run` existe (lien vers `~/.local/share/wsquashfs/umu/umu-run`, umu 1.4.4), comme UMU-Proton, GE-Proton et proton-cachyos.
+
+**Cause :** `findUmuRun` ([runners.go:181](cmd/wsquashfs-launcher/runners.go#L181)) ne cherche que dans le PATH et chez Heroic. Le PATH de Steam et de Plasma sur le Deck n'a pas `~/.local/bin`. Le préfixe Wine créé alors reste ensuite (« prefix Wine déjà créé… gardé »).
+
+**À faire :**
+- chercher aussi dans le dossier d'installation de `--setup` (`umuInstallDir`, internal/setup) ;
+- message juste quand umu est trouvé mais aucun Proton ne l'est (l'avertissement actuel confond les deux cas) ;
+- `--doctor` : même recherche ;
+- vérifier les autres outils cherchés seulement dans le PATH ;
+- sur le Deck, relancer Professor Layton après `--clear` : il doit passer sous Proton. Le jeu marche sous Proton sur SteamBox, ce qui réglerait probablement aussi la tâche du bootstrapper EOS.
+
+### Plan
+
+- `findUmuRun` : PATH, puis `~/.local/share/wsquashfs/umu/umu-run` (celui de `--setup umu`), puis Heroic ; `--doctor` en profite.
+- Avertissement juste quand umu est là mais aucun Proton (« aucun Proton installé »).
+- Autres outils cherchés dans le PATH relus : tous fournis par le système, umu seul concerné.
+- Tests `TestFindUmuRunSetupDir` (rouge avant correction) et `TestFindUmuRunPathFirst`.
+- Essai réel sur le Deck (binaire de test, PATH de Plasma, sauvegardes jetables) : Professor Layton sous proton-cachyos via umu, commande d'origine, jeu en marche à 170 s.
+- Reste sur le Deck, une fois le lanceur publié : `--clear` de Layton pour quitter le préfixe wine-tkg déjà créé.
+
+---
 ## TASK-038: Agent 20 : raccourcis Steam des jeux installés (/v1/steam)
 **Priority:** P2
 **Updated:** 2026-12-20 21:04

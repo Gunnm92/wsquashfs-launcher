@@ -13,6 +13,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 ---
 ```
 
+## TASK-042 — 2026-12-20
+**What:** umu-run de `--setup` trouvé hors du PATH : le Deck lance sous Proton au lieu de wine-tkg.
+**Decisions:** chemin d'installation de `--setup` cherché après le PATH ; avertissement distinct si umu est là sans Proton.
+**Outcome:** Layton marche sous Proton sur le Deck (le bootstrapper EOS ne tue plus le jeu) ; `--clear` du jeu sur le Deck après publication.
+
+---
+
 ## TASK-038 — 2026-12-20
 **What:** Agent 20 : raccourcis Steam des jeux installés, avec images et collection « WSquash ».
 **Decisions:** Écriture Steam fermé seulement ; collection rangée comme Steam (nom au compte, jeux dans localconfig.vdf).
