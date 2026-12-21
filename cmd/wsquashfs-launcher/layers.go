@@ -3,7 +3,7 @@ package main
 // Lecture de l'autorun.cmd et réglages par couches (script bash, section 3).
 //
 // Du plus faible au plus fort : défauts du lanceur, machine (fichier, puis
-// WSQUASHFS_*), dossier (_defaults.autorun), image (autorun.cmd), surcharge
+// WSQUASHFS_*), dossier (.defaults.autorun), image (autorun.cmd), surcharge
 // (<jeu>.wsquashfs.autorun), --set. ENV= se fusionne variable par variable.
 
 import (
@@ -224,6 +224,18 @@ func readLayer(src, content string) {
 	}
 }
 
+// folderFile : fichier de réglages du dossier de l'image, caché (« .nom ») pour
+// ne pas se mêler aux images ; l'ancien nom « _nom », écrit par un manager pas
+// encore à jour ou à la main, est lu s'il est seul. Le caché l'emporte.
+func folderFile(name string) string {
+	dir := filepath.Dir(strings.TrimSuffix(launch.wsquashfsFile, "/"))
+	hidden := filepath.Join(dir, "."+name)
+	if old := filepath.Join(dir, "_"+name); !isFile(hidden) && isFile(old) {
+		return old
+	}
+	return hidden
+}
+
 // loadLayers : lit toutes les couches. image = contenu de l'autorun.cmd de
 // l'image ; wsquashfsFile et autorunOverride doivent être posés.
 func loadLayers(image string) {
@@ -243,8 +255,7 @@ func loadLayers(image string) {
 		readLayer("machine", string(data))
 	}
 	if launch.wsquashfsFile != "" {
-		f := filepath.Join(filepath.Dir(strings.TrimSuffix(launch.wsquashfsFile, "/")), "_defaults.autorun")
-		if isFile(f) {
+		if f := folderFile("defaults.autorun"); isFile(f) {
 			launch.folderLayer = f
 			data, _ := os.ReadFile(f)
 			readLayer("dossier", string(data))

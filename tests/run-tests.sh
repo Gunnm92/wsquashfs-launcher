@@ -756,13 +756,13 @@ note "montages restants : $(mount | grep -cF "$ROOT")"
 # ── Réglages par couches (06/11) ───────────────────────────────────────
 # machine (fichier, puis WSQUASHFS_*) → dossier → image → surcharge → --set,
 # ENV= fusionné variable par variable. Jeu à part, dans son propre dossier
-# de roms : le _defaults.autorun du dossier ne touche aucun autre jeu.
+# de roms : le .defaults.autorun du dossier ne touche aucun autre jeu.
 LR="${ROOT}/userdata/roms/layers"
 mkdir -p "$LR"
 mkjoint "Layer Game" 'DXVK=1\nENV=FOO=img BAR=img\n'
 step layers-pack   "$L" --pack "${ROOT}/src/Layer Game" "$LR/Layer Game.wsquashfs"
 step layers-show   "$L" --show "$LR/Layer Game.wsquashfs"
-printf 'DXVK=0\nNVAPI=0\nENV=ZED=dir\n' > "$LR/_defaults.autorun"
+printf 'DXVK=0\nNVAPI=0\nENV=ZED=dir\n' > "$LR/.defaults.autorun"
 printf 'ENV=BAR=over -FOO\r\n' > "$LR/Layer Game.wsquashfs.autorun"
 step layers-show-all "$L" --show "$LR/Layer Game.wsquashfs" --set NVAPI=1
 step layers-run    env WSQUASHFS_UMU=0 "$L" "$LR/Layer Game.wsquashfs"
@@ -775,7 +775,7 @@ step layers-env-empty env WSQUASHFS_UMU=0 "$L" "$LR/Layer Game.wsquashfs"
 step layers-show-empty "$L" --show "$LR/Layer Game.wsquashfs"
 step set-bad       "$L" --set nope "$LR/Layer Game.wsquashfs"
 step show-usage    "$L" --show
-rm -f "$HOME/.config/wsquashfs/defaults.autorun" "$LR/_defaults.autorun" "$LR/Layer Game.wsquashfs.autorun"
+rm -f "$HOME/.config/wsquashfs/defaults.autorun" "$LR/.defaults.autorun" "$LR/Layer Game.wsquashfs.autorun"
 
 # --prepare : prefix préparé, jeu non lancé
 step prepare       env WSQUASHFS_UMU=0 "$L" --prepare "$LR/Layer Game.wsquashfs"

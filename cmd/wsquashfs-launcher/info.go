@@ -223,7 +223,7 @@ func cmdShow(args []string) int {
 	}
 	folder := launch.folderLayer
 	if folder == "" {
-		folder = filepath.Dir(src) + "/_defaults.autorun (absent)"
+		folder = folderFile("defaults.autorun") + " (absent)"
 	}
 	surcharge := launch.autorunOverride
 	if surcharge == "" {

@@ -186,7 +186,7 @@ func TestOptiscalerModelesMachineDossier(t *testing.T) {
 	t.Cleanup(func() { launch.wsquashfsFile = saved })
 	launch.wsquashfsFile = filepath.Join(root, "jeu.wsquashfs")
 	machine := filepath.Join(root, "conf", "wsquashfs", "optiscaler.ini")
-	dossier := filepath.Join(root, "_optiscaler.ini")
+	dossier := filepath.Join(root, ".optiscaler.ini")
 	_ = os.MkdirAll(filepath.Dir(machine), 0o755)
 	_ = os.WriteFile(machine, []byte("[Dxgi]\nFps=30\nHook=false\n"), 0o644)
 	_ = os.WriteFile(dossier, []byte("[Dxgi]\nFps=144\n"), 0o644)

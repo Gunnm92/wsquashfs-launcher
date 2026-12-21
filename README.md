@@ -446,7 +446,7 @@ fonctionnera pas tel quel.
 | `ARCH` | Architecture Wine (défaut : `win64`) | `win32`, `win64` |
 | `LANG` | Langue (`LC_ALL`) | `fr_FR.UTF-8` |
 | `ENV` | Variables d'environnement additionnelles ; guillemets autour d'une valeur avec espaces | `VAR1=val1 VAR2="val 2"` |
-| `OPTISCALER` | Interrupteur, **jamais dans l'`autorun.cmd` de l'image** (figé au `--pack`) : couche machine, dossier (`_defaults.autorun`), surcharge (`<jeu>.wsquashfs.autorun`) ou `--set`. `1` : OptiScaler (installé par `--setup optiscaler`) chargé comme `dxgi.dll` ; un nom (`winmm`, `version`, `dbghelp`, `d3d12`, `wininet`, `winhttp`) pour un jeu qui a déjà son `dxgi.dll` ou plante avec. Au lancement, ses fichiers sont reliés dans le dossier de l'exécutable (couche de sauvegardes) et `<nom>=n,b` ajouté à `WINEDLLOVERRIDES` après `ENV=` ; un fichier du jeu du même nom (son `libxess.dll`, son `amd_fidelityfx_*.dll`) est gardé, jamais remplacé ; fakenvapi seulement sans carte NVIDIA. `OptiScaler.ini` est copié une fois : réglages du menu (touche Inser) propres au jeu. À cette copie, des modèles partiels (`~/.config/wsquashfs/optiscaler.ini` pour la machine, puis `_optiscaler.ini` à côté de l'image pour le dossier) remplacent ou ajoutent leurs clés `Clé=valeur` dans leur `[Section]` ; le dossier l'emporte. Clé retirée : liens retirés au lancement suivant. Défaut `0` | `1`, `winmm` |
+| `OPTISCALER` | Interrupteur, **jamais dans l'`autorun.cmd` de l'image** (figé au `--pack`) : couche machine, dossier (`.defaults.autorun`), surcharge (`<jeu>.wsquashfs.autorun`) ou `--set`. `1` : OptiScaler (installé par `--setup optiscaler`) chargé comme `dxgi.dll` ; un nom (`winmm`, `version`, `dbghelp`, `d3d12`, `wininet`, `winhttp`) pour un jeu qui a déjà son `dxgi.dll` ou plante avec. Au lancement, ses fichiers sont reliés dans le dossier de l'exécutable (couche de sauvegardes) et `<nom>=n,b` ajouté à `WINEDLLOVERRIDES` après `ENV=` ; un fichier du jeu du même nom (son `libxess.dll`, son `amd_fidelityfx_*.dll`) est gardé, jamais remplacé ; fakenvapi seulement sans carte NVIDIA. `OptiScaler.ini` est copié une fois : réglages du menu (touche Inser) propres au jeu. À cette copie, des modèles partiels (`~/.config/wsquashfs/optiscaler.ini` pour la machine, puis `.optiscaler.ini` à côté de l'image pour le dossier) remplacent ou ajoutent leurs clés `Clé=valeur` dans leur `[Section]` ; le dossier l'emporte. Clé retirée : liens retirés au lancement suivant. Défaut `0` | `1`, `winmm` |
 | `HIDRAW` | `1` : manettes Sony par hidraw pour ce jeu s'il gère la DualSense **lui-même**, sans Steam Input (repli XInput si illisible) ; défaut XInput. La DualSense elle-même vient de Sunshine : une DualSense USB, avec sa carte son et ses haptiques HD sous SteamBox ([sunshine-ds](https://github.com/Gunnm92/sunshine-ds), [ds5-usbip](https://github.com/Gunnm92/ds5-usbip)) ; le lanceur ne fait que régler le préfixe. Sous GE-Proton, le mode XInput passe aussi par hidraw : GE confie toujours les manettes Sony à hidraw et les convertit en XInput (`PROTON_SONY_HIDRAW_XINPUT=1`, posé par le lanceur) | `1` |
 
 ### Runner joint au jeu
@@ -506,7 +506,13 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
   (proton-cachyos, sinon l'UMU-Proton le plus récent, sinon GE-Proton).
   proton-cachyos et UMU-Proton d'abord : leur SDL gère la DualSense en manette
   XInput, vibration comprise ; GE-Proton la force en hidraw, sans vibration en
-  mode XInput. Le lanceur ramène la pile à 8 Mo si elle est illimitée (cas de
+  mode XInput. **Sous gamescope** (mode jeu du Steam Deck, Big Picture de
+  SteamOS : `GAMESCOPE_WAYLAND_DISPLAY` posée), proton-cachyos est remplacé
+  par le dernier UMU-Proton, sinon GE-Proton : proton-cachyos y pose l'image sur
+  une fenêtre enfant que gamescope rejette (écran noir, `waylandres but no win`
+  au journal), et couper sa couche WSI délave les couleurs d'un écran HDR.
+  Bureau et SteamBox (KWin) gardent proton-cachyos ; `PROTON=` l'emporte
+  toujours. Le lanceur ramène la pile à 8 Mo si elle est illimitée (cas de
   Docker sur Unraid) : sans quoi proton-cachyos ne démarre pas, et les jeux
   32 bits sous wine-tkg manquent de mémoire. `WINE=tkg` dans l'autorun.cmd
   pour garder wine-tkg. Un prefix Wine déjà présent dans les sauvegardes est
@@ -680,7 +686,7 @@ Chaque clé vient de la couche la plus forte qui la définit (même format
 | 1 | défauts du lanceur | — | |
 | 2 | machine | `~/.config/wsquashfs/defaults.autorun` | facultatif |
 | 3 | machine | variables `WSQUASHFS_*` (DXVK, D7VK, NVAPI, VKREFLEX, FSR, FSR4, OPTISCALER, HIDRAW, VIRTUAL_DESKTOP, EXIT_GRACE, FPS_LIMIT, DXVK_HUD, WAYLAND, GXVK) | |
-| 4 | dossier | `<dossier du jeu>/_defaults.autorun` : tous les jeux du dossier | facultatif |
+| 4 | dossier | `<dossier du jeu>/.defaults.autorun` (caché) : tous les jeux du dossier ; l'ancien nom `_defaults.autorun` est lu s'il est seul | facultatif |
 | 5 | image | `autorun.cmd` | |
 | 6 | surcharge | `<jeu>.wsquashfs.autorun`, à côté de l'image | facultatif |
 | 7 | ligne de commande | `--set CLÉ=valeur` | facultatif |
@@ -704,7 +710,7 @@ ENV=PROTON_DISABLE_NVAPI=1
 Réglage commun à un dossier, par exemple tous les jeux de `roms/arcade/` :
 
 ```
-# roms/arcade/_defaults.autorun
+# roms/arcade/.defaults.autorun
 DXVK=0
 ```
 

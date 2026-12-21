@@ -758,7 +758,7 @@ func printLauncherHeader() {
 	if f := machineLayerFile(); isFile(f) {
 		ui.KVLine("Réglages machine", f+" ("+overrideKeys(f)+")")
 	}
-	if f := filepath.Dir(strings.TrimSuffix(launch.wsquashfsFile, "/")) + "/_defaults.autorun"; isFile(f) {
+	if f := folderFile("defaults.autorun"); isFile(f) {
 		ui.KVLine("Réglages dossier", f+" ("+overrideKeys(f)+")")
 	}
 	if launch.autorunOverride != "" {

@@ -168,7 +168,7 @@ func installOptiscaler() (kept []string) {
 func appliquerModelesOptiscaler(ini string) (appliques []string) {
 	modeles := []struct{ label, path string }{
 		{"modèle machine", filepath.Join(configHome(), "wsquashfs/optiscaler.ini")},
-		{"modèle dossier", filepath.Join(filepath.Dir(strings.TrimSuffix(launch.wsquashfsFile, "/")), "_optiscaler.ini")},
+		{"modèle dossier", folderFile("optiscaler.ini")},
 	}
 	data, err := os.ReadFile(ini)
 	if err != nil {

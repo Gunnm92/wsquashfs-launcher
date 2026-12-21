@@ -12,6 +12,18 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-045 — 2026-12-21
+**What:** Écran noir sous gamescope : Proton-CachyOS remplacé par UMU-Proton (sinon GE-Proton) quand le jeu tourne sous gamescope.
+**Decisions:** Pas de `ENABLE_GAMESCOPE_WSI=0` (couleurs délavées en HDR) ; UMU-Proton avant GE-Proton pour garder la DualSense en XInput ; bureau et SteamBox inchangés.
+**Outcome:** Validé sur le Deck OLED (Silent Hill en HDR10).
+
+---
+
+## TASK-041 (manager) — 2026-12-21
+**What:** Réglages du dossier cachés : `.defaults.autorun`, `.optiscaler.ini` (ancien nom `_` lu s'il est seul).
+
+---
+
 ## TASK-044 — 2026-12-21
 **What:** `decideSync` applique « la plus lourde gagne » (mesure sans journaux ni caches), liste de l'agent avec game_size/game_newest/game_content (agent 21), pas d'envoi à la sortie d'un jeu sans partie.
 **Decisions:** Taille inconnue → conflit ; mêmes cas que le manager (`sync-decisions.yaml`, `save-noise.yaml`).
