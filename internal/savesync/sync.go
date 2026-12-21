@@ -838,19 +838,21 @@ func decideSync(local, remote syncSide) syncAction {
 	}
 	lc := local.FP != local.State
 	rc := remote.FP != remote.State
-	switch {
-	case !lc && rc:
-		if remote.Size == 0 && local.Size > 0 {
+	if lc == rc {
+		return syncConflict
+	}
+	// Un seul côté a changé : il gagne, sauf si sa partie est nettement plus légère que l'autre
+	// (règle de la taille) : la plus lourde n'est jamais remplacée par la plus légère.
+	if local.Size >= 0 && remote.Size >= 0 {
+		order := ahead(local.Size, 0, remote.Size, 0) // la taille seule, pas la date
+		if (lc && order < 0) || (rc && order > 0) {
 			return syncConflict
 		}
-		return syncReceive
-	case lc && !rc:
-		if local.Size == 0 && remote.Size > 0 {
-			return syncConflict
-		}
+	}
+	if lc {
 		return syncSend
 	}
-	return syncConflict
+	return syncReceive
 }
 
 // sides : les deux côtés d'une synchro pour decideSync, d'après les fichiers d'ici et la liste
