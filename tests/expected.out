@@ -1845,7 +1845,7 @@ WINESERVER -k
 
 ▍Couches (de la plus faible à la plus forte)
   machine   : ROOT/home/.config/wsquashfs/defaults.autorun (absent)
-  dossier   : ROOT/userdata/roms/win/_defaults.autorun (absent)
+  dossier   : ROOT/userdata/roms/win/.defaults.autorun (absent)
   image     : autorun.cmd
   surcharge : ROOT/userdata/roms/win/Folder Game.pc.autorun (absent)
 
@@ -9488,7 +9488,7 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 
 ▍Couches (de la plus faible à la plus forte)
   machine   : ROOT/home/.config/wsquashfs/defaults.autorun (absent)
-  dossier   : ROOT/userdata/roms/layers/_defaults.autorun (absent)
+  dossier   : ROOT/userdata/roms/layers/.defaults.autorun (absent)
   image     : autorun.cmd
   surcharge : ROOT/userdata/roms/layers/Layer Game.wsquashfs.autorun (absent)
 
@@ -9531,7 +9531,7 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 
 ▍Couches (de la plus faible à la plus forte)
   machine   : ROOT/home/.config/wsquashfs/defaults.autorun (absent)
-  dossier   : ROOT/userdata/roms/layers/_defaults.autorun
+  dossier   : ROOT/userdata/roms/layers/.defaults.autorun
   image     : autorun.cmd
   surcharge : ROOT/userdata/roms/layers/Layer Game.wsquashfs.autorun
   --set     : NVAPI=1
@@ -9575,7 +9575,7 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
 ╰────────────────────╯
 Environnement    : ENV
 Fichier          : ROOT/userdata/roms/layers/Layer Game.wsquashfs
-Réglages dossier : ROOT/userdata/roms/layers/_defaults.autorun (DXVK NVAPI ENV)
+Réglages dossier : ROOT/userdata/roms/layers/.defaults.autorun (DXVK NVAPI ENV)
 Surcharge        : Layer Game.wsquashfs.autorun (ENV)
 Mode             : overlay (image + fuse-overlayfs)
 → Initialisation du préfixe Wine (win64)...
@@ -9676,7 +9676,7 @@ WINESERVER -w
 
 ▍Couches (de la plus faible à la plus forte)
   machine   : ROOT/home/.config/wsquashfs/defaults.autorun
-  dossier   : ROOT/userdata/roms/layers/_defaults.autorun
+  dossier   : ROOT/userdata/roms/layers/.defaults.autorun
   image     : autorun.cmd
   surcharge : ROOT/userdata/roms/layers/Layer Game.wsquashfs.autorun
 
@@ -9721,7 +9721,7 @@ WINESERVER -w
 Environnement    : ENV
 Fichier          : ROOT/userdata/roms/layers/Layer Game.wsquashfs
 Réglages machine : ROOT/home/.config/wsquashfs/defaults.autorun (VKD3D D7VK VIRTUAL_DESKTOP)
-Réglages dossier : ROOT/userdata/roms/layers/_defaults.autorun (DXVK NVAPI ENV)
+Réglages dossier : ROOT/userdata/roms/layers/.defaults.autorun (DXVK NVAPI ENV)
 Surcharge        : Layer Game.wsquashfs.autorun (ENV)
 Options --set    : ENV=FOO=set VIRTUAL_DESKTOP=
 Mode             : overlay (image + fuse-overlayfs)
@@ -9817,7 +9817,7 @@ WINESERVER -w
 Environnement    : ENV
 Fichier          : ROOT/userdata/roms/layers/Layer Game.wsquashfs
 Réglages machine : ROOT/home/.config/wsquashfs/defaults.autorun (VKD3D D7VK VIRTUAL_DESKTOP)
-Réglages dossier : ROOT/userdata/roms/layers/_defaults.autorun (DXVK NVAPI ENV)
+Réglages dossier : ROOT/userdata/roms/layers/.defaults.autorun (DXVK NVAPI ENV)
 Surcharge        : Layer Game.wsquashfs.autorun (ENV DXVK)
 Mode             : overlay (image + fuse-overlayfs)
 ✓ Préfixe Wine détecté (structure Batocera)
@@ -9896,7 +9896,7 @@ WINESERVER -w
 
 ▍Couches (de la plus faible à la plus forte)
   machine   : ROOT/home/.config/wsquashfs/defaults.autorun
-  dossier   : ROOT/userdata/roms/layers/_defaults.autorun
+  dossier   : ROOT/userdata/roms/layers/.defaults.autorun
   image     : autorun.cmd
   surcharge : ROOT/userdata/roms/layers/Layer Game.wsquashfs.autorun
 
