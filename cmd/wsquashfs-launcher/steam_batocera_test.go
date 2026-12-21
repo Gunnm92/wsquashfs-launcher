@@ -144,6 +144,23 @@ func TestUmuGameID(t *testing.T) {
 	}
 }
 
+// UMU-Proton 11.0-2e : protonfixes lit split_id[1] dès que len(split_id) > 0 et
+// plante sur un numéro seul (FF VII Rebirth, 21/12) → umu-<numéro>, le jeu démarre.
+func TestUmuGameIDBrokenProtonfixes(t *testing.T) {
+	proton := t.TempDir()
+	writeFile(t, proton+"/protonfixes/gamefixes-steam/2909400.py", "")
+	writeFile(t, proton+"/protonfixes/fix.py",
+		"    split_id = game_id.split('-')\n    maybe_steam_id = split_id[1] if len(split_id) > 0 else None\n")
+	if got := umuGameID(proton, "2909400"); got != "umu-2909400" {
+		t.Errorf("protonfixes cassé : %q ; attendu umu-2909400", got)
+	}
+	writeFile(t, proton+"/protonfixes/fix.py",
+		"    maybe_steam_id = split_id[1] if len(split_id) > 1 else None\n")
+	if got := umuGameID(proton, "2909400"); got != "2909400" {
+		t.Errorf("protonfixes corrigé : %q ; attendu le numéro seul", got)
+	}
+}
+
 func TestDisplayKeys(t *testing.T) {
 	vars := []string{"DXVK_CONFIG", "VKD3D_FRAME_RATE", "DXVK_HUD", "PROTON_ENABLE_WAYLAND", "WINEDLLOVERRIDES", "WAYLAND_DISPLAY"}
 	cases := []struct {

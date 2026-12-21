@@ -2,7 +2,7 @@
 
 ## TASK-045: Écran noir sous gamescope (Big Picture) avec Proton-CachyOS par umu
 **Priority:** P1 | **Tags:** bug, steamdeck, proton
-**Updated:** 2026-12-21 00:13
+**Updated:** 2026-12-21 00:43
 
 **Constat (21/12/2026, Steam Deck) :** depuis que les jeux passent sous Proton-CachyOS par umu (TASK-042), tous les jeux restent sur un écran noir en Big Picture (MADiSON, Silent Hill Townfall) ; sur le bureau ils s'affichent. Le jeu tourne (menu atteint) mais gamescope détruit chaque swapchain aussitôt créée : environ 3 000 en 20 s dans le journal (`[Gamescope WSI] Creating swapchain…` puis `xwm: waylandres but no win`), ensuite plus rien n'est affiché. Fenêtre en cause : une fenêtre enfant 1280×800 du jeu sur l'Xwayland :1.
 
@@ -18,9 +18,10 @@
 
 Fait (21/12) :
 - Cause : sous gamescope, Proton-CachyOS pose l'image sur une fenêtre X enfant que gamescope rejette (« waylandres but no win », ~3 000 swapchains en 20 s) → écran noir. `ENABLE_GAMESCOPE_WSI=0` affiche l'image mais délave les couleurs (Deck OLED, HDR) : écarté.
-- Essais sur le Deck : GE-Proton (MADiSON, Silent Hill) et UMU-Proton (Silent Hill) affichent bien, Silent Hill en HDR10, couleurs normales selon l'utilisateur.
-- `gamescopeProton` (runners.go) : sous gamescope (`GAMESCOPE_WAYLAND_DISPLAY`), Proton-CachyOS choisi par défaut → dernier UMU-Proton (DualSense en XInput avec vibration gardée), sinon GE-Proton. Bureau, SteamBox (KWin), `PROTON=` et `--wine` inchangés. Avertissement si seul Proton-CachyOS est installé.
-- Tests `gamescope_test.go`, README. Reste sur le Deck après sa mise à jour : retirer `ENV=ENABLE_GAMESCOPE_WSI=0` du `defaults.autorun` et les surcharges d'essai de MADiSON et Silent Hill.
+- Essais sur le Deck : GE-Proton (MADiSON, Silent Hill) et UMU-Proton (Silent Hill) affichent bien, Silent Hill en HDR10.
+- `gamescopeProton` (runners.go) : sous gamescope (`GAMESCOPE_WAYLAND_DISPLAY`), Proton-CachyOS choisi par défaut → dernier GE-Proton (choix de l'utilisateur : plus fiable sur le Deck, pas de DualSense dessus), sinon UMU-Proton. Bureau, SteamBox (KWin), `PROTON=` et `--wine` inchangés.
+- Suite (FF VII Rebirth ne démarrait plus sous UMU-Proton) : protonfixes d'UMU-Proton 11.0-2e plante sur un GAMEID sans tiret → `umuGameID` donne `umu-<numéro>` quand ce bug est détecté.
+- Tests `gamescope_test.go`, `TestUmuGameIDBrokenProtonfixes`, README. Contournement et surcharges d'essai retirés du Deck.
 
 ---
 ## TASK-044: Synchro : règle de la taille de la partie dans decideSync (agent 21)

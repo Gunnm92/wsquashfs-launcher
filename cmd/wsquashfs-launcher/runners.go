@@ -364,16 +364,17 @@ func underGamescope() bool {
 // fenêtre X enfant que gamescope ne connaît pas (« waylandres but no win ») :
 // écran noir, et couper la couche WSI délave les couleurs d'un écran HDR
 // (21/12, Deck OLED). Proton-CachyOS choisi par défaut est alors remplacé par
-// UMU-Proton (Wine de Valve ; son SDL garde la DualSense en XInput avec
-// vibration, comme Proton-CachyOS), sinon par GE-Proton (affichage validé le
-// 21/12, mais DualSense en hidraw). Hors gamescope (bureau, SteamBox sous KWin),
-// sans l'un des deux, ou avec PROTON= ou --wine : rien ne change.
+// GE-Proton (choix de l'utilisateur le 21/12 : le plus fiable sur le Deck, où la
+// DualSense ne sert pas ; il la passe en hidraw), sinon par UMU-Proton. Les deux
+// affichent bien (validés le 21/12, HDR compris). Hors gamescope (bureau,
+// SteamBox sous KWin), sans l'un des deux, ou avec PROTON= ou --wine : rien ne
+// change.
 func gamescopeProton(found string) string {
 	if !underGamescope() || !reCachyos.MatchString(found) {
 		return found
 	}
 	dirs := protonRunnerDirs()
-	for _, re := range []*regexp.Regexp{reUmu, reGEProton} {
+	for _, re := range []*regexp.Regexp{reGEProton, reUmu} {
 		if d := lastVersion(dirs, re); d != "" {
 			return d
 		}
@@ -558,8 +559,8 @@ func chooseProtonDefault() {
 		case chosen != found:
 			ui.StatusLine(ui.Info, "gamescope : "+filepath.Base(chosen)+" au lieu de "+filepath.Base(found)+" (écran noir sous gamescope)")
 		case underGamescope() && reCachyos.MatchString(chosen):
-			ui.Warn("gamescope : " + filepath.Base(chosen) + " peut donner un écran noir ; installer UMU-Proton : " +
-				os.Args[0] + " --setup umu")
+			ui.Warn("gamescope : " + filepath.Base(chosen) + " peut donner un écran noir ; installer GE-Proton : " +
+				os.Args[0] + " --setup ge-proton")
 		case launch.prefixProton != "" && !protonRunnerIs(found, launch.prefixProton):
 			ui.Warn("prefix créé par " + launch.prefixProton + " (absent), utilisation de " + filepath.Base(found))
 		}

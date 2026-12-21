@@ -7,7 +7,7 @@ import (
 )
 
 // TestGamescopeProton : sous gamescope, Proton-CachyOS choisi par défaut cède la
-// place à UMU-Proton (DualSense en XInput gardée), sinon à GE-Proton ; hors
+// place à GE-Proton (choix du 21/12), sinon à UMU-Proton ; hors
 // gamescope ou pour un autre Proton, rien ne change (écran noir, 21/12).
 func TestGamescopeProton(t *testing.T) {
 	isolateState(t)
@@ -26,7 +26,8 @@ func TestGamescopeProton(t *testing.T) {
 		return r
 	}
 	cachy := mk("proton-cachyos-11.0-20261204-slr-x86_64_v3")
-	ge := mk("GE-Proton11-19")
+	umu := mk("UMU-Proton-11.0-2e-x86_64")
+	mk("UMU-Proton-10.0-4")
 
 	t.Setenv("GAMESCOPE_WAYLAND_DISPLAY", "")
 	if got := gamescopeProton(cachy); got != cachy {
@@ -34,16 +35,16 @@ func TestGamescopeProton(t *testing.T) {
 	}
 
 	t.Setenv("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0")
-	if got := gamescopeProton(cachy); got != ge {
-		t.Errorf("gamescope sans UMU-Proton : %q, attendu GE-Proton %q", got, ge)
-	}
-	umu := mk("UMU-Proton-11.0-2e-x86_64")
-	mk("UMU-Proton-10.0-4")
 	if got := gamescopeProton(cachy); got != umu {
-		t.Errorf("gamescope : %q, attendu le dernier UMU-Proton %q", got, umu)
+		t.Errorf("gamescope sans GE-Proton : %q, attendu le dernier UMU-Proton %q", got, umu)
 	}
-	if got := gamescopeProton(ge); got != ge {
-		t.Errorf("GE-Proton choisi : %q, doit rester", got)
+	mk("GE-Proton10-34")
+	ge := mk("GE-Proton11-19")
+	if got := gamescopeProton(cachy); got != ge {
+		t.Errorf("gamescope : %q, attendu le dernier GE-Proton %q", got, ge)
+	}
+	if got := gamescopeProton(umu); got != umu {
+		t.Errorf("UMU-Proton choisi : %q, doit rester", got)
 	}
 	if got := findProtonRunner(""); got != cachy {
 		t.Errorf("findProtonRunner garde son ordre (Proton-CachyOS d'abord) : %q", got)

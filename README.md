@@ -508,11 +508,13 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
   XInput, vibration comprise ; GE-Proton la force en hidraw, sans vibration en
   mode XInput. **Sous gamescope** (mode jeu du Steam Deck, Big Picture de
   SteamOS : `GAMESCOPE_WAYLAND_DISPLAY` posée), proton-cachyos est remplacé
-  par le dernier UMU-Proton, sinon GE-Proton : proton-cachyos y pose l'image sur
+  par le dernier GE-Proton, sinon UMU-Proton : proton-cachyos y pose l'image sur
   une fenêtre enfant que gamescope rejette (écran noir, `waylandres but no win`
   au journal), et couper sa couche WSI délave les couleurs d'un écran HDR.
-  Bureau et SteamBox (KWin) gardent proton-cachyos ; `PROTON=` l'emporte
-  toujours. Le lanceur ramène la pile à 8 Mo si elle est illimitée (cas de
+  Bureau et SteamBox (KWin) gardent proton-cachyos (DualSense en XInput) ;
+  `PROTON=` l'emporte toujours. Un protonfixes qui plante sur un numéro Steam
+  seul (UMU-Proton 11.0-2e) reçoit `umu-<numéro>` : le jeu démarre, sans son
+  correctif propre. Le lanceur ramène la pile à 8 Mo si elle est illimitée (cas de
   Docker sur Unraid) : sans quoi proton-cachyos ne démarre pas, et les jeux
   32 bits sous wine-tkg manquent de mémoire. `WINE=tkg` dans l'autorun.cmd
   pour garder wine-tkg. Un prefix Wine déjà présent dans les sauvegardes est

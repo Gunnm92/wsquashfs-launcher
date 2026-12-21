@@ -134,13 +134,23 @@ func steamAppID(game, exe string) string {
 
 // umuGameID : GAMEID pour umu-run. protonfixes ne reconnaît un jeu Steam que par
 // son numéro seul ; umu, lui, n'annonce ce numéro (SteamAppId) que sous la forme
-// umu-<numéro>. Le numéro seul n'est donc donné que si ce Proton a un correctif.
+// umu-<numéro>. Le numéro seul n'est donc donné que si ce Proton a un correctif,
+// et que son protonfixes le supporte (voir protonfixesBareIDBroken).
 func umuGameID(protonDir, id string) string {
 	switch {
 	case id == "":
 		return "umu-default"
-	case isFile(protonDir + "/protonfixes/gamefixes-steam/" + id + ".py"):
+	case isFile(protonDir+"/protonfixes/gamefixes-steam/"+id+".py") && !protonfixesBareIDBroken(protonDir):
 		return id
 	}
 	return "umu-" + id
+}
+
+// protonfixesBareIDBroken : protonfixes de ce Proton plante sur un GAMEID sans
+// tiret (UMU-Proton 11.0-2e : « split_id[1] if len(split_id) > 0 », IndexError
+// avant le lancement, FF VII Rebirth le 21/12). Le jeu passe alors en
+// umu-<numéro> : il démarre, sans son correctif propre.
+func protonfixesBareIDBroken(protonDir string) bool {
+	data, err := os.ReadFile(protonDir + "/protonfixes/fix.py")
+	return err == nil && strings.Contains(string(data), "split_id[1] if len(split_id) > 0")
 }
