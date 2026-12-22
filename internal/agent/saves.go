@@ -415,13 +415,14 @@ func (s *service) savesDirPut(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, syncDirsReply())
 }
 
-// savesManagerPut : PUT /v1/saves/manager {name, url, token, fingerprint} : le manager se déclare comme
+// savesManagerPut : PUT /v1/saves/manager {name, url, public, token, fingerprint, ui} : le manager se déclare comme
 // pair de cette machine (sync.json, Manager). Remplace le manager déclaré précédemment. Répond son
 // empreinte et l'état de la synchro automatique.
 func (s *service) savesManagerPut(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name        string `json:"name"`
 		URL         string `json:"url"`
+		Public      string `json:"public"` // facultatif : adresse essayée quand url ne répond pas
 		Token       string `json:"token"`
 		Fingerprint string `json:"fingerprint"`
 		UI          string `json:"ui"` // facultatif : adresse de l'interface web, pour --tray
@@ -434,6 +435,13 @@ func (s *service) savesManagerPut(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeDetail(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	publicURL := ""
+	if req.Public != "" {
+		if publicURL, err = savesync.ManagerURL(req.Public); err != nil {
+			writeDetail(w, http.StatusBadRequest, "adresse publique : "+err.Error())
+			return
+		}
 	}
 	if !savesync.ValidToken(req.Token) {
 		writeDetail(w, http.StatusBadRequest, "jeton du manager absent ou mal formé")
@@ -455,6 +463,7 @@ func (s *service) savesManagerPut(w http.ResponseWriter, r *http.Request) {
 	peer := savesync.Peer{
 		Name:        name,
 		URL:         peerURL,
+		PublicURL:   publicURL,
 		Token:       req.Token,
 		Fingerprint: strings.ToUpper(req.Fingerprint),
 		Manager:     true,

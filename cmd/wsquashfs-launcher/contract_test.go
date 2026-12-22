@@ -148,7 +148,7 @@ func TestContractSavesRoutes(t *testing.T) {
 	call(ok, "DELETE", "/v1/saves/dirs?name=hookshot", machine, nil, 404)
 
 	// Déclaration du manager.
-	good := map[string]string{"name": "wsquashfs-manager (hote)", "url": "https://10.0.0.2:8765", "token": "jeton-manager_1", "fingerprint": strings.Repeat("ab", 32), "ui": "http://10.0.0.2:8000"}
+	good := map[string]string{"name": "wsquashfs-manager (hote)", "url": "https://10.0.0.2:8765", "public": "https://manager.example:8791", "token": "jeton-manager_1", "fingerprint": strings.Repeat("ab", 32), "ui": "http://10.0.0.2:8000"}
 	call(ok, "PUT", "/v1/saves/manager", machine, jsonBody(good), 200)
 	call(ok, "GET", "/v1/info", machine, nil, 200)
 	good["url"] = "http://10.0.0.2:8765"

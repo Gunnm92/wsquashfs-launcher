@@ -8,9 +8,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -33,8 +30,9 @@ import (
 // Peer : une machine distante, telle qu'elle est enregistrée dans sync.json.
 type Peer struct {
 	Name        string `json:"name"`
-	URL         string `json:"url"`   // https://hôte:port
-	Token       string `json:"token"` // jeton durable de cette machine chez l'autre (jamais le secret du code)
+	URL         string `json:"url"`              // https://hôte:port
+	PublicURL   string `json:"public,omitempty"` // manager : https://hôte:port, essayée si URL ne mène pas à lui (hors de chez soi)
+	Token       string `json:"token"`            // jeton durable de cette machine chez l'autre (jamais le secret du code)
 	Fingerprint string `json:"fingerprint"`
 	Manager     bool   `json:"manager,omitempty"` // wsquashfs-manager : déclaré par lui (PUT /v1/saves/manager), cible de --sync auto
 	MachineID   string `json:"machine,omitempty"` // manager : identifiant qu'il porte dans X-Wsq-Machine de ses envois (agent, PUT /v1/saves/manager)
@@ -254,31 +252,15 @@ func (s *Syncer) NewClient(peer Peer, id string) *Client {
 
 // NewClientDial : NewClient avec le délai de connexion donné (sortie de jeu : court, sync_auto.go).
 // TLS 1.3 ; le certificat est accepté si son empreinte SHA-256 (DER) est celle du code d'association.
+// Le délai vaut pour chaque adresse essayée (dialer).
 func (s *Syncer) NewClientDial(peer Peer, id string, dial time.Duration) *Client {
-	want := strings.ToUpper(peer.Fingerprint)
+	d := newDialer(peer, dial)
 	tr := &http.Transport{
-		Proxy:                 nil, // réseau local : pas de proxy d'environnement
-		DialContext:           (&net.Dialer{Timeout: dial}).DialContext,
-		TLSHandshakeTimeout:   5 * time.Second,
+		Proxy:                 nil, // machines jointes directement : pas de proxy d'environnement
+		DialTLSContext:        d.dialTLS,
 		ResponseHeaderTimeout: orDuration(s.env.HeaderTimeout, defaultHeaderTimeout),
-		TLSClientConfig: &tls.Config{
-			MinVersion: tls.VersionTLS13,
-			// La chaîne de confiance n'existe pas (certificat auto-signé) : c'est l'empreinte
-			// épinglée qui fait foi, dans VerifyPeerCertificate.
-			InsecureSkipVerify: true,
-			VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
-				if len(raw) == 0 {
-					return ErrCertPin
-				}
-				sum := sha256.Sum256(raw[0])
-				if strings.ToUpper(hex.EncodeToString(sum[:])) != want {
-					return ErrCertPin
-				}
-				return nil
-			},
-		},
 	}
-	// Même transport, seul le délai des en-têtes change.
+	// Même transport (et même dialer), seul le délai des en-têtes change.
 	slow := tr.Clone()
 	slow.ResponseHeaderTimeout = orDuration(s.env.FetchHeaderTimeout, defaultFetchHeaderTimeout)
 	return &Client{s: s, peer: peer, id: id, http: &http.Client{Transport: tr}, slow: &http.Client{Transport: slow}}

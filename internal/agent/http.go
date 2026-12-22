@@ -232,12 +232,13 @@ func (s *service) info(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	gamesDir, gamesSet, _, _ := s.gamesDir(ctx)
 	// manager : empreinte du manager déclaré ("" sans déclaration) ; manager_ui : adresse de son
-	// interface reçue avec la déclaration ("" : inconnue, le manager se redéclare) ; auto : synchro
+	// interface et manager_public son adresse publique, reçues avec la déclaration ("" : inconnue ;
+	// le manager se redéclare si elles diffèrent des siennes) ; auto : synchro
 	// automatique avec le manager.
 	cfg := savesync.LoadConfig()
-	manager, managerUI := "", ""
+	manager, managerUI, managerPublic := "", "", ""
 	if p, ok := savesync.ManagerPeer(cfg); ok {
-		manager, managerUI = p.Fingerprint, p.UI
+		manager, managerUI, managerPublic = p.Fingerprint, p.UI, p.PublicURL
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":         agentVersion,
@@ -251,6 +252,7 @@ func (s *service) info(w http.ResponseWriter, r *http.Request) {
 		"games_dir_set":   gamesSet,
 		"manager":         manager,
 		"manager_ui":      managerUI,
+		"manager_public":  managerPublic,
 		"auto":            cfg.Auto,
 		"build":           s.build(),
 		"playing":         s.playing(),

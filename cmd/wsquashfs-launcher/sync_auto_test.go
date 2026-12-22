@@ -462,3 +462,40 @@ func TestAgentManagerPutUI(t *testing.T) {
 		t.Errorf("info manager_ui sans ui déclarée : %v, attendu \"\"", got)
 	}
 }
+
+// TestAgentManagerPublic : l'adresse publique du manager est validée, gardée dans sync.json et rendue
+// par /v1/info ; une déclaration sans elle l'efface.
+func TestAgentManagerPublic(t *testing.T) {
+	_, h, _ := agentFixture(t)
+	const machine = "client-machine-01"
+	put := func(public string) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(map[string]string{"name": "wsquashfs-manager", "url": "https://10.0.0.2:8790",
+			"public": public, "token": "manager-token", "fingerprint": strings.Repeat("ab", 32)})
+		return doSync(h, "PUT", "/v1/saves/manager", machine, body)
+	}
+	infoPublic := func() any {
+		var info map[string]any
+		_ = json.Unmarshal(doSync(h, "GET", "/v1/info", machine, nil).Body.Bytes(), &info)
+		return info["manager_public"]
+	}
+	for _, bad := range []string{"http://manager.example:8791", "https://manager.example", "manager.example:8791", "https://manager.example:8791/x"} {
+		if rec := put(bad); rec.Code != http.StatusBadRequest || !strings.Contains(detailOf(t, rec), "publique") {
+			t.Errorf("%s : code %d (%s), attendu 400", bad, rec.Code, rec.Body.String())
+		}
+	}
+	if n := len(managersOf(savesync.LoadConfig())); n != 0 {
+		t.Fatalf("adresses refusées : %d manager(s) déclaré(s)", n)
+	}
+	for _, public := range []string{"https://manager.example:8791", ""} {
+		if rec := put(public); rec.Code != http.StatusOK {
+			t.Fatalf("%q : code %d (%s)", public, rec.Code, rec.Body.String())
+		}
+		mgr := managersOf(savesync.LoadConfig())
+		if len(mgr) != 1 || mgr[0].URL != "https://10.0.0.2:8790" || mgr[0].PublicURL != public {
+			t.Errorf("manager déclaré : %+v, adresse publique attendue %q", mgr, public)
+		}
+		if got := infoPublic(); got != public {
+			t.Errorf("info manager_public : %v, attendu %q", got, public)
+		}
+	}
+}

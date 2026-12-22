@@ -12,6 +12,19 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-050 — 2026-12-22
+**What:** L'agent redémarre après une mise à jour demandée depuis le manager (il s'arrêtait depuis le 12/12).
+**Outcome:** Machines déjà arrêtées : relancer l'agent une fois à la main, la mise à jour suivante apporte la correction.
+
+---
+
+## TASK-049 — 2026-12-22
+**What:** Adresse publique du manager (agent 22) : essayée quand l'adresse privée ne mène pas à lui.
+**Decisions:** Choix fait à la connexion, certificat vérifié avant toute requête. Rien en tâche de fond sur le Deck.
+**Outcome:** Réglage côté manager : TASK-045 de wsquashfs-manager.
+
+---
+
 ## TASK-048 — 2026-12-22
 **What:** agent.log daté, avec la raison des refus, mis de côté en `.old` au-delà de 5 Mio (icône comprise).
 **Decisions:** L'agent vide son propre journal en marche (recopie puis troncature) : une rotation au seul lancement ne servirait presque jamais.

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "21"
+  version: "22"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -141,7 +141,7 @@ paths:
         Version du protocole, machine, dossiers, manager déclaré et activité. Les champs
         `build`, `playing` et `controllers` (agent 11) sont lus au moment de la requête.
         `os` existe depuis l'agent 4, `games_dir` et `games_dir_set` depuis le 6, `manager` et
-        `auto` depuis le 9, `manager_ui` est un ajout de la version 10. Le manager répond
+        `auto` depuis le 9, `manager_ui` depuis le 10, `manager_public` depuis le 22. Le manager répond
         seulement `{host, version: "manager"}` (voir `x-pair-schema`).
       x-since-agent: 1
       x-served-by: [agent, manager]
@@ -619,7 +619,8 @@ paths:
         Écrit le manager dans `sync.json` comme pair `manager` (remplace le précédent, les autres
         machines restent). `X-Wsq-Machine` est gardé comme l'identifiant que porteront ses envois.
         `url` : `https://hôte:port` (port obligatoire, sans chemin) ; `token` : lettres, chiffres,
-        `_` et `-` ; `fingerprint` : 64 hexadécimaux, mis en majuscules. `ui` (facultatif) :
+        `_` et `-` ; `public` (facultatif, agent 22) : adresse publique, même forme que `url`,
+        essayée quand `url` ne mène pas au manager ; `fingerprint` : 64 hexadécimaux, mis en majuscules. `ui` (facultatif) :
         adresse http(s) de l'interface web, 512 caractères au plus. Corps de 8192 octets au plus.
         Un agent d'avant la version 9 répond 404 en texte brut.
       x-since-agent: 9
@@ -1323,7 +1324,7 @@ components:
       type: object
       description: Réponse de l'agent.
       additionalProperties: false
-      required: [version, host, user, launcher, roms, session_process, os, games_dir, games_dir_set, manager, manager_ui, auto, build, playing, controllers]
+      required: [version, host, user, launcher, roms, session_process, os, games_dir, games_dir_set, manager, manager_ui, manager_public, auto, build, playing, controllers]
       properties:
         version: {type: string, pattern: "^[0-9]+$", description: "Version du protocole de l'agent."}
         host: {type: string}
@@ -1336,6 +1337,7 @@ components:
         games_dir_set: {type: boolean, description: "Choix manuel en vigueur."}
         manager: {type: string, description: "Empreinte du manager déclaré, `\"\"` sans déclaration."}
         manager_ui: {type: string, description: "Adresse de l'interface du manager reçue avec la déclaration, `\"\"` si inconnue."}
+        manager_public: {type: string, x-since-agent: 22, description: "Adresse publique du manager reçue avec la déclaration, `\"\"` si inconnue."}
         auto: {type: boolean, description: "Synchro automatique avec le manager."}
         build: {type: string, description: "Version du lanceur : 12 premiers caractères du SHA-256 du binaire, `\"\"` si inconnue."}
         playing: {type: array, items: {$ref: "#/components/schemas/Playing"}}
@@ -1636,6 +1638,7 @@ components:
       properties:
         name: {type: string, description: "Nom du manager (64 caractères au plus) ; vide, l'adresse."}
         url: {type: string, pattern: "^https://[^/?#@]+:[0-9]{1,5}/?$"}
+        public: {type: string, x-since-agent: 22, pattern: "^(https://[^/?#@]+:[0-9]{1,5}/?)?$", description: "Adresse publique, essayée quand `url` ne mène pas au manager ; vide ou absente : aucune."}
         token: {type: string, pattern: "^[A-Za-z0-9_-]+$"}
         fingerprint: {type: string, pattern: "^[0-9A-Fa-f]{64}$"}
         ui: {type: string, maxLength: 512, pattern: "^(https?://.+)?$"}

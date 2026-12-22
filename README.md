@@ -623,8 +623,13 @@ voit simplement pas la machine (pastille « auto », envois vers elle), ce que
   (l'agent n'en garde que l'empreinte) ; `--pair forget` coupe une machine sans
   toucher aux autres.
 
-- **Réseau local uniquement** : les machines doivent se joindre directement
-  (même réseau, agent lancé sur celle qui reçoit). Pas de synchro à distance.
+- **Entre deux machines : réseau local** : elles doivent se joindre directement
+  (même réseau, agent lancé sur celle qui reçoit).
+- **Avec le manager, hors de chez soi aussi** : s'il a une adresse publique (ses
+  Réglages), il la donne à chaque machine avec son adresse privée. Le lanceur
+  essaie la privée, puis la publique si elle ne répond pas : envoi à la sortie
+  d'un jeu et `--sync` marchent alors de partout. Le manager, lui, ne peut pas
+  joindre une machine absente : ses envois attendent son retour.
 - Synchroniser **avant de partir** et **en rentrant**.
 - **Jeux d'un seul côté** : `--sync` sans jeu ne touche pas un jeu qui n'a de
   sauvegardes que sur une des deux machines (AIBox ou le Deck n'ont qu'une

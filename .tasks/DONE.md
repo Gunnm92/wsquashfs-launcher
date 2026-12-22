@@ -1,5 +1,28 @@
 # Done
 
+## TASK-050: L'agent mis à jour à distance ne redémarre pas
+**Priority:** P1 | **Tags:** agent
+**Updated:** 2026-12-22 01:56
+
+Constaté sur aibox le 22/12/2026 (et dans le journal de SteamBox) : après POST /v1/update, l'agent écrit « agent déjà en marche » puis s'arrête. Depuis le 12/12 (248b16b).
+
+### Plan
+
+- Fait : relancé sur place (exec), l'agent garde le PID inscrit dans agent.pid ; `serve` ignore son propre PID. Test avec un vrai exec.
+
+---
+## TASK-049: Adresse publique du manager : utilisée quand l'adresse privée ne répond pas
+**Priority:** P2 | **Tags:** sync, agent
+**Updated:** 2026-12-22 01:56
+
+Demande du 22/12/2026 : le manager a deux adresses (privée, publique), connues de chaque client ; le lanceur prend la publique si la privée ne répond pas. Rien en tâche de fond.
+
+### Plan
+
+- Fait (agent 22) : `public` dans `PUT /v1/saves/manager`, `manager_public` dans `/v1/info`.
+- `internal/savesync/dialer.go` : choix de l'adresse à la connexion, certificat vérifié avant toute requête (ni jeton envoyé à une autre machine, ni envoi rejoué).
+
+---
 ## TASK-048: Journal de l'agent : date, raison des refus, taille bornée
 **Priority:** P3 | **Tags:** agent
 **Updated:** 2026-12-22 00:50
