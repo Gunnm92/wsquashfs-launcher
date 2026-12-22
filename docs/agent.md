@@ -295,7 +295,7 @@ certificat épinglé que la synchro automatique) :
 - `{event: "start", game, at, controllers}` au lancement, sans retarder le jeu ;
 - `{event: "exit", game, at, started, code}` à la sortie, après la synchro automatique, attendu 5 s au plus ;
 - `{event: "online", at}` (version 23, sans jeu) quand l'agent commence à écouter, et à la sortie de
-  veille (`--sync wake`) s'il tourne : le manager envoie alors ce qui attendait cette machine.
+  veille, après la synchro que l'agent lance lui-même : le manager envoie alors ce qui attendait cette machine.
 
 Rien d'autre : pas d'interrogation périodique, ni d'un côté ni de l'autre. Manager éteint,
 injoignable ou trop ancien (404) : rien n'est affiché, le jeu n'est pas touché. Seul le lancement

@@ -34,10 +34,8 @@ Sauvegardes :
         ex. .local/share/jeu/save) ; les jeux Switch d'Eden suivent seuls.
   wsquashfs-launcher --sync auto [on | off]
         Synchro avec le manager : la partie lui est envoyée à la sortie d'un jeu,
-        et sa version la plus récente arrive ici (agent lancé).
-  wsquashfs-launcher --sync wake [on | off]
-        Même synchro à chaque sortie de veille (Steam Deck), sans rien laisser
-        en marche. Le mot de passe administrateur est demandé une fois.
+        et sa version la plus récente arrive ici (agent lancé), aussi à la
+        sortie de veille.
   wsquashfs-launcher --save <jeu>  |  --saves
         Copie les sauvegardes de partie dans la ludothèque.
   wsquashfs-launcher --clean

@@ -1,10 +1,10 @@
 package savesync
 
-// Retour d'une machine (sortie de veille, agent démarré), sans processus résident ni minuterie.
+// Retour d'une machine (sortie de veille, agent démarré), sans minuterie ni interrogation.
 //
-// --sync wake on installe une unité systemd du système, lancée par la sortie de veille : elle exécute
-// --sync wake run sous l'utilisateur, qui synchronise avec le manager puis se termine. L'unité est
-// celle du système et non de l'utilisateur : suspend.target n'existe pas dans systemd --user.
+// L'agent en marche (en mode Jeu, systemd le lance : --agent on) dort en attendant le signal
+// PrepareForSleep de logind, public sur le bus système, et lance --sync wake (interne) à chaque réveil,
+// si la synchro automatique est active.
 
 import (
 	"bytes"
@@ -15,36 +15,27 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"os/user"
-	"path/filepath"
-	"strings"
 	"time"
 
-	"wsquashfs-launcher/internal/systemd"
+	"github.com/godbus/dbus/v5"
+
 	"wsquashfs-launcher/internal/ui"
 )
 
 const (
-	wakeUsage = "wsquashfs-launcher --sync wake [on | off]"
-	wakeUnit  = "wsquashfs-wake.service"
-	// sleepTargets : atteintes au réveil, quand le service de veille s'est terminé.
-	sleepTargets = "suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target"
+	logindName   = "org.freedesktop.login1"
+	logindIface  = "org.freedesktop.login1.Manager"
+	logindPath   = "/org/freedesktop/login1"
+	logindMember = "PrepareForSleep" // vrai avant la veille, faux au réveil
 )
 
 // Variables pour les tests.
 var (
 	returnWait  = time.Minute     // attente du manager : le Wi-Fi met quelques secondes à revenir
 	returnPause = 3 * time.Second // entre deux essais
-	wakeUnitDir = "/etc/systemd/system"
-	systemdRun  = "/run/systemd/system"
-	asRoot      = func(args ...string) error { // demande le mot de passe au terminal
-		cmd := exec.Command("sudo", args...)
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-		return cmd.Run()
-	}
+	busPause    = time.Minute     // avant de rejoindre un bus système perdu
+	sleepEvents = watchLogind
 )
-
-func wakeUnitPath() string { return filepath.Join(wakeUnitDir, wakeUnit) }
 
 // retryUnreachable : répète fn tant que la machine est injoignable, returnWait au plus.
 func retryUnreachable(fn func() error) error {
@@ -123,13 +114,13 @@ func refreshManager(cfg Config, peer Peer, private, public string) (Config, Peer
 	return updated, next
 }
 
-// wakeRun : --sync wake run, lancé par l'unité à la sortie de veille. Envoie au manager les parties
+// wakeRun : --sync wake, lancé par l'agent à la sortie de veille (WatchWake). Envoie au manager les parties
 // qu'il n'a pas, reçoit les plus récentes, puis se termine. Un jeu en cours n'est pas touché. Le manager
 // absent n'est pas une erreur.
 func (s *Syncer) wakeRun(cfg Config) int {
 	peer, ok := ManagerPeer(cfg)
 	if !ok || !cfg.Auto {
-		ui.Note("Synchro automatique inactive : rien à faire (wsquashfs-launcher --sync auto on)")
+		ui.Note("Synchro automatique inactive : rien à faire")
 		return 0
 	}
 	client := s.NewClient(peer, cfg.ID)
@@ -154,113 +145,74 @@ func (s *Syncer) wakeRun(cfg Config) int {
 	return code
 }
 
-// wakeUnitText : contenu de l'unité pour cet utilisateur et ce lanceur.
-func wakeUnitText(username, exe string) string {
-	var env strings.Builder
-	for _, k := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"} {
-		if v := os.Getenv(k); v != "" {
-			env.WriteString("Environment=" + systemd.Env(k, v) + "\n")
-		}
-	}
-	return "[Unit]\n" +
-		"Description=wsquashfs-launcher : synchro des sauvegardes à la sortie de veille\n" +
-		"After=" + sleepTargets + "\n" +
-		"\n[Service]\n" +
-		"Type=oneshot\n" +
-		"User=" + username + "\n" +
-		env.String() +
-		"ExecStart=" + systemd.Exec(exe) + " --sync wake run\n" +
-		"TimeoutStartSec=30min\n" +
-		"Nice=10\n" +
-		"IOSchedulingClass=idle\n" +
-		"\n[Install]\n" +
-		"WantedBy=" + sleepTargets + "\n"
-}
-
-// wakeCmd : --sync wake [on | off | run].
-func (s *Syncer) wakeCmd(cfg Config, args []string) int {
-	if len(args) == 1 && args[0] == "run" {
-		return s.wakeRun(cfg)
-	}
-	ui.Title("Synchro à la sortie de veille", "avec le manager")
-	_, err := os.Stat(wakeUnitPath())
-	installed := err == nil
-	switch {
-	case len(args) == 0:
-		state := "inactive"
-		if installed {
-			state = "active"
-		}
-		ui.KV(2, ui.Pair{"État", state})
-		if !installed {
-			ui.Note("Activer : wsquashfs-launcher --sync wake on")
-		} else if !cfg.Auto {
-			ui.Note("Sans effet tant que la synchro automatique est inactive : wsquashfs-launcher --sync auto on")
-		}
-		return 0
-	case len(args) == 1 && args[0] == "on":
-		return s.wakeOn(cfg)
-	case len(args) == 1 && args[0] == "off":
-		if !installed {
-			ui.StatusLine(ui.Skip, "Synchro au réveil déjà inactive")
-			return 0
-		}
-		return wakeOff()
-	}
-	return usage(wakeUsage)
-}
-
-func (s *Syncer) wakeOn(cfg Config) int {
-	if _, ok := ManagerPeer(cfg); !ok || !cfg.Auto {
-		return fail("synchro automatique inactive : wsquashfs-launcher --sync auto on d'abord")
-	}
-	if _, err := os.Stat(systemdRun); err != nil {
-		return fail("pas de systemd sur cette machine : synchro au réveil impossible")
-	}
-	u, err := user.Current()
+// watchLogind : événements de veille de logind (vrai : la machine s'endort ; faux : elle se réveille). Le
+// canal se ferme si le bus est perdu. Erreur : pas de bus système, ou pas de logind.
+func watchLogind() (<-chan bool, func(), error) {
+	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		return fail("utilisateur inconnu : " + err.Error())
+		return nil, nil, fmt.Errorf("bus système injoignable : %w", err)
 	}
-	if u.Uid == "0" {
-		return fail("à lancer sans sudo : le mot de passe est demandé au besoin")
+	var owned bool
+	if err := conn.BusObject().Call("org.freedesktop.DBus.NameHasOwner", 0, logindName).Store(&owned); err != nil || !owned {
+		conn.Close()
+		return nil, nil, errors.New("logind absent : cette machine n'annonce pas ses réveils")
 	}
-	if s.env.Exe == nil || s.env.Exe() == "" {
-		return fail("chemin du lanceur inconnu")
+	if err := conn.AddMatchSignal(dbus.WithMatchSender(logindName), dbus.WithMatchObjectPath(logindPath),
+		dbus.WithMatchInterface(logindIface), dbus.WithMatchMember(logindMember)); err != nil {
+		conn.Close()
+		return nil, nil, fmt.Errorf("abonnement aux réveils refusé : %w", err)
 	}
-	tmp, err := os.CreateTemp("", "wsq-wake.")
-	if err != nil {
-		return fail("fichier temporaire impossible : " + err.Error())
-	}
-	defer os.Remove(tmp.Name())
-	_, werr := tmp.WriteString(wakeUnitText(u.Username, s.env.Exe()))
-	if err := errors.Join(werr, tmp.Close()); err != nil {
-		return fail("fichier temporaire impossible : " + err.Error())
-	}
-	ui.StatusLine(ui.Info, "Unité du système : mot de passe administrateur demandé si besoin")
-	if err := asRoot("install", "-m", "644", tmp.Name(), wakeUnitPath()); err != nil {
-		return fail("unité non installée : " + err.Error())
-	}
-	if err := asRoot("systemctl", "daemon-reload"); err == nil {
-		err = asRoot("systemctl", "enable", wakeUnit)
-		if err == nil {
-			ui.StatusLine(ui.OK, "Synchro au réveil activée : "+wakeUnitPath())
-			ui.Note("Rien ne reste en marche ; journal : journalctl -u " + wakeUnit)
-			return 0
+	signals := make(chan *dbus.Signal, 8)
+	conn.Signal(signals)
+	events := make(chan bool, 8)
+	go func() { // se termine avec la connexion : dbus ferme signals
+		defer close(events)
+		for sig := range signals {
+			if sig.Name != logindIface+"."+logindMember || len(sig.Body) != 1 {
+				continue
+			}
+			if asleep, ok := sig.Body[0].(bool); ok {
+				select {
+				case events <- asleep:
+				default: // plusieurs réveils pendant une synchro : un seul rattrapage suffit
+				}
+			}
 		}
-	}
-	_ = asRoot("rm", "-f", wakeUnitPath())
-	_ = asRoot("systemctl", "daemon-reload")
-	return fail("unité refusée par systemd : retirée")
+	}()
+	return events, func() { conn.Close() }, nil
 }
 
-func wakeOff() int {
-	if err := asRoot("systemctl", "disable", wakeUnit); err != nil {
-		return fail("systemctl disable : " + err.Error())
+// WatchWake : suit les réveils tant que l'agent tourne et lance une synchro à chacun, dans un autre
+// processus : elle rend sa mémoire, et sa sortie va au journal de l'agent. Sans logind (conteneur),
+// s'arrête après une ligne au journal ; bus perdu ensuite : rejoint quand il revient.
+func (s *Syncer) WatchWake() {
+	for followed := false; ; {
+		events, stop, err := sleepEvents()
+		switch {
+		case err == nil:
+			followed = true
+			for asleep := range events {
+				if !asleep {
+					s.syncAfterWake()
+				}
+			}
+			stop()
+		case !followed:
+			ui.Note("Sorties de veille non suivies : " + err.Error())
+			return
+		}
+		time.Sleep(busPause)
 	}
-	if err := asRoot("rm", "-f", wakeUnitPath()); err != nil {
-		return fail("unité non retirée : " + err.Error())
+}
+
+func (s *Syncer) syncAfterWake() {
+	cfg := LoadConfig()
+	if _, ok := ManagerPeer(cfg); !ok || !cfg.Auto || s.env.Exe == nil {
+		return
 	}
-	_ = asRoot("systemctl", "daemon-reload")
-	ui.StatusLine(ui.OK, "Synchro au réveil désactivée")
-	return 0
+	cmd := exec.Command(s.env.Exe(), "--sync", "wake")
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		ui.Warn("synchro à la sortie de veille : " + err.Error())
+	}
 }

@@ -12,6 +12,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-052 — 2026-12-22
+**What:** La synchro à la sortie de veille est lancée par l'agent ; `--sync wake on` et son mot de passe disparaissent.
+**Decisions:** L'agent tourne déjà en Big Picture (systemd, `--agent on`) : il attend le signal public de logind, sans second service ni case à cocher.
+**Outcome:** Aucun réveil du processus en 20 s sur aibox. Reste l'essai réel sur le Deck.
+
+---
+
 ## TASK-041 — 2026-12-22
 **What:** Premier lancement d'un jeu sur une machine : la sauvegarde du manager est récupérée dès que le préfixe est créé.
 **Decisions:** Fait par le lanceur (agent facultatif, copie directe couverte) ; manager injoignable : le jeu part quand même ; Proton : posée juste avant le jeu.

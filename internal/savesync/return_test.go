@@ -3,13 +3,17 @@ package savesync
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 
 	"wsquashfs-launcher/internal/ui"
 )
@@ -194,7 +198,7 @@ func TestWakeRun(t *testing.T) {
 	if err := SaveState(s.StateRoot(), PeerID(m.Peer), "supprime", "empreinte"); err != nil {
 		t.Fatal(err)
 	}
-	if code := s.Run([]string{"wake", "run"}); code != 0 {
+	if code := s.Run([]string{"wake"}); code != 0 {
 		t.Fatalf("code %d : %s", code, out)
 	}
 	if !slices.Contains(m.calls, "PUT /v1/saves/tar nouveau") || m.called("PUT") != 1 {
@@ -217,7 +221,7 @@ func TestWakeRun(t *testing.T) {
 	if err := SaveState(s.StateRoot(), PeerID(m.Peer), "nouveau", fp.Fingerprint(fp.Files())); err != nil {
 		t.Fatal(err)
 	}
-	s.Run([]string{"wake", "run"})
+	s.Run([]string{"wake"})
 	if m.called("POST /v1/events") != 1 {
 		t.Errorf("annonces : %v", m.calls)
 	}
@@ -229,7 +233,7 @@ func TestWakeRunWaitsForTheNetwork(t *testing.T) {
 	m.URL = closedURL(t)
 	s, out := returnRig(t, m, true)
 	start := time.Now()
-	if code := s.Run([]string{"wake", "run"}); code != 0 || !strings.Contains(out.String(), "Manager injoignable") {
+	if code := s.Run([]string{"wake"}); code != 0 || !strings.Contains(out.String(), "Manager injoignable") {
 		t.Errorf("code %d : %s", code, out)
 	}
 	if d := time.Since(start); d < 200*time.Millisecond || d > 5*time.Second {
@@ -237,7 +241,7 @@ func TestWakeRunWaitsForTheNetwork(t *testing.T) {
 	}
 
 	s, _ = returnRig(t, newFakeManager(t), false)
-	if code := s.Run([]string{"wake", "run"}); code != 0 {
+	if code := s.Run([]string{"wake"}); code != 0 {
 		t.Errorf("synchro automatique inactive : code %d", code)
 	}
 }
@@ -258,61 +262,123 @@ func TestRefreshManagerKeepsAddresses(t *testing.T) {
 	}
 }
 
-// TestWakeOnOff : l'unité est écrite pour cet utilisateur, activée, puis retirée ; refusée sans synchro
-// automatique ; un refus de systemd ne laisse rien.
-func TestWakeOnOff(t *testing.T) {
-	m := newFakeManager(t)
-	s, out := returnRig(t, m, true)
-	s.env.Exe = func() string { return "/home/deck/mes jeux/wsquashfs-launcher" }
-	oldDir, oldRun, oldRoot := wakeUnitDir, systemdRun, asRoot
-	t.Cleanup(func() { wakeUnitDir, systemdRun, asRoot = oldDir, oldRun, oldRoot })
-	wakeUnitDir, systemdRun = t.TempDir(), t.TempDir()
-	var calls []string
-	refuse := ""
-	asRoot = func(args ...string) error {
-		calls = append(calls, strings.Join(args[:2], " "))
-		switch {
-		case args[0] == "install":
-			data, err := os.ReadFile(args[3])
-			if err != nil {
-				return err
+// TestWatchWake : une synchro par réveil, aucune à l'endormissement ni sans synchro automatique ; un bus
+// perdu est rejoint, un logind absent dès le départ ne l'est pas.
+func TestWatchWake(t *testing.T) {
+	oldEvents, oldPause := sleepEvents, busPause
+	t.Cleanup(func() { sleepEvents, busPause = oldEvents, oldPause })
+	busPause = time.Millisecond
+	for _, auto := range []bool{true, false} {
+		s, _ := returnRig(t, newFakeManager(t), auto)
+		dir := t.TempDir()
+		exe := filepath.Join(dir, "lanceur")
+		if err := os.WriteFile(exe, []byte("#!/bin/sh\necho \"$@\" >> "+dir+"/appels\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		s.env.Exe = func() string { return exe }
+		connections := 0
+		done := make(chan struct{})
+		sleepEvents = func() (<-chan bool, func(), error) {
+			connections++
+			if connections == 3 {
+				close(done)
+				select {} // troisième connexion : le test est fini
 			}
-			return os.WriteFile(args[4], data, 0o644)
-		case args[0] == "rm":
-			return os.Remove(args[2])
-		case args[1] == refuse:
-			return os.ErrPermission
+			events := make(chan bool, 4)
+			events <- true
+			events <- false
+			close(events) // bus perdu
+			return events, func() {}, nil
 		}
-		return nil
-	}
-	if os.Geteuid() == 0 {
-		t.Skip("refusé en root")
-	}
-	if code := s.Run([]string{"wake", "on"}); code != 0 {
-		t.Fatalf("on : code %d, %s", code, out)
-	}
-	unit, _ := os.ReadFile(wakeUnitPath())
-	for _, want := range []string{"Type=oneshot\n", "User=", "After=suspend.target ", "WantedBy=suspend.target ",
-		`ExecStart="/home/deck/mes jeux/wsquashfs-launcher" --sync wake run` + "\n", "Environment=XDG_CONFIG_HOME="} {
-		if !strings.Contains(string(unit), want) {
-			t.Errorf("unité sans %q :\n%s", want, unit)
+		go s.WatchWake()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatal("bus perdu : jamais rejoint")
+		}
+		want := ""
+		if auto {
+			want = strings.Repeat("--sync wake\n", 2)
+		}
+		if got, _ := os.ReadFile(filepath.Join(dir, "appels")); string(got) != want {
+			t.Errorf("auto %v : appels %q", auto, got)
 		}
 	}
-	if strings.Contains(string(unit), "Restart") || strings.Contains(string(unit), "OnCalendar") {
-		t.Error("l'unité relance ou répète quelque chose")
+	s, _ := returnRig(t, newFakeManager(t), true)
+	sleepEvents = func() (<-chan bool, func(), error) { return nil, nil, errors.New("logind absent") }
+	s.WatchWake() // rend la main
+}
+
+// TestWatchLogind : vrai bus D-Bus privé, faux logind : seuls ses signaux comptent, et la perte du bus
+// ferme le canal.
+func TestWatchLogind(t *testing.T) {
+	bin, err := exec.LookPath("dbus-daemon")
+	if err != nil {
+		t.Skip("dbus-daemon absent")
 	}
-	if code := s.Run([]string{"wake", "off"}); code != 0 || isFile(wakeUnitPath()) {
-		t.Errorf("off : code %d", code)
+	addr := "unix:path=" + filepath.Join(t.TempDir(), "bus")
+	daemon := exec.Command(bin, "--session", "--nofork", "--nopidfile", "--address="+addr)
+	if err := daemon.Start(); err != nil {
+		t.Fatal(err)
 	}
-	if want := []string{"install -m", "systemctl daemon-reload", "systemctl enable", "systemctl disable", "rm -f", "systemctl daemon-reload"}; !slices.Equal(calls, want) {
-		t.Errorf("appels : %q", calls)
+	killed := false
+	kill := func() {
+		if !killed {
+			killed = true
+			_ = daemon.Process.Kill()
+			_ = daemon.Wait()
+		}
 	}
-	refuse = "enable"
-	if code := s.Run([]string{"wake", "on"}); code != 1 || isFile(wakeUnitPath()) {
-		t.Errorf("activation refusée : code %d, unité laissée : %v", code, isFile(wakeUnitPath()))
+	t.Cleanup(kill)
+	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", addr)
+	var logind *dbus.Conn
+	for range 100 {
+		if logind, err = dbus.Connect(addr); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	s2, _ := returnRig(t, m, false)
-	if code := s2.Run([]string{"wake", "on"}); code != 1 {
-		t.Errorf("sans synchro automatique : code %d", code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer logind.Close()
+	if _, _, err := watchLogind(); err == nil {
+		t.Fatal("logind absent accepté")
+	}
+	if _, err := logind.RequestName(logindName, 0); err != nil {
+		t.Fatal(err)
+	}
+	events, stop, err := watchLogind()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	other, err := dbus.Connect(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	_ = other.Emit(logindPath, logindIface+"."+logindMember, false) // un autre programme : ignoré
+	_ = logind.Emit(logindPath, logindIface+".SessionNew", "1")
+	_ = logind.Emit(logindPath, logindIface+"."+logindMember, true)
+	_ = logind.Emit(logindPath, logindIface+"."+logindMember, false)
+	next := func() (bool, bool) {
+		select {
+		case v, open := <-events:
+			return v, open
+		case <-time.After(5 * time.Second):
+			t.Fatal("aucun événement")
+			return false, false
+		}
+	}
+	if v, open := next(); !v || !open {
+		t.Errorf("premier événement : %v %v, voulu l'endormissement", v, open)
+	}
+	if v, open := next(); v || !open {
+		t.Errorf("second événement : %v %v, voulu le réveil", v, open)
+	}
+	kill()
+	if _, open := next(); open {
+		t.Error("bus perdu : canal encore ouvert")
 	}
 }

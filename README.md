@@ -628,12 +628,11 @@ avant de lancer le jeu. Une sauvegarde déjà présente ici n'est jamais touché
 manager, le jeu part sur une nouvelle partie. Avec Proton, qui ne crée le prefix qu'en lançant le jeu,
 la sauvegarde est posée juste avant.
 
-**Sortie de veille** (Steam Deck) : `wsquashfs-launcher --sync wake on`, une fois (mot de passe
-administrateur : systemd n'annonce la sortie de veille qu'au système). À chaque réveil, la
-machine attend le réseau (1 minute au plus), fait la synchro avec le manager dans les deux sens,
-pour les jeux présents ici, et s'arrête : rien ne reste en marche, l'agent n'est pas nécessaire.
-Une partie jouée hors ligne et jamais envoyée part à ce moment-là. `--sync wake` montre l'état,
-`--sync wake off` retire le service. Le résultat est dans `journalctl -u wsquashfs-wake`.
+**Sortie de veille** (Steam Deck) : rien à activer de plus. L'agent en marche (en mode Jeu, lancé par
+systemd : `--agent on`) attend que le système annonce le réveil, sans rien interroger. La machine attend
+alors le réseau (1 minute au plus) et fait la synchro avec le manager dans les deux sens, pour les jeux
+présents ici. Une partie jouée hors ligne et jamais envoyée part à ce moment-là. Le résultat est dans le
+journal de l'agent (`--agent status` donne son chemin).
 
 - **Code à usage unique** : le code `wsq://…` ne sert qu'à une association, pendant
   les 10 minutes d'attente de `--pair`. Chaque machine associée a son propre jeton

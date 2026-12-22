@@ -78,7 +78,7 @@ type Env struct {
 	Playing     func() []Playing    // jeux en cours sur cette machine
 	Controllers func() []Controller // manettes physiques branchées
 	Restart     func() error        // relance l'agent sur le binaire du lanceur (après une mise à jour)
-	Online      func()              // annonce la machine au manager, une fois, quand l'agent écoute
+	Online      func()              // une fois, quand l'agent écoute : annonce la machine au manager, suit ses sorties de veille
 }
 
 // Server : l'agent de cette machine, avec son environnement : commandes --agent et --pair,

@@ -50,7 +50,11 @@ func agentEnv() agent.Env {
 		Playing:     playingGames,
 		Controllers: connectedControllers,
 		Restart:     restartAgent,
-		Online:      func() { syncer().AnnounceOnline() },
+		Online: func() {
+			s := syncer()
+			go s.WatchWake()
+			s.AnnounceOnline()
+		},
 	}
 }
 

@@ -14,7 +14,7 @@ package savesync
 //   --sync dir add <nom> <chemin> | dir forget <nom>   déclarer ou retirer un dossier
 //   --sync auto [on | off]    synchro avec le manager : envoi à la sortie d'un jeu (sync_auto.go), réception
 //                             de sa version la plus récente (agent lancé) ; état sans argument
-//   --sync wake [on | off]    synchro avec le manager à chaque sortie de veille (wake.go) ; état sans argument
+//   --sync wake               interne : synchro avec le manager, lancée par l'agent à la sortie de veille (wake.go)
 
 import (
 	"cmp"
@@ -28,7 +28,7 @@ import (
 	"wsquashfs-launcher/internal/ui"
 )
 
-const syncUsage = "wsquashfs-launcher --sync [jeu | status [jeu] | forget <machine> | dir … | auto [on | off] | wake [on | off] | wsq://…]"
+const syncUsage = "wsquashfs-launcher --sync [jeu | status [jeu] | forget <machine> | dir … | auto [on | off] | wsq://…]"
 
 // syncAutoUsage : syntaxe de --sync auto.
 const syncAutoUsage = "wsquashfs-launcher --sync auto [on | off]"
@@ -68,7 +68,10 @@ func (s *Syncer) Run(args []string) int {
 	case first == "auto":
 		return s.syncAutoCmd(cfg, args[1:])
 	case first == "wake":
-		return s.wakeCmd(cfg, args[1:])
+		if len(args) != 1 {
+			return usage(syncUsage)
+		}
+		return s.wakeRun(cfg)
 	case first == "status":
 		if len(args) > 2 {
 			return usage("wsquashfs-launcher --sync status [jeu]")

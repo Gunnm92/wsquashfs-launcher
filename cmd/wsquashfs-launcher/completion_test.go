@@ -49,7 +49,6 @@ func TestCompleteLine(t *testing.T) {
 		"wsquashfs-launcher --sync st":                "status",
 		"wsquashfs-launcher --sync status T":          "Tekken\\ 8",
 		"wsquashfs-launcher --sync forget ":           "aibox|steamdeck",
-		"wsquashfs-launcher --sync wake ":             "off|on",
 		"wsquashfs-launcher --sync dir ":              "add|forget",
 		"wsquashfs-launcher --sync dir forget ":       "hookshot",
 		"wsquashfs-launcher --save T":                 `Tekken\ 8`,

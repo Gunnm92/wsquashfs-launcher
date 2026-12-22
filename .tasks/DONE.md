@@ -1,5 +1,19 @@
 # Done
 
+## TASK-052: Synchro au réveil faite par l'agent : ni mot de passe, ni commande
+**Priority:** P1 | **Tags:** sync, tray
+**Updated:** 2026-12-22 02:55
+
+Demande du 22/12/2026 : taper une commande et un mot de passe n'est pas pratique sur le Steam Deck. L'événement de réveil est public (logind, bus système) : un service utilisateur peut l'attendre.
+
+### Plan
+
+- Fait : l'agent en marche (lancé par systemd en Big Picture) attend le signal PrepareForSleep de logind et lance `--sync wake` (interne) à chaque réveil, si la synchro auto est active. L'unité système, sudo et `--sync wake on|off` disparaissent.
+- Bus perdu : rejoint après 1 min ; pas de logind (conteneur) : une ligne au journal, rien de plus.
+- Vérifié : tests avec un vrai dbus-daemon, scénarios SteamBox, coût au repos mesuré sur aibox.
+- Reste : une vraie sortie de veille sur le Deck.
+
+---
 ## TASK-041: Premier lancement sur une machine : partir de la sauvegarde du manager
 **Priority:** P1 | **Tags:** sync, sauvegardes
 **Updated:** 2026-12-22 02:34
