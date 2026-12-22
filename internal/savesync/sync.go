@@ -469,7 +469,7 @@ type syncMove struct {
 }
 
 // checkSyncDests : users/ et chaque composant existant entre users/ et une destination doivent être
-// de vrais dossiers (ou le fichier final absent ou régulier), jamais des liens. Lecture seule.
+// de vrais dossiers, jamais des liens (un dossier à la place du fichier final : voir swapFiles). Lecture seule.
 func checkSyncDests(users string, moves []syncMove) error {
 	if st, err := os.Lstat(users); err == nil && st.Mode()&os.ModeSymlink != 0 {
 		return fmt.Errorf("%s est un lien, synchro refusée pour ce jeu", users)
@@ -585,7 +585,8 @@ func applySaveArchive(r io.Reader, users string, origProfile string) error {
 
 // replaceFromArchive : extrait l'archive dans un dossier temporaire frère de root (entry valide chaque
 // entrée et donne son chemin relatif à root), puis remplace les fichiers current() de root par ceux de
-// l'archive. Rien n'est modifié tant que toute l'archive n'est pas extraite et vérifiée.
+// l'archive. Rien n'est modifié tant que toute l'archive n'est pas extraite et vérifiée ; ensuite, un
+// échec remet les anciens fichiers en place (swapFiles).
 func replaceFromArchive(r io.Reader, root string, entry func(*tar.Header) (string, bool, error), current func() []File) error {
 	parent := filepath.Dir(root)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
@@ -595,7 +596,13 @@ func replaceFromArchive(r io.Reader, root string, entry func(*tar.Header) (strin
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(tmp) }()
+	keep := false // dossier temporaire gardé : il porte les seuls exemplaires des anciens fichiers
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
+	fresh, aside := filepath.Join(tmp, "new"), filepath.Join(tmp, "old")
 
 	zr, err := gzip.NewReader(r)
 	if err != nil {
@@ -625,7 +632,7 @@ func replaceFromArchive(r io.Reader, root string, entry func(*tar.Header) (strin
 				return fmt.Errorf("archive trop volumineuse : plus de %s décompressés", ui.SizeText(syncMaxUnpacked))
 			}
 		}
-		p := filepath.Join(tmp, filepath.FromSlash(rel))
+		p := filepath.Join(fresh, filepath.FromSlash(rel))
 		if isDir {
 			if err := os.MkdirAll(p, 0o755); err != nil {
 				return err
@@ -667,28 +674,109 @@ func replaceFromArchive(r io.Reader, root string, entry func(*tar.Header) (strin
 	if err := checkSyncDests(root, moves); err != nil {
 		return err
 	}
-	// On remplace le périmètre.
-	for _, f := range current() {
-		if err := os.Remove(filepath.Join(root, filepath.FromSlash(f.Rel))); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return err
 	}
+	restored, err := swapFiles(root, aside, current(), moves)
+	if err == nil {
+		return nil
+	}
+	if !restored {
+		keep = true
+		return fmt.Errorf("%w ; anciens fichiers non remis en place, gardés dans %s", err, tmp)
+	}
+	return fmt.Errorf("%w ; anciens fichiers remis en place", err)
+}
+
+// syncRename : os.Rename. Variable pour les tests (disque en panne).
+var syncRename = os.Rename
+
+// swapFiles : met les fichiers old de root de côté dans aside (même disque : renommages, rien n'est
+// effacé), puis pose ceux de moves. En cas d'échec, remet tout comme avant ; restored est faux si ce
+// retour n'a pas pu se faire en entier : aside garde alors ce qui manque à root.
+func swapFiles(root, aside string, old []File, moves []syncMove) (restored bool, err error) {
+	var saved []string // Rel des fichiers mis de côté
+	var placed []string
+	var emptied []string // dossiers vides retirés pour laisser la place à un fichier
+	undo := func() bool {
+		ok := true
+		for _, p := range placed {
+			if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				ok = false
+			}
+		}
+		for _, d := range emptied {
+			if os.MkdirAll(d, 0o755) != nil {
+				ok = false
+			}
+		}
+		for _, rel := range saved {
+			dst := filepath.Join(root, filepath.FromSlash(rel))
+			if os.MkdirAll(filepath.Dir(dst), 0o755) != nil ||
+				syncRename(filepath.Join(aside, filepath.FromSlash(rel)), dst) != nil {
+				ok = false
+			}
+		}
+		return ok
+	}
+	for _, f := range old {
+		to := filepath.Join(aside, filepath.FromSlash(f.Rel))
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			return undo(), err
+		}
+		err := syncRename(filepath.Join(root, filepath.FromSlash(f.Rel)), to)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return undo(), err
+		}
+		saved = append(saved, f.Rel)
+	}
 	for _, m := range moves {
 		if err := os.MkdirAll(filepath.Dir(m.dst), 0o755); err != nil {
-			return err
+			return undo(), err
 		}
-		if err := os.Rename(m.src, m.dst); err != nil {
-			return err
+		if st, err := os.Lstat(m.dst); err == nil && st.IsDir() {
+			dirs, err := removeEmptyTree(m.dst)
+			emptied = append(emptied, dirs...)
+			if err != nil {
+				return undo(), err
+			}
 		}
+		if err := syncRename(m.src, m.dst); err != nil {
+			return undo(), err
+		}
+		placed = append(placed, m.dst)
 		t := time.Unix(m.mtime, 0)
 		if err := os.Chtimes(m.dst, t, t); err != nil {
-			return err
+			return undo(), err
 		}
 	}
-	return nil
+	return true, nil
+}
+
+// removeEmptyTree : retire un dossier qui ne contient que des dossiers vides ; erreur s'il contient
+// autre chose (os.Remove ne retire jamais un dossier non vide). Retourne les dossiers retirés.
+func removeEmptyTree(dir string) (removed []string, err error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			return removed, fmt.Errorf("%s est un dossier non vide, un fichier est attendu", dir)
+		}
+		sub, err := removeEmptyTree(filepath.Join(dir, e.Name()))
+		removed = append(removed, sub...)
+		if err != nil {
+			return removed, err
+		}
+	}
+	if err := os.Remove(dir); err != nil {
+		return removed, err
+	}
+	return append(removed, dir), nil
 }
 
 // State : état de la dernière synchro avec une machine distante, pour un jeu.
