@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -142,35 +143,45 @@ var pairSecretNew = newToken
 
 // pairRevokeAll : retire toutes les machines associées (--pair reset). Retourne leurs noms.
 func pairRevokeAll() ([]string, error) {
-	cfg := loadConfig()
 	var names []string
-	for _, m := range cfg.Machines {
-		names = append(names, m.Name)
-	}
-	cfg.Machines = nil
-	return names, saveConfig(cfg)
+	_, err := updateConfig(func(cfg *Config) error {
+		for _, m := range cfg.Machines {
+			names = append(names, m.Name)
+		}
+		cfg.Machines = nil
+		return nil
+	})
+	return names, err
 }
+
+// errUnknownMachine : --pair forget d'une machine qui n'est pas associée.
+var errUnknownMachine = errors.New("machine inconnue")
 
 // cmdPairForget : --pair forget <machine> : retire les machines de ce nom (sans tenir compte de la
 // casse) ou de cet identifiant. Pas d'association : l'agent relit agent.json à chaque requête, la
 // révocation prend effet tout de suite, agent en marche ou non.
 func cmdPairForget(name string) int {
-	cfg := loadConfig()
-	var kept []Machine
 	var gone []string
-	for _, m := range cfg.Machines {
-		if strings.EqualFold(m.Name, name) || m.ID == name {
-			gone = append(gone, m.Name)
-			continue
+	cfg, err := updateConfig(func(cfg *Config) error {
+		var kept []Machine
+		for _, m := range cfg.Machines {
+			if strings.EqualFold(m.Name, name) || m.ID == name {
+				gone = append(gone, m.Name)
+				continue
+			}
+			kept = append(kept, m)
 		}
-		kept = append(kept, m)
-	}
-	if len(gone) == 0 {
+		if len(gone) == 0 {
+			return errUnknownMachine
+		}
+		cfg.Machines = kept
+		return nil
+	})
+	if errors.Is(err, errUnknownMachine) {
 		ui.Error("aucune machine associée nommée ou d'identifiant « " + name + " » (machines : " + agentMachineNames(cfg) + ")")
 		return 1
 	}
-	cfg.Machines = kept
-	if err := saveConfig(cfg); err != nil {
+	if err != nil {
 		ui.Error("configuration impossible : " + err.Error())
 		return 1
 	}

@@ -172,9 +172,7 @@ func (s *service) savesPut(w http.ResponseWriter, r *http.Request) {
 			writeDetail(w, http.StatusBadRequest, "chemin du dossier illisible")
 			return
 		}
-		s.syncCfgMu.Lock()
 		t, err = s.env.Syncer().DeclareFromPeer(game, rel)
-		s.syncCfgMu.Unlock()
 		if err != nil && !errors.Is(err, savesync.ErrAbsent) && !errors.Is(err, savesync.ErrInvalid) {
 			writeDetail(w, http.StatusBadRequest, "dossier non déclaré ici : "+err.Error())
 			return
@@ -401,14 +399,16 @@ func (s *service) savesDirPut(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "requête illisible")
 		return
 	}
-	s.syncCfgMu.Lock()
-	defer s.syncCfgMu.Unlock()
-	cfg, err := savesync.AddDir(savesync.LoadConfig(), strings.TrimSpace(req.Name), strings.TrimSpace(req.Path))
-	if err != nil {
-		writeDetail(w, http.StatusBadRequest, err.Error())
+	var invalid error
+	_, err := savesync.UpdateConfig(func(cfg savesync.Config) (savesync.Config, error) {
+		cfg, invalid = savesync.AddDir(cfg, strings.TrimSpace(req.Name), strings.TrimSpace(req.Path))
+		return cfg, invalid
+	})
+	if invalid != nil {
+		writeDetail(w, http.StatusBadRequest, invalid.Error())
 		return
 	}
-	if err := savesync.SaveConfig(cfg); err != nil {
+	if err != nil {
 		writeDetail(w, http.StatusInternalServerError, "configuration non enregistrée")
 		return
 	}
@@ -461,18 +461,17 @@ func (s *service) savesManagerPut(w http.ResponseWriter, r *http.Request) {
 		MachineID:   r.Header.Get("X-Wsq-Machine"),
 		UI:          ui,
 	}
-	s.syncCfgMu.Lock()
-	defer s.syncCfgMu.Unlock()
-	cfg := savesync.LoadConfig()
-	kept := []savesync.Peer{}
-	for _, p := range cfg.Peers {
-		if !p.Manager {
-			kept = append(kept, p)
+	cfg, err := savesync.UpdateConfig(func(cfg savesync.Config) (savesync.Config, error) {
+		kept := []savesync.Peer{}
+		for _, p := range cfg.Peers {
+			if !p.Manager {
+				kept = append(kept, p)
+			}
 		}
-	}
-	cfg.Peers = kept
-	cfg = savesync.AddPeer(cfg, peer)
-	if err := savesync.SaveConfig(cfg); err != nil {
+		cfg.Peers = kept
+		return savesync.AddPeer(cfg, peer), nil
+	})
+	if err != nil {
 		writeDetail(w, http.StatusInternalServerError, "configuration non enregistrée")
 		return
 	}
@@ -481,14 +480,18 @@ func (s *service) savesManagerPut(w http.ResponseWriter, r *http.Request) {
 
 // savesDirDelete : DELETE /v1/saves/dirs?name= : retire la déclaration (les fichiers restent).
 func (s *service) savesDirDelete(w http.ResponseWriter, r *http.Request) {
-	s.syncCfgMu.Lock()
-	defer s.syncCfgMu.Unlock()
-	cfg, found := savesync.RemoveDir(savesync.LoadConfig(), r.URL.Query().Get("name"))
-	if !found {
+	_, err := savesync.UpdateConfig(func(cfg savesync.Config) (savesync.Config, error) {
+		cfg, found := savesync.RemoveDir(cfg, r.URL.Query().Get("name"))
+		if !found {
+			return cfg, savesync.ErrAbsent
+		}
+		return cfg, nil
+	})
+	if errors.Is(err, savesync.ErrAbsent) {
 		writeDetail(w, http.StatusNotFound, "dossier inconnu")
 		return
 	}
-	if err := savesync.SaveConfig(cfg); err != nil {
+	if err != nil {
 		writeDetail(w, http.StatusInternalServerError, "configuration non enregistrée")
 		return
 	}

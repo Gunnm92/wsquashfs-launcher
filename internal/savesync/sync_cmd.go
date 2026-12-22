@@ -56,12 +56,12 @@ func (s *Syncer) Run(args []string) int {
 		if len(args) != 1 {
 			return usage(syncUsage)
 		}
-		return s.syncPair(cfg, first)
+		return s.syncPair(first)
 	case first == "forget":
 		if len(args) != 2 {
 			return usage("wsquashfs-launcher --sync forget <machine>")
 		}
-		return s.syncForget(cfg, args[1])
+		return s.syncForget(args[1])
 	case first == "dir":
 		return s.syncDirCmd(cfg, args[1:])
 	case first == "auto":
@@ -114,11 +114,15 @@ func (s *Syncer) syncDirCmd(cfg Config, args []string) int {
 		s.syncDirList(cfg)
 		return 0
 	case args[0] == "add" && len(args) == 3:
-		next, err := AddDir(cfg, args[1], args[2])
-		if err != nil {
-			return fail(err.Error())
+		var invalid error
+		next, err := UpdateConfig(func(c Config) (Config, error) {
+			c, invalid = AddDir(c, args[1], args[2])
+			return c, invalid
+		})
+		if invalid != nil {
+			return fail(invalid.Error())
 		}
-		if err := SaveConfig(next); err != nil {
+		if err != nil {
 			return fail("configuration non enregistrée : " + err.Error())
 		}
 		for _, d := range next.Dirs {
@@ -129,11 +133,17 @@ func (s *Syncer) syncDirCmd(cfg Config, args []string) int {
 		ui.Note("Le déclarer aussi sur les autres machines (même nom, leur chemin), puis --sync.")
 		return 0
 	case args[0] == "forget" && len(args) == 2:
-		next, found := RemoveDir(cfg, args[1])
-		if !found {
+		_, err := UpdateConfig(func(c Config) (Config, error) {
+			c, found := RemoveDir(c, args[1])
+			if !found {
+				return c, ErrAbsent
+			}
+			return c, nil
+		})
+		if errors.Is(err, ErrAbsent) {
 			return fail("dossier inconnu : " + args[1])
 		}
-		if err := SaveConfig(next); err != nil {
+		if err != nil {
 			return fail("configuration non enregistrée : " + err.Error())
 		}
 		ui.StatusLine(ui.OK, "Dossier retiré : "+args[1]+" (ses fichiers restent)")
@@ -178,8 +188,7 @@ func (s *Syncer) syncAutoCmd(cfg Config, args []string) int {
 		return usage(syncAutoUsage)
 	}
 	on := args[0] == "on"
-	next, err := AutoSet(cfg, on)
-	if err != nil {
+	if _, err := AutoSet(cfg, on); err != nil {
 		return fail(err.Error())
 	}
 	if cfg.Auto == on {
@@ -191,7 +200,8 @@ func (s *Syncer) syncAutoCmd(cfg Config, args []string) int {
 		s.syncAutoAgentNote(on)
 		return 0
 	}
-	if err := SaveConfig(next); err != nil {
+	next, err := UpdateConfig(func(c Config) (Config, error) { return AutoSet(c, on) })
+	if err != nil {
 		return fail("configuration non enregistrée : " + err.Error())
 	}
 	if on {
@@ -316,7 +326,7 @@ func syncPeerNames(cfg Config) string {
 
 // syncPair : associe la machine dont le code (wsq://…) est donné, ou remplace son association. Le
 // code (à usage unique) est échangé contre un jeton durable propre à cette machine, qui seul est gardé.
-func (s *Syncer) syncPair(cfg Config, code string) int {
+func (s *Syncer) syncPair(code string) int {
 	peer, err := ParsePairCode(code)
 	if err != nil {
 		return fail(err.Error())
@@ -326,6 +336,12 @@ func (s *Syncer) syncPair(cfg Config, code string) int {
 		if fp, err := s.env.CertFingerprint(); err == nil && fp == peer.Fingerprint {
 			return fail("c'est cette machine : coller le code affiché par --pair sur l'AUTRE machine")
 		}
+	}
+	// L'identifiant donné à l'autre machine est enregistré avant l'échange : c'est par lui qu'elle nous
+	// connaîtra. Le verrou n'est pas tenu pendant l'attente du réseau.
+	cfg, err := UpdateConfig(func(c Config) (Config, error) { return c, nil })
+	if err != nil {
+		return fail("configuration impossible : " + err.Error())
 	}
 	reply, err := s.NewClient(peer, cfg.ID).Pair()
 	if err != nil {
@@ -339,8 +355,7 @@ func (s *Syncer) syncPair(cfg Config, code string) int {
 	if peer.Name == "" {
 		peer.Name = peer.URL
 	}
-	cfg = AddPeer(cfg, peer)
-	if err := SaveConfig(cfg); err != nil {
+	if _, err := UpdateConfig(func(c Config) (Config, error) { return AddPeer(c, peer), nil }); err != nil {
 		return fail("configuration impossible : " + err.Error())
 	}
 	ui.StatusLine(ui.OK, peer.Name+" enregistrée")
@@ -349,13 +364,20 @@ func (s *Syncer) syncPair(cfg Config, code string) int {
 }
 
 // syncForget : retire une machine associée.
-func (s *Syncer) syncForget(cfg Config, name string) int {
-	names := syncPeerNames(cfg)
-	cfg, found := removeSyncPeer(cfg, name)
-	if !found {
+func (s *Syncer) syncForget(name string) int {
+	var names string
+	_, err := UpdateConfig(func(c Config) (Config, error) {
+		names = syncPeerNames(c)
+		c, found := removeSyncPeer(c, name)
+		if !found {
+			return c, ErrAbsent
+		}
+		return c, nil
+	})
+	if errors.Is(err, ErrAbsent) {
 		return fail("aucune machine associée nommée « " + name + " » (machines : " + names + ")")
 	}
-	if err := SaveConfig(cfg); err != nil {
+	if err != nil {
 		return fail("configuration impossible : " + err.Error())
 	}
 	ui.Title("Machines associées", "réseau local")

@@ -12,6 +12,24 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-048 — 2026-12-22
+**What:** agent.log daté, avec la raison des refus, mis de côté en `.old` au-delà de 5 Mio (icône comprise).
+**Decisions:** L'agent vide son propre journal en marche (recopie puis troncature) : une rotation au seul lancement ne servirait presque jamais.
+**Outcome:** Corrige aussi le délai des transferts, resté à 60 s à la réception quand la trace est active.
+
+---
+
+## TASK-047 — 2026-12-22
+**What:** agent.json et sync.json écrits sous verrou : l'agent, l'icône et la ligne de commande ne s'effacent plus leurs changements.
+
+---
+
+## TASK-046 — 2026-12-22
+**What:** Réception d'une sauvegarde : la partie locale est remise en place si le remplacement échoue.
+**Outcome:** Non publié ; publication (push sur main) après accord.
+
+---
+
 ## TASK-045 — 2026-12-21
 **What:** Écran noir sous gamescope : Proton-CachyOS remplacé par UMU-Proton (sinon GE-Proton) quand le jeu tourne sous gamescope.
 **Decisions:** Pas de `ENABLE_GAMESCOPE_WSI=0` (couleurs délavées en HDR) ; UMU-Proton avant GE-Proton pour garder la DualSense en XInput ; bureau et SteamBox inchangés.

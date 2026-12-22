@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"wsquashfs-launcher/internal/filetree"
 	"wsquashfs-launcher/internal/ui"
 )
 
@@ -84,12 +85,29 @@ func LoadConfig() Config {
 	return cfg
 }
 
-// SaveConfig : écriture atomique, droits 600 (dossier 700).
+// SaveConfig : remplace sync.json en entier. Pour en changer une partie : UpdateConfig.
 func SaveConfig(cfg Config) error {
+	return filetree.WithLock(syncConfigPath(), func() error { return writeConfig(cfg) })
+}
+
+// UpdateConfig : relit sync.json, le change et l'écrit sous verrou : l'agent, l'icône et la ligne de
+// commande peuvent l'écrire en même temps sans effacer le changement d'un autre. Erreur de change :
+// rien n'est écrit. Retourne ce que change a rendu.
+func UpdateConfig(change func(Config) (Config, error)) (Config, error) {
+	var cfg Config
+	err := filetree.WithLock(syncConfigPath(), func() error {
+		var err error
+		if cfg, err = change(LoadConfig()); err != nil {
+			return err
+		}
+		return writeConfig(cfg)
+	})
+	return cfg, err
+}
+
+// writeConfig : écriture atomique, droits 600, verrou tenu par l'appelant.
+func writeConfig(cfg Config) error {
 	path := syncConfigPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encodage de la configuration de synchro : %w", err)

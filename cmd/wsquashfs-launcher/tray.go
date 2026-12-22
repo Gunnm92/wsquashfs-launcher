@@ -34,6 +34,7 @@ import (
 	"fyne.io/systray"
 	"github.com/godbus/dbus/v5"
 
+	"wsquashfs-launcher/internal/filetree"
 	"wsquashfs-launcher/internal/savesync"
 	"wsquashfs-launcher/internal/setup"
 	"wsquashfs-launcher/internal/ui"
@@ -459,11 +460,9 @@ func (a *trayApp) toggleAgent() {
 
 // toggleAuto : synchro automatique avec le manager (sync.json).
 func (a *trayApp) toggleAuto() {
-	cfg := savesync.LoadConfig()
-	next, err := savesync.AutoSet(cfg, !cfg.Auto)
-	if err == nil {
-		err = savesync.SaveConfig(next)
-	}
+	next, err := savesync.UpdateConfig(func(cfg savesync.Config) (savesync.Config, error) {
+		return savesync.AutoSet(cfg, !cfg.Auto)
+	})
 	switch {
 	case err != nil:
 		notify("Synchro auto non modifiée", err.Error())
@@ -840,6 +839,7 @@ func trayStart() int {
 		ui.Error("icône impossible : " + err.Error())
 		return 1
 	}
+	_ = filetree.RotateLog(logPath, filetree.LogMax) // sans gravité : le journal continue
 	logf, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		ui.Error("icône impossible : " + err.Error())

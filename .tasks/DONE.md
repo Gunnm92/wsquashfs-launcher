@@ -1,5 +1,38 @@
 # Done
 
+## TASK-048: Journal de l'agent : date, raison des refus, taille bornée
+**Priority:** P3 | **Tags:** agent
+**Updated:** 2026-12-22 00:50
+
+Audit du 22/12/2026. agent.log n'a ni date ni raison : 2 920 refus 409 sur GET /v1/saves/tar inexpliqués. Il n'est jamais tronqué.
+
+### Plan
+
+Fait : ligne datée avec la raison d'un refus, sans jeton ni paramètres, caractères de contrôle neutralisés. Au-delà de 5 Mio, journal recopié en `.old` puis vidé par l'agent lui-même (il tourne des semaines), et au lancement pour l'icône. Trouvé en route : `statusRecorder` sans `Unwrap`, donc avec la trace active les 10 min accordées aux transferts n'étaient pas posées (60 s à la réception) ; corrigé et testé.
+
+---
+## TASK-047: agent.json et sync.json : écritures simultanées sans perte (association, dossiers, synchro auto)
+**Priority:** P3 | **Tags:** agent, sync
+**Updated:** 2026-12-22 00:50
+
+Audit du 22/12/2026. Chaque écriture relit le fichier, le change et le réécrit, sans verrou commun entre les routes de l'agent, la ligne de commande et l'icône : la dernière écriture efface l'autre (une association peut disparaître).
+
+### Plan
+
+Fait : `filetree.WithLock` (flock sur `<fichier>.lock`), `updateConfig` (agent.json) et `savesync.UpdateConfig` (sync.json) relisent, changent et écrivent sous verrou ; toutes les écritures partielles y passent (agent, ligne de commande, icône). Pas d'attente réseau sous verrou : `--sync wsq://…` enregistre l'identifiant, échange, puis ajoute la machine. Tests d'écritures simultanées, en échec sans verrou exclusif.
+
+---
+## TASK-046: Réception d'une sauvegarde : ne jamais perdre la partie locale si le remplacement échoue
+**Priority:** P1 | **Tags:** sync, sauvegardes
+**Updated:** 2026-12-22 00:50
+
+Audit du 22/12/2026. `replaceFromArchive` (internal/savesync/sync.go) supprime les fichiers locaux du périmètre avant de mettre en place ceux de l'archive, sans retour arrière. Reproduit : dossier vide `slot/` ici, fichier `slot` dans l'archive : le renommage échoue, la partie locale a disparu, et l'agent répond « archive refusée ».
+
+### Plan
+
+Fait : `replaceFromArchive` met les anciens fichiers de côté (rename) puis place les nouveaux ; toute erreur remet les anciens. Retour arrière impossible : dossier `.wsq-sync-*` gardé et nommé dans l'erreur. Un dossier vide à la place d'un fichier reçu est retiré. Vaut aussi pour les dossiers déclarés et Switch. 3 tests (`sync_replace_test.go`), en échec sans le correctif.
+
+---
 ## TASK-045: Écran noir sous gamescope (Big Picture) avec Proton-CachyOS par umu
 **Priority:** P1 | **Tags:** bug, steamdeck, proton
 **Updated:** 2026-12-21 00:43

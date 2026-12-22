@@ -20,23 +20,26 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"wsquashfs-launcher/internal/filetree"
 	"wsquashfs-launcher/internal/savesync"
 )
 
 const doctorTTL = 5 * time.Minute
 
 type service struct {
-	env       Env
-	cfg       Config
-	logOn     bool
-	trial     sync.Mutex // un essai à la fois
-	updating  sync.Mutex // une mise à jour du lanceur à la fois (POST /v1/update)
-	docMu     sync.Mutex
-	configMu  sync.Mutex // PUT /v1/config/* : lecture de la sha puis écriture, une à la fois
-	docOut    []byte
-	docAt     time.Time
-	pairMu    sync.Mutex // POST /v1/pair : un code consommé à la fois
-	syncCfgMu sync.Mutex // sync.json : déclarations de dossiers et du manager (PUT/DELETE /v1/saves/dirs, PUT /v1/saves/manager)
+	env      Env
+	cfg      Config
+	logOn    bool
+	trial    sync.Mutex // un essai à la fois
+	logMu    sync.Mutex // une ligne de journal à la fois
+	updating sync.Mutex // une mise à jour du lanceur à la fois (POST /v1/update)
+	docMu    sync.Mutex
+	configMu sync.Mutex // PUT /v1/config/* : lecture de la sha puis écriture, une à la fois
+	docOut   []byte
+	docAt    time.Time
+	pairMu   sync.Mutex // POST /v1/pair : un code consommé à la fois
 	// Installation des images (games.go) : dossier détecté (gamesDetected ; gamesDetecting : fermé à la
 	// fin de la recherche en cours, nil sans recherche), envois en cours par nom.
 	gamesMu           sync.Mutex
@@ -153,20 +156,56 @@ func machineForToken(machines []Machine, authorization string) (Machine, bool) {
 	return found, match
 }
 
-// logged : trace (méthode, chemin, code, durée) ; jamais le jeton ni la requête.
+// logged : trace (date, méthode, chemin, code, durée, raison d'un refus) ; jamais le jeton ni les
+// paramètres. Le journal trop gros est mis de côté (rotateOwnLog) : l'agent tourne des semaines.
 func (s *service) logged(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, code: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		fmt.Fprintf(os.Stderr, "%s %s %d %dms\n", r.Method, r.URL.Path, rec.code, time.Since(start).Milliseconds())
+		line := fmt.Sprintf("%s %s %s %d %dms", start.Format(time.DateTime), r.Method, r.URL.Path, rec.code,
+			time.Since(start).Milliseconds())
+		if rec.detail != "" {
+			line += " : " + rec.detail
+		}
+		s.logMu.Lock()
+		defer s.logMu.Unlock()
+		fmt.Fprintln(os.Stderr, oneLine(line))
+		rotateOwnLog(filetree.LogMax)
 	})
+}
+
+// oneLine : caractères de contrôle remplacés : un chemin ou un nom reçu n'ajoute pas de ligne au journal.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// rotateOwnLog : met de côté agent.log au-delà de limit, seulement si cet agent y écrit (pas
+// « --agent run log » dans un terminal). Un échec ne gêne pas l'agent : réessayé à la requête suivante.
+func rotateOwnLog(limit int64) {
+	out, err := os.Stderr.Stat()
+	if err != nil || out.Size() <= limit {
+		return
+	}
+	if st, err := os.Stat(agentLogPath()); err == nil && os.SameFile(out, st) {
+		_ = filetree.RotateLog(agentLogPath(), limit)
+	}
 }
 
 type statusRecorder struct {
 	http.ResponseWriter
-	code int
+	code   int
+	detail string // raison d'un refus (writeDetail)
 }
+
+// Unwrap : http.ResponseController atteint la connexion ; sans lui, les délais des longs transferts
+// (sauvegardes, images) ne seraient pas posés quand la trace est active.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func (r *statusRecorder) WriteHeader(code int) {
 	r.code = code
@@ -180,6 +219,9 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 func writeDetail(w http.ResponseWriter, code int, detail string) {
+	if rec, ok := w.(*statusRecorder); ok {
+		rec.detail = detail
+	}
 	writeJSON(w, code, map[string]string{"detail": detail})
 }
 

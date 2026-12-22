@@ -169,11 +169,9 @@ func (s *Syncer) DeclareFromPeer(name, rel string) (Target, error) {
 	if err := checkDeclaredRel(rel); err != nil {
 		return Target{}, err
 	}
-	cfg, err := AddDir(LoadConfig(), strings.TrimPrefix(name, syncDirPrefix), rel)
-	if err != nil {
-		return Target{}, err
-	}
-	if err := SaveConfig(cfg); err != nil {
+	if _, err := UpdateConfig(func(cfg Config) (Config, error) {
+		return AddDir(cfg, strings.TrimPrefix(name, syncDirPrefix), rel)
+	}); err != nil {
 		return Target{}, err
 	}
 	return s.TargetOf(name)

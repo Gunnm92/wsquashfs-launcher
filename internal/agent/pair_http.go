@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -84,22 +85,28 @@ func (s *service) pairRoute(w http.ResponseWriter, r *http.Request) {
 		name = addr
 	}
 	now := time.Now()
-	cfg := loadConfig()
-	previous := cfg.Machines
-	cfg.Machines = upsertMachine(previous, Machine{
-		ID:          machine,
-		Name:        name,
-		TokenSHA256: hex.EncodeToString(tokSum[:]),
-		Paired:      now,
+	var previous []Machine // association remplacée, s'il y en avait une
+	_, err = updateConfig(func(cfg *Config) error {
+		previous = slices.DeleteFunc(slices.Clone(cfg.Machines), func(m Machine) bool { return m.ID != machine })
+		cfg.Machines = upsertMachine(cfg.Machines, Machine{
+			ID:          machine,
+			Name:        name,
+			TokenSHA256: hex.EncodeToString(tokSum[:]),
+			Paired:      now,
+		})
+		return nil
 	})
-	if err := saveConfig(cfg); err != nil {
+	if err != nil {
 		writeDetail(w, http.StatusInternalServerError, "association non enregistrée : "+err.Error())
 		return
 	}
 	if err := writeJSONAtomic600(lastPairPath(), lastPair{At: now, Addr: addr, ID: machine, Name: name}); err != nil {
 		// Sans cette trace, --pair ne verrait pas l'association : elle est annulée.
-		cfg.Machines = previous
-		_ = saveConfig(cfg)
+		_, _ = updateConfig(func(cfg *Config) error {
+			cfg.Machines = slices.DeleteFunc(cfg.Machines, func(m Machine) bool { return m.ID == machine })
+			cfg.Machines = append(cfg.Machines, previous...)
+			return nil
+		})
 		writeDetail(w, http.StatusInternalServerError, "association non enregistrée : "+err.Error())
 		return
 	}

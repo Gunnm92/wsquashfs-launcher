@@ -392,17 +392,15 @@ func (s *service) gamesSetDir(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "requête illisible")
 		return
 	}
-	cfg := loadConfig()
 	manual := ""
 	if req.Dir != "" {
-		if _, code, msg := gamesDirCheck(req.Dir, cfg.Roms); code != 0 {
+		if _, code, msg := gamesDirCheck(req.Dir, loadConfig().Roms); code != 0 {
 			writeDetail(w, code, msg)
 			return
 		}
 		manual = filepath.Clean(req.Dir)
 	}
-	cfg.GamesDir = manual
-	if err := saveConfig(cfg); err != nil {
+	if _, err := updateConfig(func(cfg *Config) error { cfg.GamesDir = manual; return nil }); err != nil {
 		writeDetail(w, http.StatusInternalServerError, "configuration non enregistrée")
 		return
 	}

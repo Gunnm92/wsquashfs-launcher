@@ -47,7 +47,8 @@ est retiré. Un code expiré, déjà utilisé ou faux : 401 (« relancer --pair 
   `--agent stop` l'arrête (le port est fermé), `--agent status` dit s'il tourne
   (pid, port, journal). L'arrêt (`--agent stop`, SIGTERM, Ctrl-C) est propre :
   le port se ferme tout de suite, les requêtes en cours ont 3 s pour finir,
-  puis elles sont coupées (un envoi de sauvegardes coupé ne remplace rien). Le journal est `~/.local/state/wsquashfs/agent.log`.
+  puis elles sont coupées (un envoi de sauvegardes coupé ne remplace rien). Le journal est `~/.local/state/wsquashfs/agent.log`
+  (une ligne datée par requête, avec la raison d'un refus ; au-delà de 5 Mio il passe dans `agent.log.old`).
 - **Rien ne le démarre tout seul sans l'avoir demandé** : aucun port ouvert en
   dehors de `--pair` (le temps de l'association), d'un `--agent` lancé à la main
   ou par l'icône (`--tray`, à l'ouverture d'une session de bureau), et du service

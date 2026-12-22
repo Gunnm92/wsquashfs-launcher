@@ -50,6 +50,7 @@ import (
 	"strings"
 	"time"
 
+	"wsquashfs-launcher/internal/filetree"
 	"wsquashfs-launcher/internal/savesync"
 	"wsquashfs-launcher/internal/ui"
 )
@@ -198,7 +199,7 @@ func agentDir() string {
 
 func loadConfig() Config {
 	var cfg Config
-	if data, err := os.ReadFile(filepath.Join(agentDir(), "agent.json")); err == nil {
+	if data, err := os.ReadFile(agentConfigPath()); err == nil {
 		_ = json.Unmarshal(data, &cfg)
 	}
 	if cfg.Port == 0 {
@@ -210,11 +211,30 @@ func loadConfig() Config {
 	return cfg
 }
 
-// saveConfig : écriture atomique, droits 600.
+func agentConfigPath() string { return filepath.Join(agentDir(), "agent.json") }
+
+// saveConfig : remplace agent.json en entier. Pour en changer une partie : updateConfig.
 func saveConfig(cfg Config) error {
-	if err := os.MkdirAll(agentDir(), 0o700); err != nil {
-		return err
-	}
+	return filetree.WithLock(agentConfigPath(), func() error { return writeConfig(cfg) })
+}
+
+// updateConfig : relit agent.json, le change et l'écrit sous verrou : l'agent, l'icône et la ligne de
+// commande peuvent l'écrire en même temps sans effacer le changement d'un autre. Erreur de change :
+// rien n'est écrit. Retourne la configuration obtenue (celle lue, en cas d'erreur de change).
+func updateConfig(change func(*Config) error) (Config, error) {
+	var cfg Config
+	err := filetree.WithLock(agentConfigPath(), func() error {
+		cfg = loadConfig()
+		if err := change(&cfg); err != nil {
+			return err
+		}
+		return writeConfig(cfg)
+	})
+	return cfg, err
+}
+
+// writeConfig : écriture atomique, droits 600, verrou tenu par l'appelant.
+func writeConfig(cfg Config) error {
 	if cfg.Machines == nil {
 		cfg.Machines = []Machine{}
 	}
@@ -222,11 +242,11 @@ func saveConfig(cfg Config) error {
 	if err != nil {
 		return fmt.Errorf("encodage de agent.json : %w", err)
 	}
-	tmp := filepath.Join(agentDir(), "agent.json.tmp")
+	tmp := agentConfigPath() + ".tmp"
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(agentDir(), "agent.json"))
+	return os.Rename(tmp, agentConfigPath())
 }
 
 // newToken : 32 octets aléatoires, base64url.
@@ -318,22 +338,24 @@ func certFingerprint() (string, error) {
 // agentInit : configuration et certificat (créés une fois ; roms et port de --pair remplacent les
 // valeurs existantes). Les machines associées sont conservées.
 func agentInit(roms []string, port int) (Config, error) {
-	cfg := loadConfig()
-	if port != 0 {
-		cfg.Port = port
-	}
-	if len(roms) > 0 {
-		cfg.Roms = nil
-		for _, r := range roms {
-			if abs, err := filepath.Abs(r); err == nil {
-				cfg.Roms = append(cfg.Roms, abs)
+	cfg, err := updateConfig(func(cfg *Config) error {
+		if port != 0 {
+			cfg.Port = port
+		}
+		if len(roms) > 0 {
+			cfg.Roms = nil
+			for _, r := range roms {
+				if abs, err := filepath.Abs(r); err == nil {
+					cfg.Roms = append(cfg.Roms, abs)
+				}
 			}
 		}
-	}
-	if len(cfg.Roms) == 0 {
-		cfg.Roms = []string{agentDefaultRoms()}
-	}
-	if err := saveConfig(cfg); err != nil {
+		if len(cfg.Roms) == 0 {
+			cfg.Roms = []string{agentDefaultRoms()}
+		}
+		return nil
+	})
+	if err != nil {
 		return cfg, err
 	}
 	return cfg, ensureAgentCert()
