@@ -575,8 +575,8 @@ valeur par défaut. Les images sans illustration gardent l'icône du type de fic
 #### Synchroniser entre machines
 
 Les sauvegardes d'un jeu peuvent passer d'une machine à l'autre (SteamBox,
-AIBox, Steam Deck) par une commande lancée à la main. Rien ne se fait au
-lancement d'un jeu, et il n'y a pas de serveur central.
+AIBox, Steam Deck) par une commande lancée à la main, sans serveur central. Avec
+[wsquashfs-manager](#synchro-automatique-avec-le-manager), elles suivent aussi toutes seules.
 
 ```bash
 # Une fois. Sur la machine B : affiche le code wsq://… et attend l'association
@@ -604,19 +604,36 @@ wsquashfs-launcher --sync dir forget hookshot   # retire la déclaration (fichie
 wsquashfs-launcher --sync "dossier:hookshot"    # ce dossier seulement
 ```
 
-**Synchro automatique avec le manager** : quand wsquashfs-manager est joignable, il
+##### Synchro automatique avec le manager
+
+Quand wsquashfs-manager est joignable, il
 déclare lui-même la machine (port 8790, HTTPS, certificat épinglé). `wsquashfs-launcher
 --sync auto on` fait alors partir la partie vers le manager à la sortie de chaque jeu,
 si elle a changé depuis le dernier envoi. Le manager peut aussi pousser la version la
 plus récente vers une machine en retard dont la synchro auto est activée, seulement si elle
 n'a pas de partie non envoyée (sinon le conflit se règle dans le manager). Pour recevoir,
-l'agent doit être lancé (`--agent`). Un jeu en cours refuse la réception, qui sera retentée. Sans
+l'agent doit être lancé (`--agent`). Un jeu en cours refuse la réception, qui sera retentée à la fin
+de la partie. Le manager n'interroge jamais les machines à intervalle régulier : il réagit quand l'une
+démarre son agent, sort de veille, finit une partie ou envoie une sauvegarde. Sans
 manager (éteint, hors réseau) le jeu se termine normalement avec une ligne d'information.
 `--sync auto` montre l'état, `--sync auto off` le désactive ; le réglage est gardé dans
 `sync.json`, un script de démarrage peut donc le répéter sans risque. L'envoi n'a pas
 besoin de l'agent (c'est le lanceur qui appelle le manager) ; sans agent, le manager ne
 voit simplement pas la machine (pastille « auto », envois vers elle), ce que
 `--sync auto` signale.
+
+**Premier lancement d'un jeu sur une machine** (synchro automatique activée) : quand son prefix
+vient d'être créé, le lanceur demande au manager s'il a une sauvegarde de ce jeu et la récupère
+avant de lancer le jeu. Une sauvegarde déjà présente ici n'est jamais touchée. Sans réponse du
+manager, le jeu part sur une nouvelle partie. Avec Proton, qui ne crée le prefix qu'en lançant le jeu,
+la sauvegarde est posée juste avant.
+
+**Sortie de veille** (Steam Deck) : `wsquashfs-launcher --sync wake on`, une fois (mot de passe
+administrateur : systemd n'annonce la sortie de veille qu'au système). À chaque réveil, la
+machine attend le réseau (1 minute au plus), fait la synchro avec le manager dans les deux sens,
+pour les jeux présents ici, et s'arrête : rien ne reste en marche, l'agent n'est pas nécessaire.
+Une partie jouée hors ligne et jamais envoyée part à ce moment-là. `--sync wake` montre l'état,
+`--sync wake off` retire le service. Le résultat est dans `journalctl -u wsquashfs-wake`.
 
 - **Code à usage unique** : le code `wsq://…` ne sert qu'à une association, pendant
   les 10 minutes d'attente de `--pair`. Chaque machine associée a son propre jeton

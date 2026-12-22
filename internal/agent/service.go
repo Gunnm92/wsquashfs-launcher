@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
+	"wsquashfs-launcher/internal/systemd"
 	"wsquashfs-launcher/internal/ui"
 )
 
@@ -25,16 +25,6 @@ func agentServiceUnit() string {
 	return filepath.Join(configHome(), "systemd", "user", agentServiceName)
 }
 
-// systemdExec : chemin du lanceur pour ExecStart : entre guillemets s'il contient des blancs ou un
-// guillemet (\ et " échappés), % et $ doublés (spécificateurs et variables de systemd).
-func systemdExec(exe string) string {
-	exe = strings.NewReplacer("%", "%%", "$", "$$").Replace(exe)
-	if !strings.ContainsAny(exe, " \t\"\\'") {
-		return exe
-	}
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(exe) + `"`
-}
-
 // agentServiceText : contenu de l'unité. L'agent déjà en marche (lancé par l'icône) : --agent run
 // sort en code 0, sans relance ; arrêté par --agent stop (SIGTERM, code 0) : pas de relance non plus.
 func agentServiceText(exe string) string {
@@ -44,7 +34,7 @@ func agentServiceText(exe string) string {
 		"After=network-online.target\n" +
 		"\n[Service]\n" +
 		"Type=simple\n" +
-		"ExecStart=" + systemdExec(exe) + " --agent run log\n" +
+		"ExecStart=" + systemd.Exec(exe) + " --agent run log\n" +
 		"Restart=on-failure\n" +
 		"RestartSec=30\n" +
 		"StandardOutput=append:" + log + "\n" +

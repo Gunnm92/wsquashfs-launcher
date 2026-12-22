@@ -282,7 +282,7 @@ Empreinte de contenu : l'envoi au manager porte aussi l'en-tête `X-Wsq-Content`
 
 Règle du conflit (comme Unison et le manager) : si un seul côté a changé depuis la dernière synchro, il gagne, sauf si sa partie est nettement plus légère que l'autre (moins de 90 % de son poids) : conflit, la plus lourde n'est jamais remplacée par la plus légère ; sans état connu des deux côtés (première synchro), règle de la taille de la partie : la copie qui contient une partie gagne sur une copie sans partie, sinon la plus lourde, à moins de 10 % d'écart la plus récente, à date égale c'est un conflit ; taille inconnue (agent < 21) : conflit, jamais la date seule (la remplacée est archivée dans le dossier backups). Taille, date et contenu de la partie ne comptent ni journaux ni caches (`contract/cases/save-noise.yaml`) ; la liste les donne dans `game_size`, `game_newest`, `game_content` (agent 21). Une copie sans partie face à une copie qui en a ne la remplace jamais (conflit). Si les deux ont changé, `--sync` ne tranche pas : rien n'est écrasé, la ligne du jeu indique « conflit : à départager » et la copie locale est envoyée au manager déclaré, qui la range comme version de conflit ; l'utilisateur départage dans le manager.
 
-Poussée du manager (synchro automatique active sur la machine) : le manager envoie aussi sa version la plus récente aux machines en retard, par `PUT /v1/saves/tar` puis `POST /v1/saves/state`, sous son identifiant (`X-Wsq-Machine`). Elle n'est envoyée que si la machine n'a pas de partie non envoyée ; sinon le conflit se règle dans le manager. L'agent doit tourner (`--agent`) pour recevoir. Un jeu en cours répond 409 et la poussée est retentée. Une fois reçue, la version n'est pas renvoyée au manager à la sortie du jeu.
+Poussée du manager (synchro automatique active sur la machine) : le manager envoie aussi sa version la plus récente aux machines en retard, par `PUT /v1/saves/tar` puis `POST /v1/saves/state`, sous son identifiant (`X-Wsq-Machine`). Elle n'est envoyée que si la machine n'a pas de partie non envoyée ; sinon le conflit se règle dans le manager. L'agent doit tourner (`--agent`) pour recevoir. Un jeu en cours répond 409 et la poussée est retentée à la fin de la partie. Une fois reçue, la version n'est pas renvoyée au manager à la sortie du jeu.
 
 Un jeu verrouillé (lancé, monté, en maintenance) répond 409 `jeu en cours`. Le jeu n'est verrouillé que le temps de lire ou de remplacer ses fichiers, pas pendant le transfert (10 min au plus) : une machine mise en veille au milieu n'empêche pas de le lancer. Lancé pendant une réception, il répond 409 et rien n'est remplacé.
 
@@ -293,8 +293,10 @@ Une machine qui a un manager déclaré (`PUT /v1/saves/manager`) lui signale ses
 certificat épinglé que la synchro automatique) :
 
 - `{event: "start", game, at, controllers}` au lancement, sans retarder le jeu ;
-- `{event: "exit", game, at, started, code}` à la sortie, après la synchro automatique, attendu 5 s au plus.
+- `{event: "exit", game, at, started, code}` à la sortie, après la synchro automatique, attendu 5 s au plus ;
+- `{event: "online", at}` (version 23, sans jeu) quand l'agent commence à écouter, et à la sortie de
+  veille (`--sync wake`) s'il tourne : le manager envoie alors ce qui attendait cette machine.
 
-Deux petites requêtes par partie, rien d'autre : pas d'interrogation périodique. Manager éteint,
+Rien d'autre : pas d'interrogation périodique, ni d'un côté ni de l'autre. Manager éteint,
 injoignable ou trop ancien (404) : rien n'est affiché, le jeu n'est pas touché. Seul le lancement
 normal est signalé (pas `--exec`, `--prepare`, `--mount`).

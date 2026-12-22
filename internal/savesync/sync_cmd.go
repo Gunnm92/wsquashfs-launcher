@@ -14,6 +14,7 @@ package savesync
 //   --sync dir add <nom> <chemin> | dir forget <nom>   déclarer ou retirer un dossier
 //   --sync auto [on | off]    synchro avec le manager : envoi à la sortie d'un jeu (sync_auto.go), réception
 //                             de sa version la plus récente (agent lancé) ; état sans argument
+//   --sync wake [on | off]    synchro avec le manager à chaque sortie de veille (wake.go) ; état sans argument
 
 import (
 	"cmp"
@@ -27,7 +28,7 @@ import (
 	"wsquashfs-launcher/internal/ui"
 )
 
-const syncUsage = "wsquashfs-launcher --sync [jeu | status [jeu] | forget <machine> | dir … | auto [on | off] | wsq://…]"
+const syncUsage = "wsquashfs-launcher --sync [jeu | status [jeu] | forget <machine> | dir … | auto [on | off] | wake [on | off] | wsq://…]"
 
 // syncAutoUsage : syntaxe de --sync auto.
 const syncAutoUsage = "wsquashfs-launcher --sync auto [on | off]"
@@ -49,7 +50,7 @@ func usage(syntax string) int {
 func (s *Syncer) Run(args []string) int {
 	cfg := LoadConfig()
 	if len(args) == 0 {
-		return s.syncRun(cfg, "", false)
+		return s.syncRun(cfg, "", syncOptions{})
 	}
 	switch first := args[0]; {
 	case strings.HasPrefix(first, "wsq://"):
@@ -66,6 +67,8 @@ func (s *Syncer) Run(args []string) int {
 		return s.syncDirCmd(cfg, args[1:])
 	case first == "auto":
 		return s.syncAutoCmd(cfg, args[1:])
+	case first == "wake":
+		return s.wakeCmd(cfg, args[1:])
 	case first == "status":
 		if len(args) > 2 {
 			return usage("wsquashfs-launcher --sync status [jeu]")
@@ -77,7 +80,7 @@ func (s *Syncer) Run(args []string) int {
 				return 1
 			}
 		}
-		return s.syncRun(cfg, game, true)
+		return s.syncRun(cfg, game, syncOptions{dryRun: true})
 	}
 	if len(args) != 1 {
 		return usage(syncUsage)
@@ -86,7 +89,7 @@ func (s *Syncer) Run(args []string) int {
 	if !ok {
 		return 1
 	}
-	return s.syncRun(cfg, game, false)
+	return s.syncRun(cfg, game, syncOptions{})
 }
 
 // syncGameArg : nom de synchro d'un argument : dossier:<nom> ou switch:<TitleID> tel quel, sinon
@@ -428,14 +431,23 @@ func syncStateGames(stateRoot, peerID string) []string {
 	return out
 }
 
+// syncOptions : variantes de syncRun.
+type syncOptions struct {
+	dryRun  bool // rien n'est verrouillé ni écrit, le sens de chaque jeu est seulement annoncé
+	sendNew bool // sans jeu nommé : envoie aussi une partie que l'autre machine n'a jamais eue
+}
+
 // syncRun : synchronise un jeu (game) ou tous les jeux (game vide) avec chaque machine associée.
-// dryRun : rien n'est verrouillé ni écrit, le sens de chaque jeu est seulement annoncé.
-func (s *Syncer) syncRun(cfg Config, game string, dryRun bool) int {
+func (s *Syncer) syncRun(cfg Config, game string, opts syncOptions) int {
+	dryRun := opts.dryRun
 	if len(cfg.Peers) == 0 {
 		syncNoPeers()
 		return 0
 	}
 	sub := "réseau local"
+	if opts.sendNew {
+		sub = "avec le manager"
+	}
 	if dryRun {
 		sub = "simulation : rien n'est modifié"
 	}
@@ -516,7 +528,9 @@ func (s *Syncer) syncRun(cfg Config, game string, dryRun bool) int {
 			t, terr := s.TargetOf(name)
 			if game == "" {
 				here := terr == nil && t.Fingerprint(t.Files()) != ""
-				if here != (byName[name].Fingerprint != "") {
+				// Déjà échangée puis absente là-bas : supprimée ou archivée sur le manager, à respecter.
+				neverSent := opts.sendNew && here && LoadState(stateRoot, peerID, name).Fingerprint == ""
+				if here != (byName[name].Fingerprint != "") && !neverSent {
 					oneSide++
 					continue
 				}

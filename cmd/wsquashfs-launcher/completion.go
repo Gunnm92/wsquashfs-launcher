@@ -184,12 +184,12 @@ func completeWords(args []string, cur string) []string {
 	return nil
 }
 
-// completeSync : --sync [jeu | status [jeu] | forget <machine> | dir [add <nom> <chemin> | forget <nom>] | auto [on | off]].
+// completeSync : --sync [jeu | status [jeu] | forget <machine> | dir [add <nom> <chemin> | forget <nom>] | auto [on | off] | wake [on | off]].
 func completeSync(rest []string) []string {
 	switch {
 	case len(rest) == 0:
-		return append([]string{"auto", "dir", "forget", "status"}, syncer().Names()...)
-	case len(rest) == 1 && rest[0] == "auto":
+		return append([]string{"auto", "dir", "forget", "status", "wake"}, syncer().Names()...)
+	case len(rest) == 1 && (rest[0] == "auto" || rest[0] == "wake"):
 		return []string{"off", "on"}
 	case len(rest) == 1 && rest[0] == "status":
 		return syncer().Names()

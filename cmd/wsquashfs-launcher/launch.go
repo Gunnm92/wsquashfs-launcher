@@ -709,6 +709,8 @@ func launchGame() {
 			setGamePaths()
 		}
 		launch.lockedGame = launch.saveKey
+		launch.newPrefix = os.Getenv("WSQUASHFS_NS_NEW") == "1"
+		os.Unsetenv("WSQUASHFS_NS_NEW")
 		useKernelOverlay()
 	} else {
 		printLauncherHeader()
@@ -719,6 +721,7 @@ func launchGame() {
 		if err := restoreUsersAside(filepath.Join(conf.savesDir, launch.saveKey)); err != nil {
 			ui.Warn("sauvegardes mises de côté non remises en place : " + err.Error())
 		}
+		launch.newPrefix = !isDirPath(syncer().UsersDir(launch.saveKey)) // avant tout montage
 		if launch.dirMode {
 			useInstalledDir()
 		} else {
@@ -734,6 +737,7 @@ func launchGame() {
 	selectRunner()
 	configureWine()
 	preparePrefix()
+	receiveFirstSave()
 	if launch.action == "prepare" {
 		applySavedir(launch.savedirKey, launch.savefilesKey)
 		ui.Verdict(true, "Prefix préparé : "+launch.gameName+" (jeu non lancé)")

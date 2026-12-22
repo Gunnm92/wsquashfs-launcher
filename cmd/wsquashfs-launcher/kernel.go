@@ -227,6 +227,7 @@ func stageInNamespace() (int, string, bool) {
 		"WSQUASHFS_NS_DIR="+launch.nsDir,
 		"WSQUASHFS_NS_LOCK_FD=3",
 		"WSQUASHFS_NS_KEY="+launch.saveKey,
+		"WSQUASHFS_NS_NEW="+map[bool]string{true: "1"}[launch.newPrefix],
 	)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout

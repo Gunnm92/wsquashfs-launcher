@@ -52,6 +52,7 @@ type launchState struct {
 	dirMode         bool   // jeu installé, lancé sur place
 	folderOverlay   bool   // dossier .pc essayé en overlay (lecture seule, comme son image)
 	gameName        string
+	newPrefix       bool   // premier lancement ici : aucun prefix de ce jeu avant celui-ci (receiveFirstSave)
 	saveKey         string // clé du contexte du jeu (nom technique) : saves/<clé>, .work, .images, cacheDir/mnt|wine/<clé>
 	autorunOverride string // <jeu>.wsquashfs.autorun s'il existe
 	mountMode       string // overlay | copy | dir

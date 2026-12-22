@@ -909,6 +909,25 @@ note "A après conflit (B doit gagner) : y.sav = $(wc -c < "$ROOT/syncA/saves/sy
 note "archives sur A après conflit : $(names_in "$ROOT/syncA/backups" | normalize | paste -sd ' ')"
 note "B après conflit : y.sav = $(wc -c < "$ROOT/syncB/saves/syncgame/pfx/drive_c/users/steamuser/Documents/y.sav") octets, x.sav = $(cat "$ROOT/syncB/saves/syncgame/pfx/drive_c/users/steamuser/Documents/x.sav")"
 note "archives sur B : $(names_in "$ROOT/syncB/backups" | normalize | paste -sd ' ')"
+
+# Premier lancement sur une machine neuve (C), B tenant lieu de manager (même protocole) : la partie
+# de B est là avant le jeu. Au lancement suivant, rien n'est redemandé.
+first_step() { # first_step <titre> <dossier de sauvegardes de C> <variables…>
+    local title="$1" saves="$2"
+    shift 2
+    step "$title" env XDG_CONFIG_HOME="$ROOT/syncC/config" WSQUASHFS_SAVES_DIR="$ROOT/syncC/$saves" "$@" \
+        "$L" "$ROMS/Solo Game.wsquashfs"
+    note "partie de C : $(cd "$ROOT/syncC/$saves" && find . -name solo.sav -print -exec cat {} + | paste -sd ' ')"
+}
+SOLO_KEY=sologame
+mkdir -p "$ROOT/syncC" "$ROOT/syncB/saves/$SOLO_KEY/pfx/drive_c/users/steamuser/Documents"
+cp -r "$ROOT/syncA/config" "$ROOT/syncC/config"
+sed -i -E 's/^( *)"url":/\1"manager": true,\n&/; 0,/\{/s//{\n  "auto": true,/' "$ROOT/syncC/config/wsquashfs/sync.json"
+echo partie-de-B > "$ROOT/syncB/saves/$SOLO_KEY/pfx/drive_c/users/steamuser/Documents/solo.sav"
+first_step first-launch-wine  saves  WSQUASHFS_UMU=0
+first_step first-launch-again saves  WSQUASHFS_UMU=0
+first_step first-launch-umu   saves-umu
+
 sync_step sync-forget  A --sync forget "$SYNC_NAME"
 sync_step sync-none    A --sync
 
@@ -985,6 +1004,13 @@ if [[ -z "$KERNEL_SKIP" ]]; then
     printf '#!/bin/bash\n[[ "$1" == --help ]] && exec %s --help\necho "unshare: unshare failed: Operation not permitted" >&2\nexit 1\n' \
         "$(command -v unshare)" > "$ROOT/nons/unshare"
     chmod +x "$ROOT/nons/unshare"
+    # Premier lancement dans le namespace : la partie de B arrive avant le jeu.
+    sync_raw B --agent > /dev/null 2>&1
+    SYNC_AGENT_B=1
+    first_step kernel-first-launch saves-kernel WSQUASHFS_OVERLAY=kernel WSQUASHFS_UMU=0
+    sync_raw B --agent stop > /dev/null 2>&1
+    unset SYNC_AGENT_B
+
     step kernel-refused env WSQUASHFS_OVERLAY=auto WSQUASHFS_UMU=0 PATH="$ROOT/nons:$PATH" \
         "$L" "$ROMS/Solo Game.wsquashfs"
     step kernel-forced env WSQUASHFS_OVERLAY=kernel WSQUASHFS_UMU=0 PATH="$ROOT/nons:$PATH" \

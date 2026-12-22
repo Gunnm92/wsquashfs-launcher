@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Contrat de l'agent du lanceur et du manager
-  version: "22"
+  version: "23"
   description: |
     Source de vérité du dialogue entre wsquashfs-manager (Python, FastAPI) et l'agent de
     wsquashfs-launcher (Go, `--agent`). Chaque côté code les formats de son côté : ce fichier est
@@ -142,7 +142,7 @@ paths:
         `build`, `playing` et `controllers` (agent 11) sont lus au moment de la requête.
         `os` existe depuis l'agent 4, `games_dir` et `games_dir_set` depuis le 6, `manager` et
         `auto` depuis le 9, `manager_ui` depuis le 10, `manager_public` depuis le 22. Le manager répond
-        seulement `{host, version: "manager"}` (voir `x-pair-schema`).
+        `{host, version: "manager", url, public}` (voir `x-pair-schema`).
       x-since-agent: 1
       x-served-by: [agent, manager]
       parameters:
@@ -1113,7 +1113,9 @@ paths:
       description: |
         Envoyé par le lanceur au manager qui l'a déclaré (`PUT /v1/saves/manager`), même jeton,
         même identifiant, même certificat épinglé que la synchro automatique : `start` au
-        lancement, sans retarder le jeu ; `exit` à la sortie, attendu 5 s au plus. Le lanceur
+        lancement, sans retarder le jeu ; `exit` à la sortie, attendu 5 s au plus ; `online` (agent
+        23, sans `game`) quand l'agent démarre ou que la machine sort de veille : le manager met
+        alors cette machine à jour, il ne l'interroge jamais à intervalle régulier. Le lanceur
         ignore la réponse. Un manager d'avant l'agent 11 répond 404 : rien n'est affiché. Le
         lanceur envoie toujours `at` ; le manager l'accepte absent.
       x-since-agent: 11
@@ -1349,6 +1351,8 @@ components:
       properties:
         host: {type: string}
         version: {const: manager}
+        url: {type: string, x-since-agent: 23, description: "Adresse privée du manager, `\"\"` si elle n'est pas réglée."}
+        public: {type: string, x-since-agent: 23, description: "Adresse publique du manager, `\"\"` s'il n'en a pas."}
 
     DoctorItem:
       type: object
@@ -1837,10 +1841,13 @@ components:
       type: object
       description: |
         Événement de partie. `at` : secondes Unix ; `started` et `code` seulement pour `exit` ;
-        `controllers` seulement pour `start` (le lanceur l'omet s'il n'y en a pas).
-      required: [event, game]
+        `controllers` seulement pour `start` (le lanceur l'omet s'il n'y en a pas) ; `game` absent
+        seulement pour `online`.
+      required: [event]
+      if: {properties: {event: {const: online}}}
+      else: {required: [game]}
       properties:
-        event: {enum: [start, exit]}
+        event: {enum: [start, exit, online]}
         game: {type: string, minLength: 1, maxLength: 200}
         at: {type: integer}
         started: {type: integer}

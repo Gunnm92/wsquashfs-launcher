@@ -138,21 +138,6 @@ func TestRemoveAgentUnitsKeepsService(t *testing.T) {
 	}
 }
 
-func TestSystemdExec(t *testing.T) {
-	cases := map[string]string{
-		"/home/deck/.local/bin/wsquashfs-launcher": "/home/deck/.local/bin/wsquashfs-launcher",
-		"/opt/a b/l":   `"/opt/a b/l"`,
-		`/opt/a"b/l`:   `"/opt/a\"b/l"`,
-		"/opt/100%/l":  "/opt/100%%/l",
-		"/opt/$HOME/l": "/opt/$$HOME/l",
-	}
-	for in, want := range cases {
-		if got := systemdExec(in); got != want {
-			t.Errorf("systemdExec(%q) = %q ; attendu %q", in, got, want)
-		}
-	}
-}
-
 // writeServiceUnit : l'unité de --agent on, déjà installée.
 func writeServiceUnit(t *testing.T) {
 	t.Helper()

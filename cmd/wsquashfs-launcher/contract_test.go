@@ -168,6 +168,8 @@ func TestContractEventBodies(t *testing.T) {
 	} {
 		c.CheckRequest(t, "POST", "/v1/events", http.Header{"X-Wsq-Machine": {"client-machine-01"}}, jsonBody(ev))
 	}
+	c.CheckRequest(t, "POST", "/v1/events", http.Header{"X-Wsq-Machine": {"client-machine-01"}},
+		jsonBody(map[string]any{"event": "online", "at": 1700000000}))
 }
 
 func jsonBody(v any) []byte {

@@ -1,5 +1,42 @@
 # Done
 
+## TASK-041: Premier lancement sur une machine : partir de la sauvegarde du manager
+**Priority:** P1 | **Tags:** sync, sauvegardes
+**Updated:** 2026-12-22 02:34
+
+But : reprendre une partie sur n'importe quelle plateforme. Aujourd'hui, un jeu installé sur une nouvelle machine démarre sans sauvegarde : le joueur repart de zéro, et sa sauvegarde vide entre en concurrence avec les autres (cas Professor Layton, 20/12/2026).
+
+**Point du 21/12 :** l'utilisateur installe aussi par **copie directe**, sans passer par le manager : un envoi à l'installation ne couvrirait pas ce cas, seule la récupération au premier lancement par le lanceur le couvrirait. Depuis TASK-044 (agent 21) et TASK-038 du manager, une copie sans partie ne gagne plus jamais : la machine reçoit la version du manager à la synchro suivante, mais seulement après ce premier lancement.
+
+**À décider avec l'utilisateur** (la décision du 15-16/11 était « pas de récupération au lancement ») :
+- soit le manager envoie la sauvegarde à l'installation du jeu par l'agent ;
+- soit le lanceur, au **premier** lancement seulement (aucune sauvegarde locale pour ce jeu), demande la version du manager, sans bloquer si le manager est injoignable ;
+- dans tous les cas, jamais par-dessus une sauvegarde locale existante.
+
+Tests : jeu jamais lancé + version au manager → sauvegarde présente avant le démarrage ; manager injoignable → lancement normal, rien d'envoyé ensuite comme référence (voir la tâche du manager).
+
+### Plan
+
+- Décision (22/12) : au premier lancement (création du préfixe), la machine demande au manager s'il a une sauvegarde et la récupère après cette création.
+- Fait : internal/savesync/first_launch.go, appelé après preparePrefix ; délais bornés, le jeu part toujours ; jamais par-dessus une sauvegarde locale, ni avec SAVEDIR/SAVEFILES, ni sans synchro automatique.
+- Proton : posée juste avant, dans users/steamuser (un vrai GE-Proton la conserve).
+- Vérifié : tests Go et scénarios réels first-launch-wine, -again, -umu, kernel-first-launch.
+
+---
+## TASK-051: Synchro au réveil de la machine (Steam Deck), sans processus résident
+**Priority:** P1 | **Tags:** sync, agent
+**Updated:** 2026-12-22 02:34
+
+Demande du 22/12/2026 : à la sortie de veille, le client dit au manager qu'il est de retour. Rien ne reste en marche.
+
+### Plan
+
+- Fait : `--sync wake on|off|run` (internal/savesync/wake.go), unité système oneshot ; rien ne reste en marche. Au réveil : attente du manager 1 min au plus, adresses relues, synchro avec lui seul, parties jamais envoyées comprises.
+- Fait : l'agent annonce `online` au démarrage ; contrat et agent en version 23 ; internal/systemd partagé avec l'unité de l'agent.
+- Vérifié : tests Go, unité acceptée par systemd-analyze sur aibox.
+- Reste : essai réel sur le Deck (veille, et tenue de l'unité après une mise à jour de SteamOS).
+
+---
 ## TASK-050: L'agent mis à jour à distance ne redémarre pas
 **Priority:** P1 | **Tags:** agent
 **Updated:** 2026-12-22 01:56

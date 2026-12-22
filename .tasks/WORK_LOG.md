@@ -12,6 +12,20 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-041 — 2026-12-22
+**What:** Premier lancement d'un jeu sur une machine : la sauvegarde du manager est récupérée dès que le préfixe est créé.
+**Decisions:** Fait par le lanceur (agent facultatif, copie directe couverte) ; manager injoignable : le jeu part quand même ; Proton : posée juste avant le jeu.
+**Outcome:** Scénarios réels Wine, umu et overlay noyau conformes (174 + 10).
+
+---
+
+## TASK-051 — 2026-12-22
+**What:** `--sync wake on` : synchro avec le manager à chaque sortie de veille ; l'agent s'annonce (`online`) à son démarrage. Agent 23.
+**Decisions:** Unité système oneshot (l'instance utilisateur de systemd ne voit pas la veille), rien de résident.
+**Outcome:** Reste l'essai réel sur le Deck.
+
+---
+
 ## TASK-050 — 2026-12-22
 **What:** L'agent redémarre après une mise à jour demandée depuis le manager (il s'arrêtait depuis le 12/12).
 **Outcome:** Machines déjà arrêtées : relancer l'agent une fois à la main, la mise à jour suivante apporte la correction.

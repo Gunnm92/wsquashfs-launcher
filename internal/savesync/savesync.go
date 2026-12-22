@@ -30,6 +30,7 @@ type Env struct {
 	DropBackups     func(name string) (int, error)                    // supprime les archives d'effacement d'un jeu ; absent : aucune
 	BackupDir       func() string                                     // dossier des backups (affiché)
 	AgentRunning    func() bool                                       // l'agent de cette machine tourne-t-il ?
+	Exe             func() string                                     // chemin du lanceur (unité de --sync wake)
 	CertFingerprint func() (string, error)                            // empreinte du certificat de l'agent de cette machine
 	AgentRoms       func() []string                                   // dossiers roms/ de l'agent (noms des jeux Switch)
 	EdenRunning     func() bool                                       // Eden tourne-t-il ? Absent : détection dans /proc
