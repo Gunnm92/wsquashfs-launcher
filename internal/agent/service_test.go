@@ -268,3 +268,43 @@ func TestAgentStopDelegatesToSystemd(t *testing.T) {
 		t.Errorf("message : %q", out.String())
 	}
 }
+
+// TestAgentSelfExec : l'agent relancé sur place après une mise à jour (exec : même PID, déjà inscrit
+// dans agent.pid) se remet à écouter au lieu de se prendre pour un autre agent (aibox, 22/12).
+func TestAgentSelfExec(t *testing.T) {
+	agentEnv(t)
+	port := freePort(t)
+	if _, err := agentInit(nil, port); err != nil {
+		t.Fatal(err)
+	}
+	// Le shell inscrit son PID puis devient l'agent.
+	cmd := exec.Command("sh", "-c", `echo $$ > "$1"; exec "$2" -test.run='^TestAgentServeHelperProcess$' -- --agent run`,
+		"sh", agentPidFile(), os.Args[0])
+	cmd.Env = append(os.Environ(), "WSQ_SERVE_HELPER=1")
+	var out strings.Builder
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(exited) }()
+	t.Cleanup(func() { _ = cmd.Process.Kill(); <-exited })
+	for deadline := time.Now().Add(20 * time.Second); !agentListening(port); time.Sleep(20 * time.Millisecond) {
+		select {
+		case <-exited:
+			t.Fatalf("l'agent relancé s'est arrêté : %s", out.String())
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("l'agent relancé n'écoute pas")
+		}
+	}
+}
+
+// TestAgentServeHelperProcess : processus d'agent de TestAgentSelfExec (n'agit qu'avec WSQ_SERVE_HELPER=1).
+func TestAgentServeHelperProcess(t *testing.T) {
+	if os.Getenv("WSQ_SERVE_HELPER") != "1" {
+		t.Skip("processus auxiliaire")
+	}
+	os.Exit(testServer().Run([]string{"run"}))
+}

@@ -340,8 +340,9 @@ func (s *Server) stopGrace() time.Duration {
 // passé ce délai (Env.StopGrace) elles sont coupées (un envoi encore en lecture : rien n'a été remplacé).
 func (s *Server) serve(logOn bool) int {
 	// Déjà en marche (lancé par l'icône ou à la main) : rien à faire, sans échec (le service systemd
-	// de --agent on ne le relance pas en boucle).
-	if pid, ok := runningAgentPid(); ok {
+	// de --agent on ne le relance pas en boucle). Son propre PID ne compte pas : relancé sur place après
+	// une mise à jour (exec), l'agent garde le PID inscrit par l'ancienne version.
+	if pid, ok := runningAgentPid(); ok && pid != os.Getpid() {
 		ui.Err(ui.Skip.Mark() + fmt.Sprintf(" agent déjà en marche (pid %d)", pid))
 		return 0
 	}
