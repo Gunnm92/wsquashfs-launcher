@@ -1,5 +1,26 @@
 # Done
 
+## TASK-055: GE-Proton par défaut partout : plus de changement de Proton entre bureau et Steam
+**Priority:** P1 | **Tags:** proton, shaders
+**Updated:** 2026-12-27 09:11
+
+Demande du 27/12/2026 : sur SteamBox, un même jeu tourne sous proton-cachyos depuis le bureau et sous GE-Proton depuis Steam (gamescope). Chaque passage de l'un à l'autre relance le calcul des shaders. GE-Proton doit passer en priorité partout.
+
+Cause :
+- `findProtonRunner` prend proton-cachyos d'abord, `gamescopeProton` le remplace par GE-Proton sous gamescope (TASK-045) ;
+- `config_info` ne départage pas : GE-Proton 11-19 et proton-cachyos 20261204 écrivent tous deux `11.0-100` ;
+- les prefixes marqués `CachyOS-11.0-100` (6 sur SteamBox) resteraient sur proton-cachyos même avec un ordre inversé.
+
+### Plan
+
+Fait le 27/12 :
+- `findProtonRunner` : version exacte du prefix, sinon GE-Proton le plus récent, famille du prefix, proton-cachyos, UMU-Proton. `gamescopeProton` ne sert plus que sans GE-Proton.
+- `--setup` installe GE-Proton par défaut (repli proton-cachyos, puis UMU-Proton) ; aide, README et docs à jour.
+- Vérifié : tests Go (-race), 174 + 10 scénarios dans SteamBox, et choix réel avec les Proton installés (faux umu) : GE-Proton11-19 au bureau et sous gamescope, pour un prefix neuf, `11.0-100` et `CachyOS-11.0-100`.
+- Contrepartie : pas de vibration DualSense en mode XInput sous GE-Proton ; `PROTON=proton-cachyos` par jeu.
+- Reste : pousser sur main (publie la release), puis mettre le lanceur à jour sur SteamBox.
+
+---
 ## TASK-052: Synchro au réveil faite par l'agent : ni mot de passe, ni commande
 **Priority:** P1 | **Tags:** sync, tray
 **Updated:** 2026-12-22 02:55

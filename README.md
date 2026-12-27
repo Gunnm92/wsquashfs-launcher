@@ -80,13 +80,13 @@ Puis il propose, quelle que soit la distribution :
 
 - **wine-tkg / wine-ge** (jeux arcade Batocera) dans `~/.local/share/wsquashfs/wine`
 - **umu-run** (paquet `umu-launcher` sous Arch/CachyOS, sinon zipapp avec un
-  lien dans le dossier d'installation) et un **Proton** : **proton-cachyos**
-  (variante « slr », dernière release GitHub de CachyOS, archive x86-64-v3 si
-  le processeur le permet), sinon **UMU-Proton** (Proton de Valve), empreintes
+  lien dans le dossier d'installation) et un **Proton** : **GE-Proton**
+  (dernière release GitHub), sinon **proton-cachyos** (variante « slr », archive
+  x86-64-v3 si le processeur le permet) ou **UMU-Proton** (Proton de Valve), empreintes
   SHA-512 vérifiées, dans `~/.local/share/Steam/compatibilitytools.d` — dans
   le dossier de l'utilisateur et sur toutes les distributions, pas par le
   gestionnaire de paquets : rien n'est perdu à la mise à jour d'une image
-  Docker. proton-cachyos est proposé même si un UMU-Proton est déjà là. Ces
+  Docker. GE-Proton est proposé même si un autre Proton est déjà là. Ces
   Proton sont nécessaires aux jeux PC récents (images sans prefix, prefixes
   créés par Proton), inutiles pour l'arcade seule ;
 - **DXVK, VKD3D-Proton et d7vk** (dernières versions GitHub) dans
@@ -101,21 +101,20 @@ Puis il propose, quelle que soit la distribution :
 
 Il termine par `wsquashfs-launcher --doctor`. Options, sans tirets : `dry-run` (montre ce
 qui serait fait sans rien modifier), `yes` (sans questions), `uninstall`,
+`ge-proton` (installe seulement la dernière version de **GE-Proton**, le Proton
+par défaut, SHA-512 vérifiée, dans `~/.local/share/Steam/compatibilitytools.d` ; à
+relancer pour passer à une version plus récente, les précédentes sont retirées),
 `proton-cachyos` (installe seulement la dernière version de **proton-cachyos**,
-le Proton par défaut, même dossier ; à relancer pour la mettre à jour, les
-précédentes sont retirées),
-`ge-proton` (installe seulement la dernière version de **GE-Proton**, SHA-512
-vérifiée, dans `~/.local/share/Steam/compatibilitytools.d` ; à relancer pour
-passer à une version plus récente, les précédentes sont retirées),
+même dossier ; à relancer pour la mettre à jour, les précédentes sont retirées),
 `umu` (installe ou met à jour seulement **umu-run** : dernière version de la
 zipapp GitHub, ou paquet pacman sur Arch, mis à jour par `pacman -Syu` ; et
 **UMU-Proton**, dont les précédentes versions sont retirées),
 `optiscaler` (installe ou met à jour seulement **OptiScaler**),
 `gxvk` (installe ou met à jour seulement **GXVK**),
 `roms DOSSIER...` (seul sur la ligne : déclare les dossiers où l'agent installe des
-jeux, à la place des précédents, sans rien installer ni redémarrer). GE-Proton
-n'est pas installé par défaut : seulement pour les jeux qui le demandent
-(`PROTON=GE-Proton`).
+jeux, à la place des précédents, sans rien installer ni redémarrer). proton-cachyos
+n'est installé que si GE-Proton n'a pas pu l'être, ou à la demande, pour les jeux
+qui le veulent (`PROTON=proton-cachyos`).
 Les questions sont posées au terminal, y compris avec `curl … | bash`.
 
 ### Prérequis
@@ -130,7 +129,7 @@ sudo apt install squashfs-tools wine
 # Arch Linux
 sudo pacman -S fuse3 fuse-overlayfs wine
 # jeux PC récents (images sans prefix, prefixes Proton) : umu + un Proton
-sudo pacman -S umu-launcher        # Proton : wsquashfs-launcher --setup proton-cachyos
+sudo pacman -S umu-launcher        # Proton : wsquashfs-launcher --setup ge-proton
 # wine-tkg (Kron4ek, non WoW64) : jeux 32 bits
 sudo pacman -S lib32-libxkbcommon
 # MangoHud (facultatif : mangohud wsquashfs-launcher jeu.wsquashfs)
@@ -488,8 +487,9 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
 - **Prefix créé par Proton** (Heroic, Steam : fichier `config_info` à la racine) :
   la même version de Proton, cherchée dans `~/.config/heroic/tools/proton`,
   `~/.local/share/Steam/compatibilitytools.d`, `~/.steam/root/compatibilitytools.d`
-  et `/usr/share/steam/compatibilitytools.d`. Si elle est absente : proton-cachyos,
-  puis l'UMU-Proton le plus récent, puis GE-Proton, puis n'importe quel Proton installé.
+  et `/usr/share/steam/compatibilitytools.d`. Si elle est absente : le
+  GE-Proton le plus récent, sinon la même famille que le prefix, proton-cachyos,
+  UMU-Proton, puis n'importe quel Proton installé.
   Le jeu est lancé **via umu** (`umu-run` du paquet umu-launcher, à défaut celui
   de Heroic) avec le script `proton`, comme Heroic : Proton gère alors le prefix,
   DXVK, VKD3D et NVAPI. Sans umu, le Wine du Proton est lancé directement (avec
@@ -503,15 +503,16 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
   de Steam, est ignoré). `ENV=GAMEID=umu-default` pour s'en passer.
 - **Image sans prefix** (jeu PC emballé seul) : prefix créé à part
   (`saves/<jeu>/pfx`) par Proton via umu
-  (proton-cachyos, sinon l'UMU-Proton le plus récent, sinon GE-Proton).
-  proton-cachyos et UMU-Proton d'abord : leur SDL gère la DualSense en manette
-  XInput, vibration comprise ; GE-Proton la force en hidraw, sans vibration en
-  mode XInput. **Sous gamescope** (mode jeu du Steam Deck, Big Picture de
-  SteamOS : `GAMESCOPE_WAYLAND_DISPLAY` posée), proton-cachyos est remplacé
-  par le dernier GE-Proton, sinon UMU-Proton : proton-cachyos y pose l'image sur
+  (le GE-Proton le plus récent, sinon proton-cachyos, sinon UMU-Proton).
+  GE-Proton d'abord, au bureau comme sous gamescope : un jeu qui change de Proton
+  recalcule ses shaders. En contrepartie, GE-Proton passe la DualSense en hidraw,
+  sans vibration en mode XInput ; proton-cachyos et UMU-Proton la gèrent par leur
+  SDL, vibration comprise : `PROTON=proton-cachyos` pour un jeu qui en a besoin
+  (jamais sous gamescope). **Sous gamescope** (mode jeu du Steam Deck, Big Picture de
+  SteamOS : `GAMESCOPE_WAYLAND_DISPLAY` posée) et sans GE-Proton, proton-cachyos
+  est remplacé par UMU-Proton : proton-cachyos y pose l'image sur
   une fenêtre enfant que gamescope rejette (écran noir, `waylandres but no win`
   au journal), et couper sa couche WSI délave les couleurs d'un écran HDR.
-  Bureau et SteamBox (KWin) gardent proton-cachyos (DualSense en XInput) ;
   `PROTON=` l'emporte toujours. Un protonfixes qui plante sur un numéro Steam
   seul (UMU-Proton 11.0-2e) reçoit `umu-<numéro>` : le jeu démarre, sans son
   correctif propre. Le lanceur ramène la pile à 8 Mo si elle est illimitée (cas de

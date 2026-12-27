@@ -161,7 +161,7 @@ ajouter, ou un simple avertissement. Règles de départ, issues des cas réels :
 | `DemulShooter.exe` | avertir : pistolet, vérifier `config.ini` (périphérique d'origine) | jeu à pistolet |
 | prefix `config_info` | Proton de même version (défaut du lanceur) | — |
 | prefix Batocera (`system.reg`) | wine-tkg (défaut) ; `ARCH=win32` si `#arch=win32` | — |
-| jeu seul (pas de prefix) | Proton par défaut du lanceur (proton-cachyos) | — |
+| jeu seul (pas de prefix) | Proton par défaut du lanceur (GE-Proton) | — |
 | sauvegardes connues (`Saved/SaveGames`, `Documents/My Games/<Jeu>`, `AppData/…/<Jeu>`) sur prefix Batocera | proposer `SAVEDIR` | — |
 | `ENV=` contenant `WINEDLLOVERRIDES` | refuser, proposer l'équivalent registre | écraserait les réglages DLL du lanceur |
 

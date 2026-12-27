@@ -12,6 +12,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-055 — 2026-12-27
+**What:** GE-Proton par défaut partout (bureau et gamescope), y compris pour les prefixes marqués `CachyOS-…` ; `--setup` l'installe en premier.
+**Decisions:** Changer de Proton recalcule les shaders ; vibration en mode XInput perdue au bureau, `PROTON=proton-cachyos` par jeu si besoin.
+**Outcome:** Tests Go et 184 scénarios OK ; vérifié avec les Proton de SteamBox et un faux umu. Pas encore publié.
+
+---
+
 ## TASK-052 — 2026-12-22
 **What:** La synchro à la sortie de veille est lancée par l'agent ; `--sync wake on` et son mot de passe disparaissent.
 **Decisions:** L'agent tourne déjà en Big Picture (systemd, `--agent on`) : il attend le signal public de logind, sans second service ni case à cocher.

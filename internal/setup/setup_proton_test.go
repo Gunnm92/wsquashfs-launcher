@@ -23,9 +23,9 @@ func TestCpuHasX86_64V3(t *testing.T) {
 	}
 }
 
-// TestFindProtonPrefersCachyos : proton-cachyos passe avant UMU-Proton, où
-// qu'il soit installé (20/11 : dans compatibilitytools.d de l'utilisateur).
-func TestFindProtonPrefersCachyos(t *testing.T) {
+// TestFindProtonOrder : GE-Proton d'abord (27/12), puis proton-cachyos, puis
+// UMU-Proton, comme findProtonRunner.
+func TestFindProtonOrder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	old := protonInstallDir
@@ -52,7 +52,11 @@ func TestFindProtonPrefersCachyos(t *testing.T) {
 	}
 	cachy := mk("proton-cachyos-11.0-20261015-slr-x86_64_v3")
 	if got := findProton(); got != cachy {
-		t.Fatalf("proton-cachyos attendu en premier, obtenu %q", got)
+		t.Fatalf("proton-cachyos attendu avant UMU-Proton, obtenu %q", got)
+	}
+	ge := mk("GE-Proton11-19-x86_64")
+	if got := findProton(); got != ge {
+		t.Fatalf("GE-Proton attendu en premier, obtenu %q", got)
 	}
 }
 

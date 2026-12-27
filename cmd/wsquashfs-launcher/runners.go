@@ -323,8 +323,10 @@ func protonFamilyOf(version string) string {
 }
 
 // findProtonRunner : dossier du runner Proton pour une version voulue, sinon le
-// plus récent des proton-cachyos, puis UMU-Proton, GE-Proton, puis n'importe
-// quel Proton (un prefix Proton ne doit pas retomber sur le Wine système).
+// GE-Proton le plus récent (TASK-055, 27/12 : le même au bureau et sous
+// gamescope, changer de Proton recalcule les shaders du jeu). Sans GE-Proton : la
+// famille du prefix, proton-cachyos, UMU-Proton, puis n'importe quel Proton (un
+// prefix Proton ne doit pas retomber sur le Wine système).
 func findProtonRunner(want string) string {
 	dirs := protonRunnerDirs()
 	if len(dirs) == 0 {
@@ -336,20 +338,14 @@ func findProtonRunner(want string) string {
 				return d
 			}
 		}
-		// Version disparue (--clean, 18/11) : la plus récente de sa famille
-		// (prefix créé par GE-Proton11-5 → dernier GE-Proton installé).
-		if d := protonFamilyLatest(protonFamilyOf(want)); d != "" {
+	}
+	// Avant la famille du prefix : son marqueur est une version de prefix
+	// (CachyOS-11.0-100, 11.0-100 pour GE-Proton comme pour proton-cachyos), qui
+	// retiendrait le jeu sur proton-cachyos au bureau et pas sous gamescope.
+	for _, family := range []string{"GE-Proton", protonFamilyOf(want), "proton-cachyos", "UMU-Proton"} {
+		if d := protonFamilyLatest(family); d != "" {
 			return d
 		}
-	}
-	if d := lastVersion(dirs, reCachyos); d != "" {
-		return d
-	}
-	if d := lastVersion(dirs, reUmu); d != "" {
-		return d
-	}
-	if d := lastVersion(dirs, reGEProton); d != "" {
-		return d
 	}
 	return dirs[0]
 }
@@ -364,11 +360,10 @@ func underGamescope() bool {
 // fenêtre X enfant que gamescope ne connaît pas (« waylandres but no win ») :
 // écran noir, et couper la couche WSI délave les couleurs d'un écran HDR
 // (21/12, Deck OLED). Proton-CachyOS choisi par défaut est alors remplacé par
-// GE-Proton (choix de l'utilisateur le 21/12 : le plus fiable sur le Deck, où la
-// DualSense ne sert pas ; il la passe en hidraw), sinon par UMU-Proton. Les deux
-// affichent bien (validés le 21/12, HDR compris). Hors gamescope (bureau,
-// SteamBox sous KWin), sans l'un des deux, ou avec PROTON= ou --wine : rien ne
-// change.
+// GE-Proton, sinon par UMU-Proton. Les deux affichent bien (validés le 21/12, HDR
+// compris). Depuis que GE-Proton passe partout en premier (27/12), ne joue plus
+// que sans lui. Hors gamescope, sans l'un des deux, ou avec PROTON= ou --wine :
+// rien ne change.
 func gamescopeProton(found string) string {
 	if !underGamescope() || !reCachyos.MatchString(found) {
 		return found
@@ -536,7 +531,7 @@ func chooseProtonDefault() {
 	if launch.wineOverride != "" && launch.overrideProton == "" {
 		launch.forcedWine += launch.wineOverride
 	}
-	// Image sans prefix : prefix créé par Proton (proton-cachyos, UMU, GE) ;
+	// Image sans prefix : prefix créé par Proton (GE, proton-cachyos, UMU) ;
 	// un prefix Wine déjà créé dans les sauvegardes reste sous Wine.
 	if launch.prefixProton == "" && !launch.packagedPrefix && launch.forcedWine == "" {
 		if !isFile(launch.winePoint + "/system.reg") {
@@ -562,7 +557,7 @@ func chooseProtonDefault() {
 			ui.Warn("gamescope : " + filepath.Base(chosen) + " peut donner un écran noir ; installer GE-Proton : " +
 				os.Args[0] + " --setup ge-proton")
 		case launch.prefixProton != "" && !protonRunnerIs(found, launch.prefixProton):
-			ui.Warn("prefix créé par " + launch.prefixProton + " (absent), utilisation de " + filepath.Base(found))
+			ui.Warn("prefix créé par " + launch.prefixProton + ", lancé avec " + filepath.Base(found))
 		}
 	} else {
 		if launch.prefixProton != "" {

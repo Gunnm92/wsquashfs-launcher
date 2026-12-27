@@ -46,8 +46,54 @@ func TestGamescopeProton(t *testing.T) {
 	if got := gamescopeProton(umu); got != umu {
 		t.Errorf("UMU-Proton choisi : %q, doit rester", got)
 	}
-	if got := findProtonRunner(""); got != cachy {
-		t.Errorf("findProtonRunner garde son ordre (Proton-CachyOS d'abord) : %q", got)
+}
+
+// TestDefaultProtonGE (TASK-055, 27/12) : GE-Proton d'abord, au bureau comme sous
+// gamescope : un jeu qui change de Proton recalcule ses shaders. Le marqueur du
+// prefix ne l'en empêche pas : 11.0-100 est écrit par GE-Proton comme par
+// Proton-CachyOS, et CachyOS-11.0-100 ou UMU-Proton-11.0-100 ne nomment aucun dossier.
+func TestDefaultProtonGE(t *testing.T) {
+	isolateState(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	mk := func(dir, version string) string {
+		d := filepath.Join(home, ".local/share/Steam/compatibilitytools.d", dir)
+		writeTree(t, d, map[string]string{"proton": "#!/bin/sh\n", "files/bin/wine": "#!/bin/sh\n", "version": "1797275376 " + version + "\n"})
+		for _, f := range []string{"proton", "files/bin/wine"} {
+			if err := os.Chmod(filepath.Join(d, f), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r, _ := filepath.EvalSymlinks(d)
+		return r
+	}
+	check := func(gamescope, want, expected string) {
+		t.Helper()
+		t.Setenv("GAMESCOPE_WAYLAND_DISPLAY", gamescope)
+		if got := gamescopeProton(findProtonRunner(want)); got != expected {
+			t.Errorf("gamescope %q, prefix %q : %q, attendu %q", gamescope, want, got, expected)
+		}
+	}
+	umu := mk("UMU-Proton-11.0-2e-x86_64", "UMU-Proton-11.0-2e")
+	cachy := mk("proton-cachyos-11.0-20261204-slr-x86_64_v3", "cachyos-11.0-20261204-slr")
+
+	// Sans GE-Proton : famille du prefix, puis Proton-CachyOS, sauf sous gamescope.
+	check("", "", cachy)
+	check("", "UMU-Proton-11.0-100", umu)
+	check("gamescope-0", "", umu)
+
+	old := mk("GE-Proton10-34", "GE-Proton10-34")
+	ge := mk("GE-Proton11-19-x86_64", "GE-Proton11-19")
+	for _, gamescope := range []string{"", "gamescope-0"} {
+		for _, want := range []string{"", "11.0-100", "CachyOS-11.0-100", "UMU-Proton-11.0-100", "GE-Proton11-5"} {
+			check(gamescope, want, ge)
+		}
+		check(gamescope, "GE-Proton10-34", old) // version exacte encore installée
+	}
+
+	// PROTON= dans l'autorun.cmd l'emporte toujours.
+	if got := protonFamilyLatest("proton-cachyos"); got != cachy {
+		t.Errorf("PROTON=proton-cachyos : %q, attendu %q", got, cachy)
 	}
 }
 

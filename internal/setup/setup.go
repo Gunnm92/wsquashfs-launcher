@@ -553,15 +553,15 @@ const setupUsage = `Usage : wsquashfs-launcher --setup [yes] [dry-run] [uninstal
   yes                répond oui à toutes les questions (installation complète)
   dry-run            montre ce qui serait fait, sans rien installer ni modifier
   uninstall          désinstalle le lanceur (sauvegardes et runners gardés)
-  proton-cachyos     installe seulement la dernière version de proton-cachyos,
-                     le Proton par défaut (release GitHub de CachyOS, somme
-                     SHA-512 vérifiée, x86-64-v3 si le processeur le permet) ;
-                     à relancer pour passer à une version plus récente, les
-                     précédentes sont retirées
-  ge-proton          installe seulement la dernière version de GE-Proton (somme
-                     SHA-512 vérifiée), choisie par PROTON=GE-Proton ; à relancer
-                     pour passer à une version plus récente, les précédentes sont
+  ge-proton          installe seulement la dernière version de GE-Proton, le
+                     Proton par défaut (somme SHA-512 vérifiée) ; à relancer pour
+                     passer à une version plus récente, les précédentes sont
                      retirées
+  proton-cachyos     installe seulement la dernière version de proton-cachyos
+                     (release GitHub de CachyOS, somme SHA-512 vérifiée, x86-64-v3
+                     si le processeur le permet), choisie par
+                     PROTON=proton-cachyos ; à relancer pour passer à une version
+                     plus récente, les précédentes sont retirées
   umu                installe ou met à jour seulement umu-run (zipapp GitHub,
                      version la plus récente ; paquet pacman sur Arch, mis à jour
                      par pacman -Syu) et UMU-Proton, dont les précédentes

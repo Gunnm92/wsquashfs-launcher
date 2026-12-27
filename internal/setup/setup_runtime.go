@@ -127,12 +127,15 @@ func checkWineRunners() {
 
 // ── Proton et umu (section 6) ──────────────────────────────────────────
 
-// findProton : Proton préféré du lanceur (proton-cachyos, puis UMU-Proton).
+// findProton : Proton préféré du lanceur (GE-Proton, puis proton-cachyos,
+// puis UMU-Proton), comme findProtonRunner.
 func findProton() string {
-	if d := findProtonMatching("proton-cachyos*"); d != "" {
-		return d
+	for _, pattern := range []string{"GE-Proton*", "proton-cachyos*", "UMU-Proton*"} {
+		if d := findProtonMatching(pattern); d != "" {
+			return d
+		}
 	}
-	return findProtonMatching("UMU-Proton*")
+	return ""
 }
 
 // findProtonMatching : premier Proton complet (proton et files/bin/wine) dont
@@ -236,7 +239,7 @@ func downloadUmuProton() bool {
 
 // downloadGEProton : dernière version de GE-Proton (SHA-512 vérifiée), dans
 // protonInstallDir (18/11 : plus de dépendance au GE-Proton de Heroic).
-// Choisie par PROTON=GE-Proton ; les versions précédentes sont gardées.
+// Proton par défaut du lanceur (27/12) ; les versions précédentes sont gardées.
 func downloadGEProton() bool {
 	return downloadProtonRelease("GloriousEggroll/proton-ge-custom", "GE-Proton11-5", "~500 Mo")
 }
@@ -245,8 +248,8 @@ func downloadGEProton() bool {
 // « slr », release GitHub de CachyOS, SHA-512 vérifiée), dans
 // protonInstallDir (20/11 : plus seulement le paquet pacman, qu'une image
 // Docker perd à chaque mise à jour). Archive optimisée x86-64-v3 si le
-// processeur la permet. Proton par défaut du lanceur ; les versions
-// précédentes sont gardées (--clean les retire).
+// processeur la permet. Les versions précédentes sont gardées (--clean les
+// retire).
 func downloadProtonCachyos() bool {
 	repo := "CachyOS/proton-cachyos"
 	tag, reachable := githubLatestTag(repo, "cachyos-11.0-20261015-slr")
@@ -379,27 +382,27 @@ func installProtonArchive(repo, tag, file, sum, label, size string) bool {
 	return false
 }
 
-// installProton : proton-cachyos depuis GitHub (toutes distributions, dans
-// le dossier de l'utilisateur : rien dans le système, rien de perdu à la mise
-// à jour d'une image Docker), sinon UMU-Proton.
+// installProton : GE-Proton depuis GitHub (toutes distributions, dans le
+// dossier de l'utilisateur : rien dans le système, rien de perdu à la mise à
+// jour d'une image Docker), sinon proton-cachyos, sinon UMU-Proton.
 func installProton() {
-	if !downloadProtonCachyos() {
+	if !downloadGEProton() && !downloadProtonCachyos() {
 		downloadUmuProton()
 	}
 }
 
 func checkProton() {
 	umu, _ := exec.LookPath("umu-run")
-	// proton-cachyos est le Proton par défaut : un UMU-Proton seul ne suffit
-	// pas, proton-cachyos est proposé quand même.
-	proton := findProtonMatching("proton-cachyos*")
+	// GE-Proton est le Proton par défaut : un proton-cachyos ou un UMU-Proton
+	// seul ne suffit pas, GE-Proton est proposé quand même.
+	proton := findProtonMatching("GE-Proton*")
 	if umu != "" {
 		setupHave("umu-run : " + umu)
 	}
 	if proton != "" {
 		setupHave("Proton  : " + proton)
-	} else if other := findProtonMatching("UMU-Proton*"); other != "" {
-		setupHave("Proton  : " + other + " (en attendant proton-cachyos)")
+	} else if other := findProton(); other != "" {
+		setupHave("Proton  : " + other + " (en attendant GE-Proton)")
 	}
 	if umu != "" && proton != "" {
 		return
@@ -411,7 +414,7 @@ func checkProton() {
 		setupTodo("umu-run manquant")
 	}
 	if proton == "" {
-		setupTodo("proton-cachyos manquant", "Proton par défaut, ~330 Mo, sinon UMU-Proton")
+		setupTodo("GE-Proton manquant", "Proton par défaut, ~500 Mo, sinon proton-cachyos ou UMU-Proton")
 	}
 	if askYesNo("Installer ce qui manque ?", true) {
 		if umu == "" {
