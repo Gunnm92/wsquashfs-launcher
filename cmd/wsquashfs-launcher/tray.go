@@ -128,15 +128,18 @@ func lastGames() []string {
 // trayApp : le menu et son état. Les clics arrivent chacun dans leur goroutine ; mu protège les
 // libellés et les listes lues par les clics ; busy : une seule action longue à la fois.
 type trayApp struct {
-	mu       sync.Mutex
-	busy     atomic.Bool     // une action longue tourne
-	pairing  atomic.Bool     // --pair attend une association (n'empêche pas les autres actions)
-	closing  atomic.Bool     // sortie en cours : plus de rafraîchissement
-	lost     atomic.Bool     // bus de session perdu : attendre son retour et se relancer (waitHost)
-	relaunch bool            // mise à jour réussie : relancer le nouveau binaire après la sortie
-	ctx      context.Context // annulé à l'arrêt demandé de l'icône (stop)
-	stop     context.CancelFunc
-	resumed  bool // relancée après la perte du bus (trayResume)
+	mu           sync.Mutex
+	busy         atomic.Bool     // une action longue tourne
+	settingsOpen atomic.Bool     // fenêtre Settings ouverte (n'empêche pas les autres actions)
+	pairing      atomic.Bool     // --pair attend une association (n'empêche pas les autres actions)
+	closing      atomic.Bool     // sortie en cours : plus de rafraîchissement
+	lost         atomic.Bool     // bus de session perdu : attendre son retour et se relancer (waitHost)
+	relaunch     bool            // mise à jour réussie : relancer le nouveau binaire après la sortie
+	ctx          context.Context // annulé à l'arrêt demandé de l'icône (stop)
+	stop         context.CancelFunc
+	winCtx       context.Context // fenêtre Settings : fermée avec l'icône, bus perdu compris
+	closeWin     context.CancelFunc
+	resumed      bool // relancée après la perte du bus (trayResume)
 
 	machines  []string
 	games     []string
@@ -154,6 +157,7 @@ type trayApp struct {
 	gameSlots []*trayItem
 	doctor    *trayItem
 	clean     *trayItem
+	settings  *trayItem
 	update    *trayItem // sous-menu « Mettre à jour »
 	updSelf   *trayItem
 	updRun    *trayItem
@@ -162,7 +166,8 @@ type trayApp struct {
 // newTrayApp : icône sans menu (build).
 func newTrayApp() *trayApp {
 	ctx, stop := context.WithCancel(context.Background())
-	return &trayApp{ctx: ctx, stop: stop}
+	winCtx, closeWin := context.WithCancel(ctx)
+	return &trayApp{ctx: ctx, stop: stop, winCtx: winCtx, closeWin: closeWin}
 }
 
 // launcherRun : action du lanceur en sous-processus, sortie capturée, sans couleurs.
@@ -257,6 +262,7 @@ func (a *trayApp) build() {
 	systray.AddSeparator()
 	a.doctor = add("Diagnostic", "wsquashfs-launcher --doctor", a.diagnose)
 	a.clean = add("Ménage", "wsquashfs-launcher --clean", func() { a.runAction("Ménage", "--clean") })
+	a.settings = add("Settings…", "Proton par défaut, composants à installer, dossiers roms", a.openSettings)
 	update := systray.AddMenuItem("Mettre à jour", "Le lanceur, ou ses outils (Proton, umu, OptiScaler)")
 	a.update = newTrayItem(update, "Mettre à jour")
 	updSelf := update.AddSubMenuItem("Lanceur", "wsquashfs-launcher --update")
@@ -363,6 +369,11 @@ func (a *trayApp) refresh() {
 
 	a.setLong(a.doctor, "Diagnostic")
 	a.setLong(a.clean, "Ménage")
+	if a.settingsOpen.Load() {
+		a.settings.Disable()
+	} else {
+		a.settings.Enable()
+	}
 	a.setLong(a.update, "Mettre à jour")
 	a.setLong(a.updSelf, "Lanceur")
 	a.setLong(a.updRun, "Tools")
@@ -588,15 +599,8 @@ func (a *trayApp) diagnose() {
 		return
 	}
 	notify("Diagnostic : "+ui.Plural(problems, "problème", "problèmes"), "Rapport ouvert dans un terminal")
-	term := trayTerminal()
-	if term == "" {
-		notify("Diagnostic", "Aucun terminal trouvé : lancer wsquashfs-launcher --doctor")
-		return
-	}
-	script := `"$0" "$@"; echo; echo "Entrée pour fermer la fenêtre"; read -r _`
-	argv := []string{"sh", "-c", script, launcherExe(), "--doctor"}
-	if err := startDetached(term, terminalArgs(term, argv)...); err != nil {
-		notify("Terminal impossible", err.Error())
+	if err := openInTerminal("--doctor"); err != nil {
+		notify("Diagnostic", err.Error()+" : lancer wsquashfs-launcher --doctor")
 	}
 }
 
@@ -660,8 +664,17 @@ func toolVersions(comp string) []toolVersion {
 		return []toolVersion{{"GE-Proton", setupProtonVersion(reGEProton)}}
 	case "optiscaler":
 		return []toolVersion{{"OptiScaler", optiscalerVersion()}}
+	case "fsr4":
+		return []toolVersion{{"FSR4", setupVersionFile("fsr4")}}
+	case "gxvk":
+		return []toolVersion{{"GXVK", setupVersionFile("gxvk")}}
 	}
 	return nil
+}
+
+// setupVersionFile : fichier VERSION écrit par --setup dans ~/.local/share/wsquashfs/<dir>, "" si absent.
+func setupVersionFile(dir string) string {
+	return firstLineOf(filepath.Join(os.Getenv("HOME"), ".local/share/wsquashfs", dir, "VERSION"))
 }
 
 // setupProtonVersion : dossier du Proton le plus récent d'une famille parmi ceux de --setup. Ceux de Heroic
@@ -734,6 +747,18 @@ func runnerReport(runs []runnerResult) (string, string) {
 	return "Tools : " + strings.Join(parts, ", "), ui.Truncate(strings.Join(append(first, rest...), "\n"), 500)
 }
 
+// runSteps : --setup de chaque outil, avec les versions d'avant et d'après.
+func runSteps(steps []runnerStep, run func(...string) (string, error)) []runnerResult {
+	runs := make([]runnerResult, len(steps))
+	for i, st := range steps {
+		r := runnerResult{step: st, before: toolVersions(st.comp)}
+		r.out, r.err = run("--setup", st.comp)
+		r.after = toolVersions(st.comp)
+		runs[i] = r
+	}
+	return runs
+}
+
 // updateRunners : met à jour umu, les Proton et OptiScaler installés. Refusé pendant une partie : le ménage
 // des anciennes versions pourrait retirer le Proton en usage.
 func (a *trayApp) updateRunners() {
@@ -747,15 +772,7 @@ func (a *trayApp) updateRunners() {
 	}
 	defer a.end()
 	notify("Tools", "Mise à jour en cours (téléchargements possibles)…")
-	steps := runnerUpdateSteps(toolInstalled)
-	runs := make([]runnerResult, len(steps))
-	for i, st := range steps {
-		r := runnerResult{step: st, before: toolVersions(st.comp)}
-		r.out, r.err = launcherRun("--setup", st.comp)
-		r.after = toolVersions(st.comp)
-		runs[i] = r
-	}
-	title, body := runnerReport(runs)
+	title, body := runnerReport(runSteps(runnerUpdateSteps(toolInstalled), launcherRun))
 	notify(title, body)
 }
 
@@ -792,6 +809,7 @@ func (a *trayApp) ready() {
 // exit : retire le fichier de PID en sortant ; gardé pendant l'attente du bus (waitHost), pour que
 // --tray stop trouve encore l'icône.
 func (a *trayApp) exit() {
+	a.closeWin()
 	if !a.lost.Load() {
 		_ = os.Remove(trayPidFile())
 	}

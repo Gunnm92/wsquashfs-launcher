@@ -1,5 +1,40 @@
 # Done
 
+## TASK-058: Icône : fenêtre Settings (Proton par défaut, composants, dossiers roms)
+**Priority:** P2 | **Tags:** tray, setup
+**Updated:** 2026-12-28 22:39
+
+Entrée « Settings… » dans l'icône, qui ouvre une vraie fenêtre Qt (`qml6`, installé avec Plasma) : Proton par défaut, installation des composants, dossiers roms, icône à l'ouverture de session, installation complète dans un terminal. `--setup` reste tel quel, documentation comprise.
+
+### Plan
+
+**Fait (28/12)**
+- « Settings… » dans l'icône : fenêtre `tray_settings.qml` affichée par `qml6`, logique dans `tray_settings.go`. État lu à l'ouverture, seul ce qui a changé est appliqué.
+- Composants installés par `--setup <composant>`, dossiers par `--setup roms`, installation complète dans un terminal. `--setup` inchangé.
+- Famille de Proton absente : installée d'abord ; en cas d'échec l'ancien choix reste.
+- Vérifié dans SteamBox : rendu avec le thème Plasma, et bout en bout sur un bus privé (vrai menu, vrai qml6, GXVK installé, HOME jetable).
+- Reste : essai à la souris sur aibox et sur le Deck en mode Bureau (`qml6` vu dans les paquets de SteamOS 3.7 à 3.9, pas sur le Deck, éteint).
+
+---
+## TASK-057: Proton par défaut réglable : clé PROTON_DEFAULT (lanceur et manager)
+**Priority:** P2 | **Tags:** proton, manager
+**Updated:** 2026-12-28 22:39
+
+Choisir la famille de Proton par défaut de la machine (GE-Proton, proton-cachyos, UMU-Proton), toujours dans sa version la plus récente installée. Aujourd'hui GE-Proton est codé en dur (TASK-055).
+
+`PROTON=` dans les réglages machine ne convient pas : il passe devant le `WINE=` d'un jeu, fait ignorer le runner joint à l'image et bloque le lancement si ce Proton manque.
+
+### Plan
+
+**Fait (28/12)**
+- `PROTON_DEFAULT` lue par les couches de réglages ; la famille choisie passe en tête de `findProtonRunner`. Sans la clé, ordre inchangé (GE-Proton).
+- Famille absente ou valeur inconnue : avertissement, le jeu part avec l'ordre habituel. Visible dans `--show` et `--doctor`.
+- `SetMachineDefault` (agent) ne change que la ligne de la clé. Protocole inchangé.
+- Manager : clé dans le formulaire des machines et l'aide ; ordre automatique des Proton de l'aide remis à jour (il datait d'avant TASK-055).
+- `PROTON=`, `WINE=`, `--wine`, runner joint et version exacte du préfixe l'emportent ; Proton-CachyOS remplacé sous gamescope.
+- Vérifié : tests Go, 177 + 10 scénarios (3 nouveaux) dans SteamBox, suite du manager.
+
+---
 ## TASK-055: GE-Proton par défaut partout : plus de changement de Proton entre bureau et Steam
 **Priority:** P1 | **Tags:** proton, shaders
 **Updated:** 2026-12-27 09:11

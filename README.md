@@ -545,6 +545,14 @@ wsquashfs-launcher --tray on        # la lancer à l'ouverture de session (elle 
 wsquashfs-launcher --tray off       # ne plus la lancer à l'ouverture de session
 ```
 
+« Settings… » ouvre une fenêtre de réglages, sans passer par un terminal : Proton par défaut de
+la machine (`PROTON_DEFAULT`), composants à installer (GE-Proton, Proton-CachyOS, umu, OptiScaler,
+FSR4, GXVK : ce que fait `--setup <composant>`), dossiers roms où l'agent installe des jeux, icône à
+l'ouverture de session, et installation complète (`--setup`, dans un terminal). Rien n'est changé
+avant « Appliquer ». Une famille de Proton absente est installée d'abord ; si l'installation échoue,
+l'ancien choix reste. La fenêtre demande `qml6`, installé avec Plasma (`qt6-declarative` sur Arch ;
+sur Debian, `qml-qt6` et les modules `qml6-module-qtquick-controls`, `-layouts` et `-dialogs`).
+
 Quitter l'icône n'arrête ni l'agent ni les jeux. Si le bus de session D-Bus
 tombe, l'icône revient d'elle-même quand il répond de nouveau (elle s'arrête s'il reste absent 2 minutes). `--setup uninstall` retire le lancement
 à l'ouverture de session.

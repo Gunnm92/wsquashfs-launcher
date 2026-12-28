@@ -172,6 +172,20 @@ func terminalArgs(term string, argv []string) []string {
 	return append([]string{"-e"}, argv...)
 }
 
+// openInTerminal : commande du lanceur dans une fenêtre de terminal, gardée ouverte à la fin.
+func openInTerminal(args ...string) error {
+	term := trayTerminal()
+	if term == "" {
+		return errors.New("aucun terminal trouvé")
+	}
+	script := `"$0" "$@"; echo; echo "Entrée pour fermer la fenêtre"; read -r _`
+	argv := append([]string{"sh", "-c", script, launcherExe()}, args...)
+	if err := startDetached(term, terminalArgs(term, argv)...); err != nil {
+		return fmt.Errorf("terminal impossible (%w)", err)
+	}
+	return nil
+}
+
 // startDetached : lance un programme sans attendre (nouvelle session, entrées et sorties nulles) ;
 // le processus est récolté en arrière-plan.
 func startDetached(name string, args ...string) error {

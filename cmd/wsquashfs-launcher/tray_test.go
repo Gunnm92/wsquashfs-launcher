@@ -429,6 +429,14 @@ func TestToolVersions(t *testing.T) {
 	if got := toolVersions("ge-proton"); !slices.Equal(got, []toolVersion{{"GE-Proton", "GE-Proton11-5"}}) {
 		t.Errorf("ge-proton : %+v", got)
 	}
+	put(".local/share/wsquashfs/fsr4/VERSION", "4.1.0\n", 0o644)
+	put(".local/share/wsquashfs/gxvk/VERSION", "v1.2\n", 0o644)
+	if got := toolVersions("fsr4"); !slices.Equal(got, []toolVersion{{"FSR4", "4.1.0"}}) {
+		t.Errorf("fsr4 : %+v", got)
+	}
+	if got := toolVersions("gxvk"); !slices.Equal(got, []toolVersion{{"GXVK", "v1.2"}}) {
+		t.Errorf("gxvk : %+v", got)
+	}
 	if got := toolVersions("proton-cachyos"); !slices.Equal(got, []toolVersion{{"Proton-CachyOS", ""}}) {
 		t.Errorf("proton-cachyos : %+v", got)
 	}

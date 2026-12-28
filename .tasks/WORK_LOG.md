@@ -12,6 +12,20 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-058 — 2026-12-28
+**What:** « Settings… » dans l'icône : une fenêtre pour le Proton par défaut, les composants, les dossiers roms et l'ouverture de session.
+**Decisions:** Fenêtre QML par `qml6`, déjà installé avec Plasma (ni kdialog ni zenity ne convenaient) ; `--setup` inchangé, il fait le travail en dessous.
+**Outcome:** Vérifié de bout en bout dans SteamBox sur un bus privé. Restent les essais à la souris sur aibox et sur le Deck. Pas encore publié.
+
+---
+
+## TASK-057 — 2026-12-28
+**What:** Proton par défaut réglable par machine (`PROTON_DEFAULT`), depuis l'icône ou le manager.
+**Decisions:** Clé à part de `PROTON=`, qui s'impose aux jeux ; une famille, pas une version figée ; sans la clé, rien ne change.
+**Outcome:** Tests Go, 187 scénarios et suite du manager OK. Pas encore publié.
+
+---
+
 ## TASK-055 — 2026-12-27
 **What:** GE-Proton par défaut partout (bureau et gamescope), y compris pour les prefixes marqués `CachyOS-…` ; `--setup` l'installe en premier.
 **Decisions:** Changer de Proton recalcule les shaders ; vibration en mode XInput perdue au bureau, `PROTON=proton-cachyos` par jeu si besoin.
