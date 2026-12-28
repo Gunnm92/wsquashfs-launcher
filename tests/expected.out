@@ -2488,7 +2488,7 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
@@ -2497,7 +2497,7 @@ WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
   WINEPREFIX=ROOT/saves/sologame/pfx
@@ -2509,7 +2509,7 @@ WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Ser
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINESERVER -k
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [--version]
@@ -2520,7 +2520,7 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINE wine-tkg-fake cwd=ROOT/cache/wine/sologame args: [explorer] [/desktop=Solo_Game,1280x720] [ROOT/cache/wine/sologame/game/run me.exe] [--arg]
   WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
@@ -2529,7 +2529,7 @@ WINE wine-tkg-fake cwd=ROOT/cache/wine/sologame args: [explorer] [/desktop=Solo_
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINESERVER -w
 WINESERVER -k
 WINESERVER -w
@@ -2624,6 +2624,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d cache/wine/arcadegame -> 
@@ -2990,6 +2991,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d cache/wine/arcadegame -> 
@@ -3303,7 +3305,7 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
@@ -3312,7 +3314,7 @@ WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
   WINEPREFIX=ROOT/saves/sologame/pfx
@@ -3324,7 +3326,7 @@ WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Ser
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINESERVER -k
 WINESERVER -w
 WINE wine-tkg-fake cwd=ROOT args: [--version]
@@ -3335,7 +3337,7 @@ WINE wine-tkg-fake cwd=ROOT args: [--version]
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINE wine-tkg-fake cwd=ROOT/cache/wine/sologame args: [explorer] [/desktop=Solo_Game,1280x720] [ROOT/cache/wine/sologame/game/run me.exe] [--arg]
   WINEPREFIX=ROOT/saves/sologame/pfx
   WINEARCH=win64
@@ -3344,7 +3346,7 @@ WINE wine-tkg-fake cwd=ROOT/cache/wine/sologame args: [explorer] [/desktop=Solo_
   WINE_FULLSCREEN_FSR=0
   DXVK_ENABLE_NVAPI=0
   DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
-  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia
+  __GL_SHADER_DISK_CACHE_PATH=ROOT/cache/shaders/nvidia/sologame
 WINESERVER -w
 WINESERVER -k
 WINESERVER -w
@@ -3540,6 +3542,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d cache/wine/arcadegame -> 
@@ -5076,6 +5079,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d cache/wine/arcadegame -> 
@@ -5632,6 +5636,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d saves -> 
@@ -6180,6 +6185,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d saves -> 
@@ -6635,6 +6641,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d cache/wine/arcadegame -> 
@@ -7117,6 +7124,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d saves -> 
@@ -8528,6 +8536,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d cache/wine/old32 -> 
@@ -9301,6 +9310,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d saves -> 
@@ -10368,6 +10378,7 @@ d cache/sessions ->
 d cache/shaders -> 
 d cache/shaders/dxvk -> 
 d cache/shaders/nvidia -> 
+d cache/shaders/nvidia/sologame -> 
 d cache/shaders/vkd3d -> 
 d cache/wine -> 
 d saves -> 

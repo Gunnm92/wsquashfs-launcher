@@ -12,6 +12,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-060 — 2026-12-29
+**What:** Cache de shaders NVIDIA rangé par jeu : la limite peut enfin retirer les jeux anciens. `--clean` donne sa taille.
+**Decisions:** 50 Gio et 30 jours au lieu de 20 et 14 (éviter de recalculer pour rien) ; ancien dossier commun supprimé à la main, sans code de reprise.
+**Outcome:** Chaque jeu recalcule ses shaders une fois. À vérifier avec un vrai jeu NVIDIA.
+
+---
+
 ## TASK-059 — 2026-12-29
 **What:** Fenêtre Settings : les boutons du bas ne sont plus rognés, et la fenêtre s'élargit avec une police agrandie.
 **Decisions:** Marges portées par la barre, côté par côté ; test qui mesure la vraie fenêtre, sauté sans `qml6`.

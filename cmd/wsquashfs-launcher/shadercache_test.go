@@ -8,7 +8,28 @@ import (
 	"time"
 )
 
-// TestPruneNvidiaCache : au-delà de la limite, les caches les plus anciennement écrits partent
+// TestNvidiaCachePerGame : chaque jeu a son dossier. Dans un dossier commun, le pilote mélange les jeux
+// dans les mêmes fichiers : toujours récent, il n'était jamais retiré (28 Go sur SteamBox, 29/12).
+func TestNvidiaCachePerGame(t *testing.T) {
+	keepState(t)
+	isolateSaves(t)
+	for _, k := range []string{"__GL_SHADER_DISK_CACHE_PATH", "__GL_SHADER_DISK_CACHE_SIZE", "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP",
+		"DXVK_STATE_CACHE_PATH", "VKD3D_SHADER_CACHE_PATH", "DXVK_LOG_LEVEL", "VKD3D_DEBUG", "WINE_MONO_OVERRIDES",
+		"WINE_FULLSCREEN_FSR", "DISABLE_DXVK_NVAPI_VKREFLEX"} {
+		t.Setenv(k, "")
+	}
+	launch.hasNvidia, launch.vkreflexOn = "1", "0"
+	for _, key := range []string{"tekken8", "splitfiction"} {
+		launch.saveKey = key
+		configureGpuEnv()
+		want := filepath.Join(conf.cacheDir, "shaders", "nvidia", key)
+		if got := os.Getenv("__GL_SHADER_DISK_CACHE_PATH"); got != want || !isDirPath(want) {
+			t.Errorf("%s : cache %q, voulu %q (créé : %v)", key, got, want, isDirPath(want))
+		}
+	}
+}
+
+// TestPruneNvidiaCache : au-delà de la limite, les caches des jeux les plus anciennement joués partent
 // entiers, jusqu'à repasser dessous ; jamais un cache récent, ni rien sous la limite.
 func TestPruneNvidiaCache(t *testing.T) {
 	const day = 24 * time.Hour
@@ -29,7 +50,7 @@ func TestPruneNvidiaCache(t *testing.T) {
 			dir := t.TempDir()
 			add := func(app string, size int, age time.Duration) {
 				t.Helper()
-				sub := filepath.Join(dir, "GLCache", app, "pilote")
+				sub := filepath.Join(dir, app, "GLCache", "3d91", "pilote")
 				if err := os.MkdirAll(sub, 0o755); err != nil {
 					t.Fatal(err)
 				}
@@ -55,7 +76,7 @@ func TestPruneNvidiaCache(t *testing.T) {
 
 			n, freed := pruneNvidiaCache(dir, c.limit, 14*day)
 			var left []string
-			entries, _ := os.ReadDir(filepath.Join(dir, "GLCache"))
+			entries, _ := os.ReadDir(dir)
 			for _, e := range entries {
 				left = append(left, e.Name())
 			}

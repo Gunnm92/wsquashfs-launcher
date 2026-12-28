@@ -552,8 +552,9 @@ func configureGpuEnv() {
 		os.Setenv("DISABLE_DXVK_NVAPI_VKREFLEX", "1")
 	}
 	if launch.hasNvidia == "1" {
-		nvDir := nvidiaCacheDir()
+		nvDir := nvidiaGameCache(launch.saveKey)
 		_ = os.MkdirAll(nvDir, 0o755)
+		chownToTarget(nvidiaCacheDir())
 		chownToTarget(nvDir)
 		os.Setenv("__GL_SHADER_DISK_CACHE_PATH", nvDir)
 		os.Setenv("__GL_SHADER_DISK_CACHE_SIZE", "2147483648")

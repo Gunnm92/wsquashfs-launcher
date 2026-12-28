@@ -404,7 +404,7 @@ func cmdClean(args []string) int {
 }
 
 // cleanGame : --clean <jeu> : copies de travail et doublons de ce jeu, rien de global (ni archives, ni
-// jeux orphelins, ni anciens Proton, ni cache de shaders). Jeu en cours ou monté : rien n'est touché.
+// jeux orphelins, ni anciens Proton, ni shaders des autres jeux). Jeu en cours ou monté : rien n'est touché.
 func cleanGame(args []string) int {
 	key, name, ok := gameArg(args, "--clean", func(key string) bool {
 		return slices.Contains(knownGames(), key) || slices.ContainsFunc(workDirs(key), isDirPath)
@@ -445,12 +445,21 @@ func cleanGame(args []string) int {
 	case r.skip != "":
 		dups = "non cherchés : " + r.skip
 	}
-	ui.KV(2, ui.Pair{"Copie de travail", ui.SizeText(copies) + " libérés"}, ui.Pair{"Doublons", dups})
+	pairs := []ui.Pair{{"Copie de travail", ui.SizeText(copies) + " libérés"}, {"Doublons", dups}}
+	// Shaders : gardés tant que le jeu est là (les recalculer coûte des saccades).
+	var shaders int64
+	img, cache := gameImage(key), nvidiaGameCache(key)
+	if img != "" && !pathExists(img) && !imageUnavailable(img) && isDirPath(cache) {
+		shaders = filesSize(cache)
+		_ = os.RemoveAll(cache)
+		pairs = append(pairs, ui.Pair{"Shaders NVIDIA", ui.SizeText(shaders) + " libérés (image disparue)"})
+	}
+	ui.KV(2, pairs...)
 	if rc != 0 {
 		ui.Verdict(false, "Nettoyage incomplet : copie de travail gardée")
 		return rc
 	}
-	ui.Verdict(true, "Nettoyage terminé : "+ui.SizeText(copies+r.bytes)+" libérés")
+	ui.Verdict(true, "Nettoyage terminé : "+ui.SizeText(copies+r.bytes+shaders)+" libérés")
 	return 0
 }
 
@@ -523,8 +532,12 @@ func cleanAll() {
 	if len(protons) > 0 {
 		bilan = append(bilan, ui.Pair{"Proton", ui.Plural(len(protons), "ancienne version retirée", "anciennes versions retirées") + ", " + ui.SizeText(protonsFreed) + " libérés"})
 	}
-	if shaders > 0 {
-		bilan = append(bilan, ui.Pair{"Cache de shaders NVIDIA", ui.Plural(shaders, "ancien jeu retiré", "anciens jeux retirés") + ", " + ui.SizeText(shadersFreed) + " libérés"})
+	if left := filesSize(nvidiaCacheDir()); shaders > 0 || left > 0 {
+		text := ui.SizeText(left) + " gardés"
+		if shaders > 0 {
+			text = ui.Plural(shaders, "ancien jeu retiré", "anciens jeux retirés") + ", " + ui.SizeText(shadersFreed) + " libérés, " + ui.SizeText(left) + " gardés"
+		}
+		bilan = append(bilan, ui.Pair{"Cache de shaders NVIDIA", text})
 	}
 
 	if skipped := len(busy) + len(noImage) + len(failed); skipped > 0 {

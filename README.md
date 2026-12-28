@@ -266,12 +266,13 @@ wsquashfs-launcher --pack MonJeu.pc            # → MonJeu.wsquashfs
 # chaque famille est gardée, ainsi qu'un Proton en cours d'utilisation ; un
 # prefix créé par une version retirée passe à la plus récente de sa famille.
 # Proton du système, de Steam ou de Heroic : jamais touchés.
-# Cache de shaders NVIDIA au-delà de 20 Gio : les jeux les plus anciens en sortent, jamais ceux des
-# 14 derniers jours (fait aussi à la fin d'une partie) ; ce cache se reconstruit au lancement.
+# Cache de shaders NVIDIA (un dossier par jeu) au-delà de 50 Gio : les jeux les plus anciens en
+# sortent, jamais ceux des 30 derniers jours (fait aussi à la fin d'une partie) ; ce cache se
+# reconstruit au lancement, au prix de saccades. Le bilan donne sa taille.
 wsquashfs-launcher --clean
 
-# Un seul jeu : sa copie de travail et ses doublons, rien d'autre (ni archives, ni
-# Proton, ni autres jeux). Jeu désigné par son nom, son image ou son dossier .pc,
+# Un seul jeu : sa copie de travail et ses doublons (et ses shaders NVIDIA si son image a
+# disparu), rien d'autre (ni archives, ni Proton, ni autres jeux). Jeu désigné par son nom, son image ou son dossier .pc,
 # comme pour --clear et --erase. Jeu inconnu, en cours ou monté : rien n'est
 # supprimé, code de sortie 1.
 wsquashfs-launcher --clean "Nom du jeu"

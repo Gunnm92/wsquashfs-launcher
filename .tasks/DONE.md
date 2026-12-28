@@ -1,5 +1,24 @@
 # Done
 
+## TASK-060: Cache de shaders NVIDIA : un dossier par jeu, limite relevée à 50 Gio
+**Priority:** P2
+**Updated:** 2026-12-28 23:45
+
+Constaté par l'utilisateur le 29/12/2026 dans SteamBox : cache de 28 Go, `--clean` ne retire rien et ne dit rien.
+
+Cause : la limite (TASK-022) retire des dossiers `GLCache/<application>` entiers, du plus ancien au plus récent. Le pilote range presque tous les jeux dans le même dossier (27,7 Go) : toujours récent, il n'est jamais retiré.
+
+Décisions de l'utilisateur : ancien dossier commun supprimé à la main, pas de code de reprise ; 20 Gio trop juste, ne pas recalculer les shaders pour rien.
+
+### Plan
+
+**Fait (29/12/2026)**
+- Un dossier de shaders par jeu : `shaders/nvidia/<clé>` (`nvidiaGameCache`). La purge retire des jeux entiers, du plus anciennement joué au plus récent.
+- Limite de 50 Gio, jamais un jeu des 30 derniers jours (20 Gio et 14 jours avant).
+- `--clean` donne la taille du cache dans son bilan. `--clean <jeu>` retire les shaders du jeu si son image a disparu, pas si le disque n'est sans doute pas monté.
+- Ancien dossier commun (27,7 Go) supprimé à la main dans SteamBox. Pas de code de reprise : sur aibox, un ancien `GLCache` compte comme un jeu et vieillit.
+
+---
 ## TASK-059: Fenêtre Settings : boutons « Annuler » et « Appliquer » rognés en bas
 **Priority:** P2
 **Updated:** 2026-12-28 23:09

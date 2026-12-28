@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"wsquashfs-launcher/internal/savesync"
+	"wsquashfs-launcher/internal/ui"
 )
 
 // cleanRig : ludothèque jetable où le ménage global a quelque chose à retirer partout : deux jeux avec
@@ -289,5 +290,60 @@ func TestMaintenancePassesGameToClean(t *testing.T) {
 	}
 	if got := removed(t, before, r.files(t)); len(got) > 0 {
 		t.Errorf("retiré : %q", got)
+	}
+}
+
+// Shaders NVIDIA : --clean <jeu> garde ceux d'un jeu présent (les recalculer coûte des saccades), et
+// retire ceux d'un jeu dont l'image a disparu, sauf si son disque n'est sans doute pas monté.
+func TestCleanGameShaders(t *testing.T) {
+	cases := []struct {
+		name string
+		gone func(t *testing.T, r cleanRig)
+		want bool // shaders gardés
+	}{
+		{"image présente", func(*testing.T, cleanRig) {}, true},
+		{"image disparue", func(t *testing.T, r cleanRig) {
+			if err := os.RemoveAll(r.images + "/Split Fiction.pc"); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"disque non monté", func(t *testing.T, r cleanRig) {
+			if err := os.RemoveAll(r.images); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := newCleanRig(t)
+			mine, other := nvidiaGameCache("splitfiction"), nvidiaGameCache("othergame")
+			writeTree(t, mine, map[string]string{"GLCache/a/b.bin": "shaders"})
+			writeTree(t, other, map[string]string{"GLCache/a/b.bin": "shaders"})
+			c.gone(t, r)
+			out, _ := capteUI(t)
+			if rc := cmdClean([]string{"Split Fiction"}); rc != 0 {
+				t.Fatalf("code %d", rc)
+			}
+			if got := pathExists(mine); got != c.want {
+				t.Errorf("shaders gardés : %v, voulu %v", got, c.want)
+			}
+			if !pathExists(other) {
+				t.Error("shaders d'un autre jeu retirés")
+			}
+			if got := !strings.Contains(out.String(), "Shaders NVIDIA"); got != c.want {
+				t.Errorf("sortie :\n%s", out)
+			}
+		})
+	}
+}
+
+// Le bilan global dit la taille du cache de shaders, même quand rien n'en est retiré.
+func TestCleanReportsShaderCacheSize(t *testing.T) {
+	newCleanRig(t)
+	writeTree(t, nvidiaGameCache("splitfiction"), map[string]string{"GLCache/a/b.bin": strings.Repeat("x", 3000)})
+	out, _ := capteUI(t)
+	cmdClean(nil)
+	if s := out.String(); !strings.Contains(s, "Cache de shaders NVIDIA") || !strings.Contains(s, ui.SizeText(3000)+" gardés") {
+		t.Errorf("sortie :\n%s", s)
 	}
 }

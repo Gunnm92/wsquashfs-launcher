@@ -16,55 +16,59 @@ import (
 )
 
 const (
-	nvidiaCacheMax  = 20 << 30            // au-delà, les caches les plus anciens sont retirés
-	nvidiaCacheKeep = 14 * 24 * time.Hour // jamais retiré si le pilote y a écrit depuis
+	nvidiaCacheMax  = 50 << 30            // au-delà, les caches les plus anciens sont retirés
+	nvidiaCacheKeep = 30 * 24 * time.Hour // jamais retiré si le pilote y a écrit depuis
 )
 
-// nvidiaCacheDir : dossier donné au pilote.
+// nvidiaCacheDir : caches de tous les jeux.
 func nvidiaCacheDir() string { return conf.cacheDir + "/shaders/nvidia" }
 
-// pruneNvidiaCache : ramène le cache sous limit en retirant des caches d'application entiers
-// (GLCache/<application>), du plus anciennement écrit au plus récent. La date vient des fichiers : le
+// nvidiaGameCache : cache du jeu de clé key, donné au pilote. Un dossier par jeu : dans un dossier
+// commun, le pilote mélange les jeux dans les mêmes fichiers, et rien ne peut être retiré à part.
+func nvidiaGameCache(key string) string { return filepath.Join(nvidiaCacheDir(), key) }
+
+// pruneNvidiaCache : ramène le cache sous limit en retirant des caches de jeux entiers
+// (dir/<clé>), du plus anciennement écrit au plus récent. La date vient des fichiers : le
 // pilote en ajoute presque à chaque partie, et la date de lecture manque sur un disque noatime.
 // Retourne le nombre de caches retirés et la place libérée.
 func pruneNvidiaCache(dir string, limit int64, keep time.Duration) (n int, freed int64) {
-	type appCache struct {
+	type gameCache struct {
 		path string
 		size int64
 		last time.Time
 	}
-	var apps []appCache
+	var games []gameCache
 	var total int64
-	entries, _ := os.ReadDir(dir + "/GLCache")
+	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
-		a := appCache{path: filepath.Join(dir, "GLCache", e.Name())}
-		_ = filepath.Walk(a.path, func(_ string, info os.FileInfo, err error) error {
+		g := gameCache{path: filepath.Join(dir, e.Name())}
+		_ = filepath.Walk(g.path, func(_ string, info os.FileInfo, err error) error {
 			if err == nil && info.Mode().IsRegular() {
-				a.size += info.Size()
-				if info.ModTime().After(a.last) {
-					a.last = info.ModTime()
+				g.size += info.Size()
+				if info.ModTime().After(g.last) {
+					g.last = info.ModTime()
 				}
 			}
 			return nil
 		})
-		total += a.size
-		apps = append(apps, a)
+		total += g.size
+		games = append(games, g)
 	}
-	slices.SortFunc(apps, func(x, y appCache) int {
+	slices.SortFunc(games, func(x, y gameCache) int {
 		return cmp.Or(x.last.Compare(y.last), cmp.Compare(x.path, y.path))
 	})
-	for _, a := range apps {
-		if total <= limit || time.Since(a.last) < keep {
+	for _, g := range games {
+		if total <= limit || time.Since(g.last) < keep {
 			break
 		}
-		if os.RemoveAll(a.path) != nil {
+		if os.RemoveAll(g.path) != nil {
 			continue
 		}
-		total -= a.size
-		freed += a.size
+		total -= g.size
+		freed += g.size
 		n++
 	}
 	return n, freed
