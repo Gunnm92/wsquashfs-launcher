@@ -39,6 +39,8 @@ Sauvegardes :
         Ménage sans risque : cache, doublons, jeux sans image ni sauvegarde,
         anciennes versions de GE-Proton, UMU-Proton et proton-cachyos (la plus
         récente gardée).
+  wsquashfs-launcher --clean <jeu>
+        Même ménage pour ce jeu seul : sa copie de travail et ses doublons.
   wsquashfs-launcher --clear [jeu]
         Ne garde que drive_c/users (sans archive, confirmation demandée).
   wsquashfs-launcher --erase [jeu]

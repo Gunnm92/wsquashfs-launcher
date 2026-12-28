@@ -42,6 +42,8 @@ Sauvegardes :
         Ménage sans risque : cache, doublons, jeux sans image ni sauvegarde,
         anciennes versions de GE-Proton, UMU-Proton et proton-cachyos (la plus
         récente gardée).
+  wsquashfs-launcher --clean <jeu>
+        Même ménage pour ce jeu seul : sa copie de travail et ses doublons.
   wsquashfs-launcher --clear [jeu]
         Ne garde que drive_c/users (sans archive, confirmation demandée).
   wsquashfs-launcher --erase [jeu]
@@ -6139,8 +6141,13 @@ l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/win
   ✓ Solo Game  gardé SIZE (drive_c/users)
 == rc=0
 ################ clear-none
-– Aucune sauvegarde pour Unknown
-== rc=0
+-- stderr
+Erreur : aucune sauvegarde pour Unknown
+== rc=1
+################ clear-empty
+-- stderr
+Erreur : nom de jeu vide (rien n'a été supprimé)
+== rc=1
 ################ clear-all
 ╭──────────────────────────────────────╮
 │ Sauvegardes réduites à drive_c/users │
@@ -7957,6 +7964,11 @@ En cours ou montés, ignorés (SIZE)
 ✓ Nettoyage terminé : 0 o libérés
 == rc=0
 ## Old32 (verrouillé) après --clean : monté
+################ clean-one-locked
+-- stderr
+Erreur : Old32 est en cours ou monté : rien n'a été supprimé (quitter le jeu, ou --umount)
+== rc=1
+## Old32 (verrouillé) après --clean Old32 : monté
 ################ unlocked
 ╭────────────────────╮
 │ WSquashFS Launcher │
@@ -9623,6 +9635,39 @@ l saves/sologame/pfx/drive_c/windows/syswow64/dxgi.dll -> ROOT/dxvk/x32/dxgi.dll
 l saves/sologame/pfx/drive_c/windows/syswow64/kernel32.dll -> ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/lib/wine/i386-windows/kernel32.dll
 l src/Arcade Game.wine/drive_c/users/steamuser/Music -> /userdata/system/Music
 l src/Arcade Game.wine/drive_c/windows/system32/dxgi.dll -> /userdata/system/wine/dxvk/x64/dxgi.dll
+################ clean-refused 'Unknown'
+-- stderr
+Erreur : jeu inconnu : Unknown (rien n'a été supprimé ; jeux connus : --list)
+== rc=1
+################ clean-refused ''
+-- stderr
+Erreur : nom de jeu vide (rien n'a été supprimé)
+== rc=1
+################ clean-refused '/'
+-- stderr
+Erreur : nom de jeu invalide : « / » (rien n'a été supprimé)
+== rc=1
+################ clean-refused '--force'
+-- stderr
+Usage : LAUNCHER --clean [jeu] (un seul jeu, nom entre guillemets)
+== rc=1
+################ clean-two
+-- stderr
+Usage : LAUNCHER --clean [jeu] (un seul jeu, nom entre guillemets)
+== rc=1
+## avant --clean <jeu> : arcadegame temoin, Config.exe 1
+################ clean-one
+╭─────────────╮
+│ Nettoyage   │
+│ Arcade Game │
+╰─────────────╯
+  Copie de travail : 0 o libérés
+  Doublons         : 1 fichier, 2 o libérés
+
+✓ Nettoyage terminé : 2 o libérés
+== rc=0
+## après --clean <jeu> : temoin, Config.exe 0
+## archives après --clean <jeu> : Jeu-A-20261101-100000.tar.zst Jeu-A-20261102-100000.tar.zst Jeu-A-20261103-100000.tar.zst Jeu-A-20261104-100000.tar.zst
 ################ umount-final
 == rc=0
 ## montages restants : 0
@@ -10284,8 +10329,14 @@ WINESERVER -k
 == rc=0
 ## contenu de l'archive : drive_c/users/steamuser/Documents/slot1.sav drive_c/users/steamuser/Music/.wh..wh..opq drive_c/users/wsqtest/.wh..wh..opq
 ################ erase-none
-– Aucune sauvegarde pour Unknown
-== rc=0
+-- stderr
+Erreur : aucune sauvegarde pour Unknown
+== rc=1
+################ erase-empty
+-- stderr
+Erreur : nom de jeu vide (rien n'a été supprimé)
+== rc=1
+## sauvegardes après --erase "" : 10 jeux
 ################ erase-all
 ╭────────────────────────────╮
 │ Effacement des sauvegardes │

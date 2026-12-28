@@ -28,7 +28,7 @@ func gameKey(name string) string {
 	return keySyncer().NameKey(name)
 }
 
-// savedKey : gameKey pour --save, --clear et --erase : à nom d'affichage égal, le contexte qui a des
+// savedKey : gameKey pour --save : à nom d'affichage égal, le contexte qui a des
 // sauvegardes (savesync.SavedKey).
 func savedKey(name string) string {
 	return keySyncer().SavedKey(name)

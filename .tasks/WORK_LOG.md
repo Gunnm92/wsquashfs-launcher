@@ -12,6 +12,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-056 — 2026-12-29
+**What:** `--clean <jeu>` ne traite que ce jeu ; `--clean`, `--clear` et `--erase` refusent un nom vide, invalide ou inconnu, avec un code d'erreur.
+**Decisions:** Une seule résolution du jeu nommé pour les trois commandes (`gameArg`) ; jeu monté ou en cours : refus, sans rien démonter.
+**Outcome:** `--clear ""` et `--erase ""` visaient le dossier de toutes les sauvegardes : corrigé et testé.
+
+---
+
 ## TASK-058 — 2026-12-28
 **What:** « Settings… » dans l'icône : une fenêtre pour le Proton par défaut, les composants, les dossiers roms et l'ouverture de session.
 **Decisions:** Fenêtre QML par `qml6`, déjà installé avec Plasma (ni kdialog ni zenity ne convenaient) ; `--setup` inchangé, il fait le travail en dessous.

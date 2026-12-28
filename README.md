@@ -270,6 +270,12 @@ wsquashfs-launcher --pack MonJeu.pc            # → MonJeu.wsquashfs
 # 14 derniers jours (fait aussi à la fin d'une partie) ; ce cache se reconstruit au lancement.
 wsquashfs-launcher --clean
 
+# Un seul jeu : sa copie de travail et ses doublons, rien d'autre (ni archives, ni
+# Proton, ni autres jeux). Jeu désigné par son nom, son image ou son dossier .pc,
+# comme pour --clear et --erase. Jeu inconnu, en cours ou monté : rien n'est
+# supprimé, code de sortie 1.
+wsquashfs-launcher --clean "Nom du jeu"
+
 # Plus profond : ne garder que drive_c/users (sauvegardes de partie) de tous
 # les jeux, ou d'un seul. Prefix recréé au lancement suivant ; scores et
 # réglages écrits ailleurs (jeux arcade, dossier du jeu, registre) perdus.
@@ -336,7 +342,7 @@ wsquashfs-launcher /chemin/Jeu
 `--setup` installe une complétion bash (`~/.local/share/wsquashfs/completion.bash`,
 chargée par `~/.bashrc` ; nouveau terminal pour en profiter). Tab complète les
 commandes (`--sy` → `--sync`), les jeux qui ont des sauvegardes sur cette machine
-(`--sync`, `--save`, `--clear`, `--erase` ; avec les dossiers déclarés et les jeux
+(`--sync`, `--save`, `--clean`, `--clear`, `--erase` ; avec les dossiers déclarés et les jeux
 Switch pour `--sync`), les mots-clés (`status`, `dir`, `forget`, `reset`, `run`,
 `json`…), les machines associées (`--sync forget`, `--pair forget`), les dossiers
 déclarés (`--sync dir forget`) et les runners (`--wine`). Les noms avec espaces
@@ -969,7 +975,7 @@ echo $DISPLAY
 
 ```bash
 # Supprimer uniquement le cache d'un jeu
-rm -rf ~/.cache/wsquashfs/wine/"Nom du Jeu"
+wsquashfs-launcher --clean "Nom du Jeu"
 
 # Supprimer tous les caches (drive_c/users est repris à l'extraction suivante)
 wsquashfs-launcher --clean

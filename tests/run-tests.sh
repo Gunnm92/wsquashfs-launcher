@@ -653,6 +653,8 @@ echo "## archives après --clean : $(names_in "$BACKUPS" | paste -sd ' ')" >> "$
 rm -rf "$BACKUPS"
 step clear-one     "$L" --clear "Solo Game"
 step clear-none    "$L" --clear "Unknown"
+# Argument vide (variable non définie) : refusé, il désignait le dossier de toutes les sauvegardes.
+step clear-empty   "$L" --clear ""
 step clear-all     "$L" --clear
 snapshot after-clear
 note "archives après --clear : $(names_in "$BACKUPS" | wc -l)"
@@ -699,6 +701,8 @@ step locked-other  env WSQUASHFS_UMU=0 "$L" "$ROMS/Solo Game.wsquashfs"
 note "Old32 (verrouillé) après le lancement d'un autre jeu : $(mounted "${ROOT}/cache/wine/old32")"
 step clean-locked  "$L" --clean
 note "Old32 (verrouillé) après --clean : $(mounted "${ROOT}/cache/wine/old32")"
+step clean-one-locked "$L" --clean "$ROMS/Old32.wsquashfs"
+note "Old32 (verrouillé) après --clean Old32 : $(mounted "${ROOT}/cache/wine/old32")"
 stop_background
 step unlocked      env WSQUASHFS_UMU=0 "$L" "$ROMS/Solo Game.wsquashfs"
 note "Old32 (libéré) après le lancement d'un autre jeu : $(mounted "${ROOT}/cache/wine/old32")"
@@ -765,6 +769,18 @@ cp "$P/drive_c/Game Dir/Bin/Config.exe" "$ROOT/saves/arcadegame/pfx/drive_c/Game
 echo modified > "$ROOT/saves/arcadegame/pfx/drive_c/Game Dir/Bin/Game.EXE"
 step clean-dup     "$L" --clean
 snapshot after-clean-dup
+
+# --clean <jeu> : ce jeu seul. Archives en trop et copie de travail d'un autre jeu : gardées.
+cp "$P/drive_c/Game Dir/Bin/Config.exe" "$ROOT/saves/arcadegame/pfx/drive_c/Game Dir/Bin/Config.exe"
+mkdir -p "$BACKUPS" "$ROOT/cache/wine/arcadegame" "$ROOT/cache/wine/temoin"
+for d in 01 02 03 04; do printf 'x' > "${BACKUPS}/Jeu-A-202611${d}-100000.tar.zst"; done
+for a in "Unknown" "" "/" "--force"; do step "clean-refused '$a'" "$L" --clean "$a"; done
+step clean-two     "$L" --clean "Arcade Game" "Solo Game"
+note "avant --clean <jeu> : $(names_in "$ROOT/cache/wine" | paste -sd ' '), Config.exe $(names_in "$ROOT/saves/arcadegame/pfx/drive_c/Game Dir/Bin" | grep -c Config)"
+step clean-one     "$L" --clean "$ROMS/Arcade Game.wsquashfs"
+note "après --clean <jeu> : $(names_in "$ROOT/cache/wine" | paste -sd ' '), Config.exe $(names_in "$ROOT/saves/arcadegame/pfx/drive_c/Game Dir/Bin" | grep -c Config)"
+echo "## archives après --clean <jeu> : $(names_in "$BACKUPS" | paste -sd ' ')" >> "$OUT"
+rm -rf "$BACKUPS" "$ROOT/cache/wine/temoin"
 
 step umount-final  "$L" --umount
 note "montages restants : $(mount | grep -cF "$ROOT")"
@@ -838,6 +854,8 @@ echo partie > "$ROOT/saves/arcadegame/pfx/drive_c/users/steamuser/Documents/slot
 step erase-one     "$L" --erase "Arcade Game"
 note "contenu de l'archive : $(tar -tf "$BACKUPS"/arcadegame-*.tar.zst 2>&1 | grep -v '/$\|/\.wh\.\.opq$' | sort | paste -sd ' ')"
 step erase-none    "$L" --erase "Unknown"
+step erase-empty   "$L" --erase ""
+note "sauvegardes après --erase \"\" : $(names_in "$ROOT/saves" | wc -l) jeux"
 step erase-all     "$L" --erase
 snapshot after-erase
 note "archives après --erase : $(names_in "$BACKUPS" | normalize | paste -sd ' ')"

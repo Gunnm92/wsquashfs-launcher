@@ -280,7 +280,7 @@ func TestCommandsSkipEmptyNamesake(t *testing.T) {
 	if got := savedKey("Arcade Game"); got != "segaallsarcadegame" {
 		t.Errorf("savedKey = %q", got)
 	}
-	if got, ok := saveTargetsOf([]string{"Arcade Game"}); !ok || len(got) != 1 || got[0] != "segaallsarcadegame" {
+	if got, ok := saveTargetsOf([]string{"Arcade Game"}, "--erase"); !ok || len(got) != 1 || got[0] != "segaallsarcadegame" {
 		t.Errorf("saveTargetsOf = %v %v", got, ok)
 	}
 }

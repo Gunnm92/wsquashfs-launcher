@@ -19,7 +19,7 @@ import (
 func maintenanceMain() int {
 	switch launch.action {
 	case "clean":
-		cmdClean()
+		return cmdClean(launch.cmdArgs)
 	case "clear":
 		return cmdClear(launch.cmdArgs)
 	case "erase":

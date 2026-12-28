@@ -53,6 +53,8 @@ func TestCompleteLine(t *testing.T) {
 		"wsquashfs-launcher --sync dir forget ":       "hookshot",
 		"wsquashfs-launcher --save T":                 `Tekken\ 8`,
 		"wsquashfs-launcher --erase ":                 `Castlevania\ -\ Belmont\'s\ Curse|Hollow\ Knight|Tekken\ 8`,
+		"wsquashfs-launcher --clean T":                `Tekken\ 8`,
+		"wsquashfs-launcher --clean Tekken ":          "", // un seul jeu
 		"wsquashfs-launcher --pair ":                  "forget|port|reset|roms",
 		"wsquashfs-launcher --pair forget ":           "wsquashfs-manager",
 		"wsquashfs-launcher --pair roms ":             "", // un dossier : noms de fichiers

@@ -1,6 +1,6 @@
 package main
 
-// Commandes --clean (copies de travail, doublons, jeux sans image ni sauvegarde), --clear (ne garde
+// Commandes --clean (copies de travail, doublons, jeux sans image ni sauvegarde ; ou un seul jeu), --clear (ne garde
 // que drive_c/users) et --erase (archive, puis efface les sauvegardes d'un jeu).
 
 import (
@@ -69,6 +69,11 @@ func cleanSaves(name string) cleanResult {
 	if lock != nil {
 		defer lock.Close()
 	}
+	return dedupSaves(name)
+}
+
+// dedupSaves : cleanSaves, verrou du jeu tenu par l'appelant.
+func dedupSaves(name string) cleanResult {
 	// Couche haute de l'overlay : game/ (jeu seul), sinon pfx/ (image qui contient le prefix).
 	upper := savesGameDir(name)
 	if !isDirPath(upper) {
@@ -261,6 +266,25 @@ func sameContent(a, b string) bool {
 	}
 }
 
+// workDirs : copies de travail d'un jeu (clé key), présentes ou non.
+func workDirs(key string) []string {
+	return []string{conf.cacheDir + "/mnt/" + key, conf.cacheDir + "/wine/" + key, conf.savesDir + "/.work/" + key, conf.cacheDir + "/work/" + key}
+}
+
+// removeWorkDir : supprime une copie de travail (un des workDirs d'un jeu arrêté et non monté, verrou
+// tenu par l'appelant). Faux, et copie gardée, si ses sauvegardes de partie n'ont pas pu être mises de
+// côté (mode copy : elles sont dans la copie).
+func removeWorkDir(d string) (freed int64, ok bool) {
+	g := filepath.Base(d)
+	if filepath.Dir(d) == conf.cacheDir+"/wine" && !stashCopyUsers(d, g) {
+		ui.Warn(g + " : sauvegardes de la copie de travail impossibles à mettre de côté, copie gardée")
+		return 0, false
+	}
+	freed = filesSize(d)
+	_ = os.RemoveAll(d)
+	return freed, true
+}
+
 // cleanCache : copies de travail (mnt, wine, work) des jeux qui ne tournent pas.
 // Retourne la place libérée (fichiers des copies supprimées).
 func cleanCache() (freed int64) {
@@ -284,13 +308,8 @@ func cleanCache() (freed int64) {
 			}
 			continue
 		}
-		// Mode copy : les sauvegardes de partie sont dans la copie.
-		if filepath.Dir(d) != conf.cacheDir+"/wine" || stashCopyUsers(d, g) {
-			freed += filesSize(d)
-			_ = os.RemoveAll(d)
-		} else {
-			ui.Warn(g + " : sauvegardes de la copie de travail impossibles à mettre de côté, copie gardée")
-		}
+		n, _ := removeWorkDir(d)
+		freed += n
 		if lock != nil {
 			lock.Close()
 		}
@@ -375,10 +394,70 @@ func filesSize(dir string) (total int64) {
 	return total
 }
 
-// cmdClean : --clean. Ménage sans risque : copies de travail, doublons
+// cmdClean : --clean [jeu]. Sans jeu : ménage de toute la ludothèque ; un jeu nommé : lui seul.
+func cmdClean(args []string) int {
+	if len(args) > 0 {
+		return cleanGame(args)
+	}
+	cleanAll()
+	return 0
+}
+
+// cleanGame : --clean <jeu> : copies de travail et doublons de ce jeu, rien de global (ni archives, ni
+// jeux orphelins, ni anciens Proton, ni cache de shaders). Jeu en cours ou monté : rien n'est touché.
+func cleanGame(args []string) int {
+	key, name, ok := gameArg(args, "--clean", func(key string) bool {
+		return slices.Contains(knownGames(), key) || slices.ContainsFunc(workDirs(key), isDirPath)
+	})
+	if !ok {
+		return 1
+	}
+	if key == "" {
+		return fail("jeu inconnu : " + name + " (rien n'a été supprimé ; jeux connus : --list)")
+	}
+	shown := shownName(key)
+	lock, idle := lockIdleGame(key)
+	if lock != nil {
+		defer lock.Close()
+	}
+	if !idle || isMountPoint(conf.cacheDir+"/mnt/"+key) {
+		return fail(shown + " est en cours ou monté : rien n'a été supprimé (quitter le jeu, ou --umount)")
+	}
+	ui.Title("Nettoyage", shown)
+	rc, copies := 0, int64(0)
+	for _, d := range workDirs(key) {
+		if !isDirPath(d) {
+			continue
+		}
+		n, ok := removeWorkDir(d)
+		copies += n
+		if !ok {
+			rc = 1
+		}
+	}
+	r := dedupSaves(key)
+	dups := "aucun à retirer"
+	switch {
+	case r.n > 0:
+		dups = ui.Plural(r.n, "fichier", "fichiers") + ", " + ui.SizeText(r.bytes) + " libérés"
+	case r.skip == skipNoImage:
+		dups = "non cherchés : image inconnue (lancer le jeu une fois)"
+	case r.skip != "":
+		dups = "non cherchés : " + r.skip
+	}
+	ui.KV(2, ui.Pair{"Copie de travail", ui.SizeText(copies) + " libérés"}, ui.Pair{"Doublons", dups})
+	if rc != 0 {
+		ui.Verdict(false, "Nettoyage incomplet : copie de travail gardée")
+		return rc
+	}
+	ui.Verdict(true, "Nettoyage terminé : "+ui.SizeText(copies+r.bytes)+" libérés")
+	return 0
+}
+
+// cleanAll : --clean sans jeu. Ménage sans risque : copies de travail, doublons
 // certains des sauvegardes, archives les plus anciennes de --erase. Les jeux
 // sont regroupés par rubrique : doublons retirés (tableau), puis bilan.
-func cmdClean() {
+func cleanAll() {
 	ui.Title("Nettoyage", "copies de travail et doublons des sauvegardes")
 	cacheFreed := cleanCache()
 	archives, archivesFreed := pruneBackups()
@@ -537,16 +616,51 @@ func forgetGameSaves(name string) {
 	_ = os.Remove(filepath.Join(conf.savesDir, ".images", name))
 }
 
-// saveTargetsOf : clés des jeux visés par --clear ou --erase (un seul, ou tous). Un jeu se désigne
-// par son nom (d'image ou d'affichage) ou par sa clé. ok faux si le jeu nommé n'a pas de sauvegarde.
-func saveTargetsOf(args []string) ([]string, bool) {
+// gameArg : jeu nommé par --clean, --clear ou --erase (flag) : son nom (d'image ou d'affichage), sa clé,
+// son image ou son dossier .pc, avec ou sans « / » final. ok faux, message affiché, pour un argument en
+// trop, une option ou un nom refusé par ValidGame : vide, « / », « . » ou « .. » désigneraient le
+// dossier de toutes les sauvegardes. key vide : aucun jeu que known reconnaît (name : le nom compris).
+func gameArg(args []string, flag string, known func(key string) bool) (key, name string, ok bool) {
+	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
+		ui.Usage(os.Args[0] + " " + flag + " [jeu] (un seul jeu, nom entre guillemets)")
+		return "", "", false
+	}
+	name = savesync.GameNameOf(args[0])
+	if !savesync.ValidGame(name) {
+		msg := "nom de jeu invalide : « " + args[0] + " »"
+		if args[0] == "" {
+			msg = "nom de jeu vide"
+		}
+		ui.Error(msg + " (rien n'a été supprimé)")
+		return "", "", false
+	}
+	has := func(k string) bool { return savesync.ValidGame(k) && known(k) }
+	// Un chemin désigne son propre contexte, pas un homonyme d'un autre système.
+	if strings.Contains(args[0], "/") {
+		if p, err := filepath.Abs(args[0]); err == nil && has(imageKey(p)) {
+			return imageKey(p), name, true
+		}
+	}
+	if key = keySyncer().KeyAmong(name, has); has(key) {
+		return key, name, true
+	}
+	return "", name, true
+}
+
+// saveTargetsOf : clés des jeux visés par --clear ou --erase (flag) : un seul, ou tous. ok faux,
+// message affiché, si l'argument est refusé (gameArg) ou si le jeu n'a pas de sauvegarde.
+func saveTargetsOf(args []string, flag string) ([]string, bool) {
 	if len(args) == 0 {
 		return savedGames(), true
 	}
-	name := savesync.GameNameOf(args[0])
-	key := savedKey(name)
-	if !isDirPath(conf.savesDir+"/"+key) && !isDirPath(copyUsersStash(key)) {
-		ui.StatusLine(ui.Skip, "Aucune sauvegarde pour "+name)
+	key, name, ok := gameArg(args, flag, func(key string) bool {
+		return isDirPath(conf.savesDir+"/"+key) || isDirPath(copyUsersStash(key))
+	})
+	if !ok {
+		return nil, false
+	}
+	if key == "" {
+		ui.Error("aucune sauvegarde pour " + name)
 		return nil, false
 	}
 	return []string{key}, true
@@ -554,9 +668,9 @@ func saveTargetsOf(args []string) ([]string, bool) {
 
 // cmdClear : --clear [jeu].
 func cmdClear(args []string) int {
-	targets, ok := saveTargetsOf(args)
+	targets, ok := saveTargetsOf(args, "--clear")
 	if !ok {
-		return 0
+		return 1
 	}
 	ui.Title("Sauvegardes réduites à drive_c/users", ui.Plural(len(targets), "jeu", "jeux"))
 	ui.Note("Scores et réglages enregistrés ailleurs (jeux arcade, dossier du jeu,",
@@ -577,9 +691,9 @@ func cmdClear(args []string) int {
 
 // cmdErase : --erase [jeu].
 func cmdErase(args []string) int {
-	targets, ok := saveTargetsOf(args)
+	targets, ok := saveTargetsOf(args, "--erase")
 	if !ok {
-		return 0
+		return 1
 	}
 	ui.Title("Effacement des sauvegardes", ui.Plural(len(targets), "jeu", "jeux"))
 	ui.Note("Chaque jeu repart de son image. drive_c/users est archivé avant dans", backupDir())

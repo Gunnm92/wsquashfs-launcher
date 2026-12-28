@@ -113,6 +113,9 @@ de Proton. Sauvegardes et cache sont dans des volumes Docker.
   lanceur arrête seul les restes de Wine 30 s après la fin du jeu
   (`EXIT_GRACE`). Jeu figé : `wsquashfs-launcher --stop`, ou « Quitter :
   <jeu> » dans l'icône du tray.
+- **Libérer la place prise par un jeu** : `wsquashfs-launcher --clean "MonJeu"`
+  retire sa copie de travail et ses doublons, sans toucher aux parties ni aux
+  autres jeux.
 - **Repartir de zéro pour un jeu** : `wsquashfs-launcher --clear "MonJeu"` ne
   garde que `drive_c/users` ; `--erase "MonJeu"` supprime tout, après avoir
   archivé `drive_c/users`.

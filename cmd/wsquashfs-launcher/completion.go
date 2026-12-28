@@ -133,7 +133,7 @@ func completeWords(args []string, cur string) []string {
 	switch cmd {
 	case "--sync":
 		return completeSync(rest)
-	case "--save", "--clear", "--erase":
+	case "--save", "--clean", "--clear", "--erase":
 		if len(rest) == 0 {
 			return savedGames()
 		}

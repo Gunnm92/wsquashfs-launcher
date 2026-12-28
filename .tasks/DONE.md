@@ -1,5 +1,38 @@
 # Done
 
+## TASK-056: --clean <jeu> : ne nettoyer que ce jeu, ne rien faire s'il n'est pas reconnu
+**Priority:** P1
+**Updated:** 2026-12-28 23:04
+
+**Constaté le 2026-12-27 dans SteamBox** : `ws --clean "Games/God of War Ragnarok.pc/"` a nettoyé toute la ludothèque (214 doublons retirés dans 12 autres jeux, 658 Mo), sauf le jeu demandé, ignoré car en cours ou monté. Aucun message n'a dit que l'argument n'était pas pris en compte.
+
+**Cause** : `maintenanceMain` (maintenance.go) appelle `cmdClean()` sans lui passer `launch.cmdArgs`. L'argument est ignoré, qu'il désigne un jeu connu ou non.
+
+**Attendu**
+- `--clean <jeu>` : ne traite que ce jeu (sa copie de travail et ses doublons). Rien de global : ni archives, ni jeux orphelins, ni anciens Proton, ni cache de shaders NVIDIA.
+- Jeu désigné par son nom, sa clé, son image `.wsquashfs` ou son dossier `.pc`, avec ou sans `/` final, comme `--clear` et `--erase`.
+- Jeu non reconnu : message clair, rien n'est supprimé, code de sortie différent de 0.
+- Jeu en cours ou monté : message clair, rien n'est supprimé, aucun autre jeu touché.
+- Plusieurs arguments ou option inconnue : erreur d'usage, rien n'est supprimé.
+- `--clean` sans argument : ménage global, inchangé.
+
+**À traiter avec : argument vide de `--clear` et `--erase`** (lu dans le code, pas exécuté)
+- `GameNameOf("")` rend `.`, `savedKey` le laisse tel quel, et `saveTargetsOf` accepte car `savesDir/.` existe. La cible devient le dossier de **toutes** les sauvegardes : `keepOnlyUsers` (--clear) ou `forgetGameSaves` (--erase) le viderait. Cas possible : `ws --erase "$JEU"` avec une variable vide. Dans un terminal, la confirmation annonce « 1 jeu ».
+- Refuser dans `saveTargetsOf` tout nom vide ou refusé par `ValidGame`.
+- Jeu inconnu : ces deux commandes ne suppriment rien, mais sortent avec le code 0. Rendre un code d'erreur, et adapter le scénario `clear-none` de `tests/run-tests.sh`.
+
+**Tests** : jeu connu, inconnu, en cours, chemin `.pc/`, argument vide (`""`, `/`, `.`), sans argument ; vérifier que les autres jeux, les archives et les Proton ne bougent pas. Mettre à jour README, QUICKSTART, aide et complétion (`--clean` propose les jeux).
+
+### Plan
+
+**Fait (29/12/2026)**
+- `--clean <jeu>` : copies de travail et doublons de ce jeu seul (`cleanGame`), rien de global. Jeu en cours ou monté : refus, rien de touché. Sans argument : inchangé.
+- `gameArg`, commun à --clean, --clear et --erase : nom, clé, image ou dossier `.pc`. Un chemin désigne son propre contexte, pas un homonyme d'un autre système. Refus d'un nom vide, `/`, `.`, `..`, d'une option ou de plusieurs jeux.
+- Jeu inconnu : code 1 pour les trois commandes.
+- Tests `clean_game_test.go`, 9 scénarios ajoutés, `clear-none` et `erase-none` adaptés. Aide, README, QUICKSTART, complétion, aide du manager.
+- Non changé : --clear et --erase d'un seul jeu suppriment toujours les copies de travail de tous les jeux arrêtés (sans perte).
+
+---
 ## TASK-058: Icône : fenêtre Settings (Proton par défaut, composants, dossiers roms)
 **Priority:** P2 | **Tags:** tray, setup
 **Updated:** 2026-12-28 22:39
