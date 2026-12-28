@@ -501,6 +501,51 @@ func TestSyncRunNoPeersAndUnreachable(t *testing.T) {
 	}
 }
 
+// TestSyncRunSaysHowItSynced : le manager se joint aussi par Internet (adresse publique) : ni le titre,
+// ni le message « injoignable », ni la note de fin ne parlent de réseau local pour lui.
+func TestSyncRunSaysHowItSynced(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := "https://" + ln.Addr().String()
+	ln.Close()
+	mgr := savesync.Peer{Name: "wsquashfs-manager", URL: off, Token: "t", Fingerprint: strings.Repeat("0", 64), Manager: true}
+	lan := savesync.Peer{Name: "aibox", URL: off, Token: "t", Fingerprint: strings.Repeat("1", 64)}
+	cases := []struct {
+		name      string
+		peers     []savesync.Peer
+		want, not []string
+	}{
+		{"manager", []savesync.Peer{mgr}, []string{"avec le manager", "manager injoignable"}, []string{"éseau local"}},
+		{"machine", []savesync.Peer{lan}, []string{"│ réseau local ", "injoignable (éteinte ou hors du réseau local)"}, []string{"manager", "Réseau local uniquement"}},
+		{"les deux", []savesync.Peer{mgr, lan}, []string{"manager et réseau local", "manager injoignable", "injoignable (éteinte"}, []string{"Réseau local uniquement"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			isolateSaves(t)
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			if err := savesync.SaveConfig(savesync.Config{ID: "client-machine-01", Peers: c.peers}); err != nil {
+				t.Fatal(err)
+			}
+			out, _ := capteUI(t)
+			if rc := syncer().Run(nil); rc != 0 {
+				t.Errorf("code %d", rc)
+			}
+			for _, w := range append(c.want, "Versions écartées en cas de conflit : ") {
+				if !strings.Contains(out.String(), w) {
+					t.Errorf("%q absent :\n%s", w, out)
+				}
+			}
+			for _, n := range c.not {
+				if strings.Contains(out.String(), n) {
+					t.Errorf("%q présent :\n%s", n, out)
+				}
+			}
+		})
+	}
+}
+
 // TestSyncRunAcceptsDisplayName : --sync "<nom du jeu>" vise le contexte de ce nom, comme sa clé.
 func TestSyncRunAcceptsDisplayName(t *testing.T) {
 	r := newSyncRig(t) // XDG_CONFIG_HOME jetable, avec le jeton de l'agent de test

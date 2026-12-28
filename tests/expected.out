@@ -10638,7 +10638,7 @@ Erreur : c'est cette machine : coller le code affiché par --pair sur l'AUTRE ma
 
 ▍HOTE
 – 1 jeu(x) avec des sauvegardes d'un seul côté, non synchronisé(s) : --sync "<jeu>" pour en copier un
-  Réseau local uniquement. Versions écartées en cas de conflit : ROOT/syncA/backups
+  Versions écartées en cas de conflit : ROOT/syncA/backups
 == rc=0
 ## A avant synchro : ./.games/syncgame.json ./syncgame/pfx/drive_c/users/steamuser/Documents/x.sav
 ## B avant synchro : 
@@ -10650,7 +10650,7 @@ Erreur : c'est cette machine : coller le code affiché par --pair sur l'AUTRE ma
 
 ▍HOTE
 – 1 jeu(x) avec des sauvegardes d'un seul côté, non synchronisé(s) : --sync "<jeu>" pour en copier un
-  Réseau local uniquement. Versions écartées en cas de conflit : ROOT/syncA/backups
+  Versions écartées en cas de conflit : ROOT/syncA/backups
 == rc=0
 ## B après --sync sans jeu : 
 ################ sync-send
@@ -10661,7 +10661,7 @@ Erreur : c'est cette machine : coller le code affiché par --pair sur l'AUTRE ma
 
 ▍HOTE
   ✓ syncgame  envoyé à HOTE
-  Réseau local uniquement. Versions écartées en cas de conflit : ROOT/syncA/backups
+  Versions écartées en cas de conflit : ROOT/syncA/backups
 == rc=0
 ## B après envoi : ./syncgame/pfx/drive_c/users/steamuser/Documents/x.sav
 ################ sync-again
@@ -10672,7 +10672,7 @@ Erreur : c'est cette machine : coller le code affiché par --pair sur l'AUTRE ma
 
 ▍HOTE
   ✓ syncgame  à jour
-  Réseau local uniquement. Versions écartées en cas de conflit : ROOT/syncA/backups
+  Versions écartées en cas de conflit : ROOT/syncA/backups
 == rc=0
 ################ sync-unknown
 ╭─────────────────────────────────╮
@@ -10682,7 +10682,7 @@ Erreur : c'est cette machine : coller le code affiché par --pair sur l'AUTRE ma
 
 ▍HOTE
   – Inconnu  aucune sauvegarde ici ni sur HOTE
-  Réseau local uniquement. Versions écartées en cas de conflit : ROOT/syncA/backups
+  Versions écartées en cas de conflit : ROOT/syncA/backups
 == rc=0
 ################ sync-receive
 ╭─────────────────────────────────╮
@@ -10692,7 +10692,7 @@ Erreur : c'est cette machine : coller le code affiché par --pair sur l'AUTRE ma
 
 ▍HOTE
   ✓ syncgame  reçu de HOTE
-  Réseau local uniquement. Versions écartées en cas de conflit : ROOT/syncA/backups
+  Versions écartées en cas de conflit : ROOT/syncA/backups
 == rc=0
 ## A après réception : ./.games/syncgame.json ./syncgame/pfx/drive_c/users/steamuser/Documents/x.sav ./syncgame/pfx/drive_c/users/steamuser/Documents/y.sav
 ## archives de conflit : 0
@@ -10704,7 +10704,7 @@ Erreur : c'est cette machine : coller le code affiché par --pair sur l'AUTRE ma
 
 ▍HOTE
   – syncgame  conflit avec HOTE (les deux ont changé) : à départager dans le manager
-  Réseau local uniquement. Versions écartées en cas de conflit : ROOT/syncA/backups
+  Versions écartées en cas de conflit : ROOT/syncA/backups
 == rc=0
 ## A après conflit (B doit gagner) : y.sav = 9 octets, x.sav = partie-A2
 ## archives sur A après conflit : 

@@ -440,6 +440,19 @@ type syncOptions struct {
 	sendNew bool // sans jeu nommé : envoie aussi une partie que l'autre machine n'a jamais eue
 }
 
+// syncVia : par où passe la synchro avec ces machines. Le manager se joint aussi par Internet (adresse
+// publique) ; les autres, seulement par le réseau local.
+func syncVia(peers []Peer) string {
+	isManager := func(p Peer) bool { return p.Manager }
+	switch {
+	case !slices.ContainsFunc(peers, isManager):
+		return "réseau local"
+	case len(peers) == 1:
+		return "avec le manager"
+	}
+	return "manager et réseau local"
+}
+
 // syncRun : synchronise un jeu (game) ou tous les jeux (game vide) avec chaque machine associée.
 func (s *Syncer) syncRun(cfg Config, game string, opts syncOptions) int {
 	dryRun := opts.dryRun
@@ -447,7 +460,7 @@ func (s *Syncer) syncRun(cfg Config, game string, opts syncOptions) int {
 		syncNoPeers()
 		return 0
 	}
-	sub := "réseau local"
+	sub := syncVia(cfg.Peers)
 	if opts.sendNew {
 		sub = "avec le manager"
 	}
@@ -469,7 +482,11 @@ func (s *Syncer) syncRun(cfg Config, game string, opts syncOptions) int {
 		remote, err := client.List()
 		if err != nil {
 			if IsUnreachable(err) {
-				ui.StatusLine(ui.Skip, "injoignable (éteinte ou hors du réseau local)")
+				msg := "injoignable (éteinte ou hors du réseau local)"
+				if peer.Manager {
+					msg = "manager injoignable (éteint, ou pas de réseau)"
+				}
+				ui.StatusLine(ui.Skip, msg)
 				continue
 			}
 			ui.StatusLine(ui.Fail, err.Error())
@@ -557,7 +574,7 @@ func (s *Syncer) syncRun(cfg Config, game string, opts syncOptions) int {
 				"--sync \"<jeu>\" pour en copier un", oneSide))
 		}
 	}
-	ui.Note("Réseau local uniquement. Versions écartées en cas de conflit : " + s.backupDir())
+	ui.Note("Versions écartées en cas de conflit : " + s.backupDir())
 	if failed {
 		return 1
 	}

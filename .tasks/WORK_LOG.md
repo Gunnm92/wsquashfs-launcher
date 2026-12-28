@@ -12,6 +12,11 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-053 — 2026-12-29
+**What:** La synchro ne dit plus « Réseau local uniquement » : titre et message « injoignable » selon la machine (manager ou réseau local).
+
+---
+
 ## TASK-056 — 2026-12-29
 **What:** `--clean <jeu>` ne traite que ce jeu ; `--clean`, `--clear` et `--erase` refusent un nom vide, invalide ou inconnu, avec un code d'erreur.
 **Decisions:** Une seule résolution du jeu nommé pour les trois commandes (`gameArg`) ; jeu monté ou en cours : refus, sans rien démonter.
