@@ -25,7 +25,7 @@ ApplicationWindow {
 
     title: "Settings — wsquashfs-launcher"
     visible: true
-    width: 520
+    width: Math.min(Math.max(520, footer.implicitWidth), Screen.desktopAvailableWidth)
     height: Math.min(content.implicitHeight + 32 + footer.implicitHeight, Screen.desktopAvailableHeight - 60)
     minimumWidth: 420
     minimumHeight: 320
@@ -171,9 +171,15 @@ ApplicationWindow {
     }
 
     footer: ToolBar {
+        // Marges par la barre, qui les compte dans sa taille : dans la rangée, les boutons débordent.
+        // Côté par côté : les styles fixent chacun, « padding » serait ignoré.
+        topPadding: 6
+        bottomPadding: 6
+        leftPadding: 6
+        rightPadding: 6
+
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 6
 
             Button {
                 text: "Installation complète…"

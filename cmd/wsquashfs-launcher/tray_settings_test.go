@@ -4,8 +4,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -205,5 +208,89 @@ func TestSettingsWindowNoQml(t *testing.T) {
 	qmlFallback = filepath.Join(t.TempDir(), "qml")
 	if _, err := settingsWindow(context.Background(), settingsState{}); !errors.Is(err, errNoQml) {
 		t.Errorf("sans qml6 : %v", err)
+	}
+}
+
+// settingsProbe : ajouté à la fenêtre, écrit la place de chaque bouton de la barre du bas (en pixels
+// de la fenêtre) et la hauteur de son contenu, puis ferme.
+const settingsProbe = `
+    function wsqButtons(item) {
+        let out = item.clicked !== undefined && item.text ? [item] : [];
+        for (const c of item.children) out = out.concat(wsqButtons(c));
+        return out;
+    }
+    Timer { interval: 500; running: true; onTriggered: {
+        const bar = win.footer;
+        for (const b of win.wsqButtons(bar)) {
+            const p = b.mapToItem(bar, 0, 0);
+            console.info("WSQ-PROBE " + JSON.stringify({ text: b.text, left: p.x, top: p.y, width: b.width, height: b.height,
+                want: b.implicitHeight, wantWidth: b.implicitWidth, barWidth: bar.width, bar: bar.height }));
+        }
+        console.info("WSQ-VIEW " + content.implicitHeight + " " + scroll.height);
+        Qt.exit(0);
+    } }
+}
+`
+
+// TestSettingsButtonsNotClipped : vraie fenêtre, hors écran (sauté sans qml6) : les boutons du bas
+// tiennent en entier dans leur barre, marge comprise, et le contenu tient sans défiler.
+func TestSettingsButtonsNotClipped(t *testing.T) {
+	qml, err := exec.LookPath("qml6")
+	if err != nil {
+		t.Skip("qml6 absent")
+	}
+	src := strings.TrimSpace(string(traySettingsQML))
+	file := filepath.Join(t.TempDir(), "settings.qml")
+	if err := os.WriteFile(file, []byte(strings.TrimSuffix(src, "}")+settingsProbe), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	state, _ := json.Marshal(settingsState{
+		Proton: "GE-Proton", Families: []settingsFamily{{Key: "GE-Proton", Label: "GE-Proton", Version: "11-20"}},
+		Roms: []string{"/userdata/roms"},
+	})
+	// Style vide : celui que Qt choisit (Plasma), comme pour l'icône. Police agrandie : par kdeglobals.
+	for _, c := range []struct{ style, font string }{{"", "10"}, {"", "14"}, {"Fusion", "10"}, {"Basic", "10"}} {
+		t.Run(c.style+" "+c.font, func(t *testing.T) {
+			config := t.TempDir()
+			writeFile(t, filepath.Join(config, "kdeglobals"), "[General]\nfont=Noto Sans,"+c.font+",-1,5,400,0,0,0,0,0\n")
+			cmd := exec.Command(qml, file, "--", string(state))
+			cmd.Env = append(os.Environ(), "QT_QPA_PLATFORM=offscreen", "QT_QPA_PLATFORMTHEME=kde", "XDG_CONFIG_HOME="+config,
+				"QT_FORCE_STDERR_LOGGING=1", "QT_LOGGING_RULES=qml.info=true;js.info=true", "QT_MESSAGE_PATTERN=%{message}", "QML_DISABLE_DISK_CACHE=1")
+			if c.style != "" { // vide ne vaut pas absente : Qt prendrait Fusion
+				cmd.Env = append(cmd.Env, "QT_QUICK_CONTROLS_STYLE="+c.style)
+			}
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			seen := 0
+			for _, line := range strings.Split(string(out), "\n") {
+				if _, probe, ok := strings.Cut(line, "WSQ-PROBE "); ok {
+					var b struct {
+						Text                                                     string
+						Left, Top, Width, Height, Want, WantWidth, Bar, BarWidth float64
+					}
+					if err := json.Unmarshal([]byte(probe), &b); err != nil {
+						t.Fatal(err)
+					}
+					seen++
+					if b.Height < b.Want || b.Top < 4 || b.Top+b.Height > b.Bar-4 {
+						t.Errorf("%s rogné : de %g à %g dans une barre de %g (hauteur voulue %g)", b.Text, b.Top, b.Top+b.Height, b.Bar, b.Want)
+					}
+					if b.Width < b.WantWidth || b.Left < 0 || b.Left+b.Width > b.BarWidth {
+						t.Errorf("%s trop étroit ou hors de la barre : %s", b.Text, probe)
+					}
+				}
+				if _, view, ok := strings.Cut(line, "WSQ-VIEW "); ok {
+					var content, height float64
+					if _, err := fmt.Sscan(view, &content, &height); err != nil || content > height {
+						t.Errorf("contenu de %g px dans %g px (%v)", content, height, err)
+					}
+				}
+			}
+			if seen != 3 {
+				t.Errorf("%d bouton(s) vus, attendu 3\n%s", seen, out)
+			}
+		})
 	}
 }

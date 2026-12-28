@@ -1,5 +1,22 @@
 # Done
 
+## TASK-059: Fenêtre Settings : boutons « Annuler » et « Appliquer » rognés en bas
+**Priority:** P2
+**Updated:** 2026-12-28 23:09
+
+Constaté par l'utilisateur le 29/12/2026 : dans la fenêtre Settings (TASK-058), les boutons du bas sont coupés.
+
+Cause probable (`tray_settings.qml`) : la barre du bas est dimensionnée sur ses boutons, puis la rangée ajoute 6 px de marges (`anchors.margins`) qui ne comptent pas dans cette hauteur.
+
+### Plan
+
+**Fait (29/12/2026)**
+- Cause : les marges de 6 px étaient posées dans la rangée, donc non comptées dans la hauteur de la barre (boutons de 11 à 45 px dans 43 px sur SteamBox).
+- `tray_settings.qml` : marges portées par la barre, côté par côté (les styles ignorent `padding` seul).
+- La fenêtre s'élargit si les boutons ne tiennent pas dans 520 px (police agrandie).
+- `TestSettingsButtonsNotClipped` : mesure la vraie fenêtre hors écran (style de Plasma, police 10 et 14, Fusion, Basic) ; sauté sans `qml6`, donc à lancer dans SteamBox.
+
+---
 ## TASK-053: Synchro : « Réseau local uniquement » affiché même quand elle passe par Internet
 **Priority:** P3 | **Tags:** sync, texte
 **Updated:** 2026-12-28 23:05
