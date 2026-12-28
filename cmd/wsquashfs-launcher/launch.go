@@ -35,6 +35,7 @@ func readAutorun() {
 	launch.cmd = autorunVar("CMD", "")
 	launch.wineVersion = autorunVar("WINE", "")
 	launch.protonVersion = autorunVar("PROTON", "")
+	launch.protonDefault = autorunVar("PROTON_DEFAULT", "")
 	launch.runnerKey = autorunVar("RUNNER", "")
 	launch.wineArch = autorunVar("ARCH", "")
 

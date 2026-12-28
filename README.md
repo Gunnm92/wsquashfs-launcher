@@ -441,6 +441,7 @@ fonctionnera pas tel quel.
 |---|---|---|
 | `WINE` | Wine joint à l'image (`runners/<VERSION>/`), sinon version dans `/opt/wine-<VERSION>/bin/wine`, ou `system` pour le Wine du système. Introuvable : erreur | `9.0`, `tkg`, `system` |
 | `PROTON` | Proton joint à l'image (`runners/<nom>/`), sinon runner Proton de Heroic/Steam (nom du dossier ou version). Nom de famille sans version (`GE-Proton`, `UMU-Proton`, `proton-cachyos`) : la version la plus récente installée, rien de figé (GE-Proton : `--setup ge-proton`). Introuvable : erreur (plus de repli sur un autre Proton) | `GE-Proton`, `MonProton-11.0`, `UMU-Proton-10.0-4` |
+| `PROTON_DEFAULT` | Famille de Proton préférée quand le jeu n'impose rien, dans sa version la plus récente installée. Réglage de la **machine** (`~/.config/wsquashfs/defaults.autorun`, « Settings… » de l'icône ou manager), pas de l'image ; `PROTON`, `WINE`, `--wine` et un runner joint l'emportent. Famille absente : avertissement, puis l'ordre habituel (défaut : GE-Proton) | `GE-Proton` / `proton-cachyos` / `UMU-Proton` |
 | `RUNNER` | Chemin **absolu** d'un binaire wine de la machine (un runner joint au jeu passe par `runners/` et `PROTON`/`WINE`) | `/opt/wine-custom/bin/wine` |
 | `ARCH` | Architecture Wine (défaut : `win64`) | `win32`, `win64` |
 | `LANG` | Langue (`LC_ALL`) | `fr_FR.UTF-8` |
@@ -487,9 +488,10 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
 - **Prefix créé par Proton** (Heroic, Steam : fichier `config_info` à la racine) :
   la même version de Proton, cherchée dans `~/.config/heroic/tools/proton`,
   `~/.local/share/Steam/compatibilitytools.d`, `~/.steam/root/compatibilitytools.d`
-  et `/usr/share/steam/compatibilitytools.d`. Si elle est absente : le
-  GE-Proton le plus récent, sinon la même famille que le prefix, proton-cachyos,
-  UMU-Proton, puis n'importe quel Proton installé.
+  et `/usr/share/steam/compatibilitytools.d`. Si elle est absente : la
+  famille choisie par `PROTON_DEFAULT`, sinon le GE-Proton le plus récent, sinon la
+  même famille que le prefix, proton-cachyos, UMU-Proton, puis n'importe quel Proton
+  installé.
   Le jeu est lancé **via umu** (`umu-run` du paquet umu-launcher, à défaut celui
   de Heroic) avec le script `proton`, comme Heroic : Proton gère alors le prefix,
   DXVK, VKD3D et NVAPI. Sans umu, le Wine du Proton est lancé directement (avec
@@ -503,14 +505,15 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
   de Steam, est ignoré). `ENV=GAMEID=umu-default` pour s'en passer.
 - **Image sans prefix** (jeu PC emballé seul) : prefix créé à part
   (`saves/<jeu>/pfx`) par Proton via umu
-  (le GE-Proton le plus récent, sinon proton-cachyos, sinon UMU-Proton).
+  (la famille choisie par `PROTON_DEFAULT`, sinon le GE-Proton le plus récent, sinon
+  proton-cachyos, sinon UMU-Proton).
   GE-Proton d'abord, au bureau comme sous gamescope : un jeu qui change de Proton
   recalcule ses shaders. En contrepartie, GE-Proton passe la DualSense en hidraw,
   sans vibration en mode XInput ; proton-cachyos et UMU-Proton la gèrent par leur
   SDL, vibration comprise : `PROTON=proton-cachyos` pour un jeu qui en a besoin
   (jamais sous gamescope). **Sous gamescope** (mode jeu du Steam Deck, Big Picture de
-  SteamOS : `GAMESCOPE_WAYLAND_DISPLAY` posée) et sans GE-Proton, proton-cachyos
-  est remplacé par UMU-Proton : proton-cachyos y pose l'image sur
+  SteamOS : `GAMESCOPE_WAYLAND_DISPLAY` posée), proton-cachyos pris par défaut
+  est remplacé par GE-Proton, sinon par UMU-Proton : proton-cachyos y pose l'image sur
   une fenêtre enfant que gamescope rejette (écran noir, `waylandres but no win`
   au journal), et couper sa couche WSI délave les couleurs d'un écran HDR.
   `PROTON=` l'emporte toujours. Un protonfixes qui plante sur un numéro Steam

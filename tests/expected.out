@@ -8999,6 +8999,155 @@ WINE wine-tkg-fake cwd=ROOT/cache/wine/sologame args: [explorer] [/desktop=Solo_
 WINESERVER -w
 WINESERVER -k
 WINESERVER -w
+################ proton-default
+╭────────────────────╮
+│ WSquashFS Launcher │
+│ Solo Game          │
+╰────────────────────╯
+Environnement    : ENV
+Fichier          : ROOT/userdata/roms/win/Solo Game.wsquashfs
+Réglages machine : ROOT/home/.config/wsquashfs/defaults.autorun (PROTON_DEFAULT)
+Mode             : overlay (image + fuse-overlayfs)
+→ Initialisation du préfixe par Proton au premier lancement...
+
+▍Lancement
+  Exécutable     : ROOT/cache/wine/sologame/game/run me.exe
+  Arguments      : --arg
+  Proton         : proton-cachyos-11.0-1-slr via umu (ROOT/home/.local/share/Steam/compatibilitytools.d/proton-cachyos-11.0-1-slr)
+  Version Proton : cachyos-11.0-1-slr
+  Jeu            : ROOT/cache/wine/sologame
+  Préfixe        : ROOT/saves/sologame/pfx
+  Sauvegardes    : ROOT/saves/sologame
+  Manettes       : XInput, manette Xbox
+  Bureau virtuel : 1280x720
+───────────────────────────────────────── sortie du jeu
+─────────────────────────────────────────
+
+✓ Jeu terminé (code : 0)
+== rc=0
+UMU args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
+  PROTONPATH=ROOT/home/.local/share/Steam/compatibilitytools.d/proton-cachyos-11.0-1-slr GAMEID=umu-default WINEPREFIX=ROOT/saves/sologame/pfx PROTON_DLL_COPY= PROTON_USE_WINED3D=
+WINESERVER -k
+WINESERVER -w
+UMU args: [explorer] [/desktop=Solo_Game,1280x720] [ROOT/cache/wine/sologame/game/run me.exe] [--arg]
+  PROTONPATH=ROOT/home/.local/share/Steam/compatibilitytools.d/proton-cachyos-11.0-1-slr GAMEID=umu-default WINEPREFIX=ROOT/saves/sologame/pfx PROTON_DLL_COPY= PROTON_USE_WINED3D=
+WINESERVER -w
+WINESERVER -k
+WINESERVER -w
+################ proton-default-wine
+╭────────────────────╮
+│ WSquashFS Launcher │
+│ Old32              │
+╰────────────────────╯
+Environnement    : ENV
+Fichier          : ROOT/userdata/roms/win/Old32.wsquashfs
+Réglages machine : ROOT/home/.config/wsquashfs/defaults.autorun (PROTON_DEFAULT)
+Surcharge        : Old32.wsquashfs.autorun (WINE)
+Mode             : overlay (image + fuse-overlayfs)
+✓ Préfixe Wine détecté (structure Batocera)
+Préfixe          : mise à jour pour wine-9.0 (fake)
+
+▍Lancement
+  Exécutable   : ROOT/cache/wine/old32/drive_c/game/start.bat
+  Arguments    : <aucun>
+  Wine         : ROOT/home/.local/share/wsquashfs/wine/wine-tkg-fake/bin/wine (win32)
+  Version Wine : wine-9.0 (fake)
+  Jeu          : ROOT/cache/wine/old32
+  Préfixe      : ROOT/cache/wine/old32
+  Sauvegardes  : ROOT/saves/old32
+  Manettes     : XInput, manette Xbox (hidraw demandé : aucune manette Sony)
+  VKD3D        : activé
+  D7VK         : activé (DirectDraw → Vulkan)
+───────────────────────────────────────── sortie du jeu
+─────────────────────────────────────────
+
+✓ Jeu terminé (code : 0)
+== rc=0
+WINE wine-tkg-fake cwd=ROOT args: [--version]
+  WINEPREFIX=ROOT/cache/wine/old32
+  WINEARCH=win32
+  WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
+  WINEDEBUG=fixme-all
+  WINE_FULLSCREEN_FSR=0
+  DXVK_ENABLE_NVAPI=0
+  DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
+WINE wine-tkg-fake cwd=ROOT args: [wineboot] [-u]
+  WINEPREFIX=ROOT/cache/wine/old32
+  WINEARCH=win32
+  WINEDLLOVERRIDES=mscoree,mshtml=;winemenubuilder.exe=d
+  WINEDEBUG=-all
+  WINE_FULLSCREEN_FSR=0
+  DXVK_ENABLE_NVAPI=0
+  DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
+WINESERVER -w
+WINE wine-tkg-fake cwd=ROOT args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
+  WINEPREFIX=ROOT/cache/wine/old32
+  WINEARCH=win32
+  WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
+  WINEDEBUG=fixme-all
+  GAMEID=
+  PROTONPATH=
+  WINE_FULLSCREEN_FSR=0
+  DXVK_ENABLE_NVAPI=0
+  DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
+WINESERVER -k
+WINESERVER -w
+WINE wine-tkg-fake cwd=ROOT args: [--version]
+  WINEPREFIX=ROOT/cache/wine/old32
+  WINEARCH=win32
+  WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
+  WINEDEBUG=fixme-all
+  WINE_FULLSCREEN_FSR=0
+  DXVK_ENABLE_NVAPI=0
+  DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
+WINE wine-tkg-fake cwd=ROOT/cache/wine/old32/drive_c/game args: [cmd] [/c] [ROOT/cache/wine/old32/drive_c/game/start.bat]
+  WINEPREFIX=ROOT/cache/wine/old32
+  WINEARCH=win32
+  WINEDLLOVERRIDES=ddraw=n,b;d3d8,d3d9,d3d10core,d3d11,dxgi=b;d3d12,d3d12core=n,b;nvapi64,nvapi=;winemenubuilder.exe=d;winebrowser.exe=d
+  WINEDEBUG=fixme-all
+  WINE_FULLSCREEN_FSR=0
+  DXVK_ENABLE_NVAPI=0
+  DXVK_STATE_CACHE_PATH=ROOT/cache/shaders/dxvk
+WINESERVER -w
+WINESERVER -k
+WINESERVER -w
+################ proton-default-absent
+╭────────────────────╮
+│ WSquashFS Launcher │
+│ Solo Game          │
+╰────────────────────╯
+Environnement    : ENV
+Fichier          : ROOT/userdata/roms/win/Solo Game.wsquashfs
+Réglages machine : ROOT/home/.config/wsquashfs/defaults.autorun (PROTON_DEFAULT)
+Mode             : overlay (image + fuse-overlayfs)
+→ Initialisation du préfixe par Proton au premier lancement...
+
+▍Lancement
+  Exécutable     : ROOT/cache/wine/sologame/game/run me.exe
+  Arguments      : --arg
+  Proton         : GE-Proton9-1 via umu (ROOT/home/.local/share/Steam/compatibilitytools.d/GE-Proton9-1)
+  Version Proton : GE-Proton9-1
+  Jeu            : ROOT/cache/wine/sologame
+  Préfixe        : ROOT/saves/sologame/pfx
+  Sauvegardes    : ROOT/saves/sologame
+  Manettes       : XInput, manette Xbox
+  Bureau virtuel : 1280x720
+───────────────────────────────────────── sortie du jeu
+─────────────────────────────────────────
+
+✓ Jeu terminé (code : 0)
+-- stderr
+Attention : PROTON_DEFAULT=UMU-Proton : aucun installé, autre Proton utilisé — LAUNCHER --setup umu
+== rc=0
+UMU args: [reg] [add] [HKLM\System\CurrentControlSet\Services\winebus] [/v] [DisableHidraw] [/t] [REG_DWORD] [/d] [1] [/f]
+  PROTONPATH=ROOT/home/.local/share/Steam/compatibilitytools.d/GE-Proton9-1 GAMEID=umu-default WINEPREFIX=ROOT/saves/sologame/pfx PROTON_DLL_COPY= PROTON_USE_WINED3D=
+WINESERVER -k
+WINESERVER -w
+UMU args: [explorer] [/desktop=Solo_Game,1280x720] [ROOT/cache/wine/sologame/game/run me.exe] [--arg]
+  PROTONPATH=ROOT/home/.local/share/Steam/compatibilitytools.d/GE-Proton9-1 GAMEID=umu-default WINEPREFIX=ROOT/saves/sologame/pfx PROTON_DLL_COPY= PROTON_USE_WINED3D=
+WINESERVER -w
+WINESERVER -k
+WINESERVER -w
 ################ win32-nowine
 ╭────────────────────╮
 │ WSquashFS Launcher │

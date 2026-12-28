@@ -93,6 +93,7 @@ type launchState struct {
 	wineBinary     string
 	prefixProton   string
 	overrideProton string
+	protonDefault  string // PROTON_DEFAULT : famille de Proton préférée (réglages machine)
 	forcedWine     string
 	autoProton     bool
 	umuRun         string

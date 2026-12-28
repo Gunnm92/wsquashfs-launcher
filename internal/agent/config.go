@@ -302,3 +302,44 @@ func memeSha(a, b *string) bool {
 	}
 	return *a == *b
 }
+
+// SetMachineDefault : change une clé des réglages machine (defaults.autorun) sans toucher au reste du
+// fichier : commentaires, ordre, autres clés et fins de ligne. Mêmes refus que par le réseau.
+func (s *Server) SetMachineDefault(key, value string) error {
+	f := defaultsFichier()
+	texte, _, err := configLire(f.path)
+	if err != nil {
+		return err
+	}
+	ligne := key + "=" + value
+	if strings.ContainsAny(ligne, "\r\n") {
+		return fmt.Errorf("%s : une seule ligne attendue", key)
+	}
+	fin := "\n"
+	if strings.Contains(texte, "\r\n") {
+		fin = "\r\n"
+	}
+	var lignes []string
+	pose := false
+	for _, l := range strings.Split(strings.TrimSuffix(texte, "\n"), "\n") {
+		l = strings.TrimSuffix(l, "\r")
+		if strings.HasPrefix(l, key+"=") {
+			if pose {
+				continue // le lanceur lit la première : les suivantes étaient sans effet
+			}
+			l, pose = ligne, true
+		}
+		lignes = append(lignes, l)
+	}
+	if texte == "" {
+		lignes = nil
+	}
+	if !pose {
+		lignes = append(lignes, ligne)
+	}
+	texte = strings.Join(lignes, fin) + fin
+	if err := configValider(texte, f); err != nil {
+		return err
+	}
+	return ecrireAtomique(f.path, []byte(texte))
+}

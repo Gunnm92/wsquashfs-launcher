@@ -322,8 +322,25 @@ func protonFamilyOf(version string) string {
 	return ""
 }
 
-// findProtonRunner : dossier du runner Proton pour une version voulue, sinon le
-// GE-Proton le plus récent (TASK-055, 27/12 : le même au bureau et sous
+// protonDefaultWarning : PROTON_DEFAULT sans effet (famille inconnue ou absente), "" sinon.
+func protonDefaultWarning() string {
+	want := launch.protonDefault
+	if want == "" || protonFamilyLatest(want) != "" {
+		return ""
+	}
+	family := protonFamilyOf(want)
+	if !strings.EqualFold(family, want) {
+		return "PROTON_DEFAULT=" + want + " ignoré, valeurs possibles : GE-Proton, proton-cachyos, UMU-Proton"
+	}
+	comp := strings.ToLower(family)
+	if family == "UMU-Proton" {
+		comp = "umu"
+	}
+	return "PROTON_DEFAULT=" + want + " : aucun installé, autre Proton utilisé — " + os.Args[0] + " --setup " + comp
+}
+
+// findProtonRunner : dossier du runner Proton pour une version voulue, sinon la famille
+// choisie par PROTON_DEFAULT (28/12), sinon le GE-Proton le plus récent (TASK-055, 27/12 : le même au bureau et sous
 // gamescope, changer de Proton recalcule les shaders du jeu). Sans GE-Proton : la
 // famille du prefix, proton-cachyos, UMU-Proton, puis n'importe quel Proton (un
 // prefix Proton ne doit pas retomber sur le Wine système).
@@ -342,7 +359,7 @@ func findProtonRunner(want string) string {
 	// Avant la famille du prefix : son marqueur est une version de prefix
 	// (CachyOS-11.0-100, 11.0-100 pour GE-Proton comme pour proton-cachyos), qui
 	// retiendrait le jeu sur proton-cachyos au bureau et pas sous gamescope.
-	for _, family := range []string{"GE-Proton", protonFamilyOf(want), "proton-cachyos", "UMU-Proton"} {
+	for _, family := range []string{launch.protonDefault, "GE-Proton", protonFamilyOf(want), "proton-cachyos", "UMU-Proton"} {
 		if d := protonFamilyLatest(family); d != "" {
 			return d
 		}
@@ -362,7 +379,7 @@ func underGamescope() bool {
 // (21/12, Deck OLED). Proton-CachyOS choisi par défaut est alors remplacé par
 // GE-Proton, sinon par UMU-Proton. Les deux affichent bien (validés le 21/12, HDR
 // compris). Depuis que GE-Proton passe partout en premier (27/12), ne joue plus
-// que sans lui. Hors gamescope, sans l'un des deux, ou avec PROTON= ou --wine :
+// que sans lui, ou avec PROTON_DEFAULT=proton-cachyos. Hors gamescope, sans l'un des deux, ou avec PROTON= ou --wine :
 // rien ne change.
 func gamescopeProton(found string) string {
 	if !underGamescope() || !reCachyos.MatchString(found) {
@@ -546,6 +563,9 @@ func chooseProtonDefault() {
 	}
 	if launch.prefixProton == "" && !launch.autoProton {
 		return
+	}
+	if w := protonDefaultWarning(); w != "" {
+		ui.Warn(w)
 	}
 	if found := findProtonRunner(launch.prefixProton); found != "" {
 		chosen := gamescopeProton(found)

@@ -730,6 +730,22 @@ rm -f "$O"
 step proton-option "$L" --wine GE-Proton9-1 "$ROMS/Solo Game.wsquashfs"
 step solo-umu      "$L" "$ROMS/Solo Game.wsquashfs"
 
+# PROTON_DEFAULT (réglages machine, 28/12) : famille choisie, puis famille absente ; un jeu qui
+# impose son Wine n'est pas touché. Prefix Wine de Solo Game mis de côté : Proton en crée un neuf.
+mv "$ROOT/saves/sologame" "$ROOT/sologame.bak"
+CACHY="$HOME/.local/share/Steam/compatibilitytools.d/proton-cachyos-11.0-1-slr"
+mkproton "$CACHY" cachyos-11.0-1-slr
+mkdir -p "$HOME/.config/wsquashfs"
+printf 'PROTON_DEFAULT=proton-cachyos\n' > "$HOME/.config/wsquashfs/defaults.autorun"
+step proton-default "$L" "$ROMS/Solo Game.wsquashfs"
+printf 'WINE=tkg-fake\n' > "$O"
+step proton-default-wine env WSQUASHFS_UMU=0 "$L" "$ROMS/Old32.wsquashfs"
+rm -f "$O"
+printf 'PROTON_DEFAULT=UMU-Proton\n' > "$HOME/.config/wsquashfs/defaults.autorun"
+step proton-default-absent "$L" "$ROMS/Solo Game.wsquashfs"
+rm -rf "$HOME/.config/wsquashfs/defaults.autorun" "$CACHY" "$ROOT/saves/sologame"
+mv "$ROOT/sologame.bak" "$ROOT/saves/sologame"
+
 # Prefix win32 avec un Wine WoW64 seul (sans i386-unix)
 mv "$TKG/lib/wine/i386-unix" "${ROOT}/i386-unix.bak"
 rm -rf "$ROOT/saves/old32"

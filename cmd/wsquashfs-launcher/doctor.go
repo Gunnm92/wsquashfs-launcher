@@ -139,6 +139,12 @@ func runDoctorChecks() bool {
 	} else {
 		doctorNote("umu-run absent : prefixes Proton lancés directement par Wine (dégradé)")
 	}
+	launch.protonDefault, _ = overrideVar(machineLayerFile(), "PROTON_DEFAULT")
+	if w := protonDefaultWarning(); w != "" {
+		doctorNote(w)
+	} else if launch.protonDefault != "" {
+		doctorOK("Proton par défaut : " + filepath.Base(findProtonRunner("")) + " (PROTON_DEFAULT=" + launch.protonDefault + ")")
+	}
 	if bin == "" && !(umu != "" && findProtonRunner("") != "") {
 		fatal = true
 	}
