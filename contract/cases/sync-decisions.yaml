@@ -22,10 +22,10 @@
 # - même empreinte, ou même contenu (non vide des deux côtés) : à jour ; aucune partie des deux côtés
 #   (size 0 et 0) : à jour ;
 # - un côté n'a pas le jeu : l'autre est copié, sauf une copie sans partie (size 0) face à rien : rien ;
-# - base connue, un seul côté a changé depuis la base : il gagne, sauf si sa partie est nettement plus
-#   légère que celle de l'autre (règle de la taille : sans partie face à une partie, ou moins de 90 % de
-#   son poids) : conflit, la plus lourde n'est jamais remplacée par la plus légère ; les deux ont changé :
-#   conflit ;
+# - base connue, un seul côté a changé depuis la base : il gagne, sauf si sa partie a perdu plus de la
+#   moitié du poids de l'autre (sans partie face à une partie, ou moins de 50 % de son poids) : conflit.
+#   Le seuil est plus bas que les 10 % de la base inconnue : un jeu qui fait tourner ses sauvegardes
+#   automatiques maigrit sans rien perdre (Age of Mythology). Les deux ont changé : conflit ;
 # - base inconnue (règle de la taille) : une copie avec partie gagne sur une copie sans partie ; sinon la
 #   plus lourde gagne quand l'autre fait moins de 90 % de son poids ; à 10 % près, la plus récente gagne ;
 #   même date : conflit. Taille inconnue d'un côté : conflit (jamais la date seule).
@@ -257,3 +257,27 @@ cases:
     client: {fingerprint: "cd", newest: 10, size: 9500}
     manager: {fingerprint: "ab", newest: 20, size: 10000}
     expect: {go: "envoi", manager: "remonter"}
+
+  - name: cas Age of Mythology, base connue, client seul changé, sauvegardes automatiques tournantes (81 %)
+    base: "ab"
+    client: {fingerprint: "cd", newest: 1798734586, size: 20322341}
+    manager: {fingerprint: "ab", newest: 1798714393, size: 24983771}
+    expect: {go: "envoi", manager: "remonter"}
+
+  - name: cas Age of Mythology vu d'une autre machine, base connue, manager seul changé (81 %)
+    base: "ab"
+    client: {fingerprint: "ab", newest: 1798714393, size: 24983771}
+    manager: {fingerprint: "cd", newest: 1798734586, size: 20322341}
+    expect: {go: "réception", manager: "descendre"}
+
+  - name: base connue, client seul changé, juste la moitié du poids
+    base: "ab"
+    client: {fingerprint: "cd", newest: 20, size: 5000}
+    manager: {fingerprint: "ab", newest: 10, size: 10000}
+    expect: {go: "envoi", manager: "remonter"}
+
+  - name: base connue, client seul changé, un peu moins de la moitié du poids
+    base: "ab"
+    client: {fingerprint: "cd", newest: 20, size: 4999}
+    manager: {fingerprint: "ab", newest: 10, size: 10000}
+    expect: {go: "conflit", manager: "conflit"}

@@ -99,3 +99,13 @@ func ahead(aSize, aNewest, bSize, bNewest int64) int {
 	}
 	return 0
 }
+
+// lightFloor : base connue, part du poids de l'autre copie sous laquelle le seul côté changé ne gagne plus.
+const lightFloor = 0.50
+
+// tooLight : la partie du seul côté changé a perdu plus de la moitié du poids de l'autre (ou n'a plus de
+// partie), comme too_light du manager. Seuil plus bas que sizeTolerance : un jeu qui fait tourner ses
+// sauvegardes automatiques maigrit sans rien perdre (Age of Mythology, 25 Mo puis 20 Mo).
+func tooLight(changed, other int64) bool {
+	return float64(changed) < float64(other)*lightFloor
+}

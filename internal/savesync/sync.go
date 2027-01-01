@@ -893,8 +893,8 @@ type syncSide struct {
 // contract/cases/sync-decisions.yaml) :
 //   - même empreinte, mêmes contenus non vides, ou aucune partie des deux côtés : à jour ;
 //   - un côté n'a rien : l'autre est copié (une copie sans partie face à rien : à jour) ;
-//   - un seul côté a changé depuis son état : il gagne, sauf une copie sans partie face à une copie
-//     qui en a (conflit) ; les deux ont changé : conflit ;
+//   - un seul côté a changé depuis son état : il gagne, sauf si sa partie pèse moins de la moitié de
+//     l'autre (tooLight : conflit) ; les deux ont changé : conflit ;
 //   - état inconnu des deux côtés (première synchro) : règle de la taille (ahead), taille inconnue
 //     d'un côté : conflit, jamais la date seule.
 func decideSync(local, remote syncSide) syncAction {
@@ -929,11 +929,9 @@ func decideSync(local, remote syncSide) syncAction {
 	if lc == rc {
 		return syncConflict
 	}
-	// Un seul côté a changé : il gagne, sauf si sa partie est nettement plus légère que l'autre
-	// (règle de la taille) : la plus lourde n'est jamais remplacée par la plus légère.
+	// Un seul côté a changé : il gagne, sauf s'il a perdu plus de la moitié de la partie.
 	if local.Size >= 0 && remote.Size >= 0 {
-		order := ahead(local.Size, 0, remote.Size, 0) // la taille seule, pas la date
-		if (lc && order < 0) || (rc && order > 0) {
+		if (lc && tooLight(local.Size, remote.Size)) || (rc && tooLight(remote.Size, local.Size)) {
 			return syncConflict
 		}
 	}
