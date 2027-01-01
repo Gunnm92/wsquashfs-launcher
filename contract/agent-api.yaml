@@ -1113,7 +1113,8 @@ paths:
       description: |
         Envoyé par le lanceur au manager qui l'a déclaré (`PUT /v1/saves/manager`), même jeton,
         même identifiant, même certificat épinglé que la synchro automatique : `start` au
-        lancement, sans retarder le jeu ; `exit` à la sortie, attendu 5 s au plus ; `online` (agent
+        lancement, sans retarder le jeu ; `exit` à la sortie, attendu 5 s au plus (sans `code` si
+        le lanceur a été arrêté ou tué ; dans ce dernier cas, envoyé par l'agent) ; `online` (agent
         23, sans `game`) quand l'agent démarre ou que la machine sort de veille : le manager met
         alors cette machine à jour, il ne l'interroge jamais à intervalle régulier. Le lanceur
         ignore la réponse. Un manager d'avant l'agent 11 répond 404 : rien n'est affiché. Le

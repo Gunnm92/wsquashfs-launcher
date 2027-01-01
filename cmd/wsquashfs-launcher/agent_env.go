@@ -53,6 +53,7 @@ func agentEnv() agent.Env {
 		Online: func() {
 			s := syncer()
 			go s.WatchWake()
+			go watchSessions()
 			s.AnnounceOnline()
 		},
 	}

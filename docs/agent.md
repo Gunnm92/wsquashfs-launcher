@@ -294,6 +294,8 @@ certificat épinglé que la synchro automatique) :
 
 - `{event: "start", game, at, controllers}` au lancement, sans retarder le jeu ;
 - `{event: "exit", game, at, started, code}` à la sortie, après la synchro automatique, attendu 5 s au plus ;
+  sans `code` quand le lanceur est arrêté par un signal (session de streaming fermée). S'il est tué sans
+  pouvoir l'envoyer, l'agent le fait : le noyau le prévient (inotify) quand le verrou du jeu est refermé ;
 - `{event: "online", at}` (version 23, sans jeu) quand l'agent commence à écouter, et à la sortie de
   veille, après la synchro que l'agent lance lui-même : le manager envoie alors ce qui attendait cette machine.
 

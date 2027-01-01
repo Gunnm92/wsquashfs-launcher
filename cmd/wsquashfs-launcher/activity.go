@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -170,6 +171,39 @@ func restartAgent() error {
 	return syscall.Exec(launcherExe(), os.Args, os.Environ())
 }
 
+// ── Partie suivie par ce lanceur ────────────────────────────────────────
+
+// gameSession : la partie lancée par ce processus. Sa fin est signalée une seule fois, par la fin normale ou
+// par un signal ; le second appel attend l'envoi du premier.
+type gameSession struct {
+	name    string
+	started time.Time
+	end     sync.Once
+}
+
+var currentSession atomic.Pointer[gameSession]
+
+// beginSession : session écrite (lue par l'agent) et partie annoncée au manager.
+func beginSession(name string, started time.Time) {
+	currentSession.Store(&gameSession{name: name, started: started})
+	writeSession(name, started)
+	notifyGameStart(name, started)
+}
+
+// reportGameEnd : session retirée, puis fin signalée au manager (qui relit l'état : plus de partie en cours).
+// Sans partie suivie, rien. code nil : lanceur arrêté par un signal. Tué avant, c'est l'agent qui la signale
+// (session_watch.go), d'après la session restée.
+func reportGameEnd(code *int) {
+	s := currentSession.Load()
+	if s == nil {
+		return
+	}
+	s.end.Do(func() {
+		removeSession(s.name)
+		notifyGameExit(s.name, s.started, code)
+	})
+}
+
 // ── Événements pour le manager ──────────────────────────────────────────
 
 // gameEvent : corps de POST /v1/events du manager.
@@ -192,9 +226,10 @@ func notifyGameStart(name string, started time.Time) {
 	go syncer().NotifyManager(ev)
 }
 
-// notifyGameExit : partie terminée (durée, code de sortie), attendue au plus eventWait.
-func notifyGameExit(name string, started time.Time, code int) {
-	ev := gameEvent{Event: "exit", Game: name, At: time.Now().Unix(), Started: started.Unix(), Code: &code}
+// notifyGameExit : partie terminée (durée, code de sortie ; nil : lanceur arrêté, code inconnu), attendue au
+// plus eventWait.
+func notifyGameExit(name string, started time.Time, code *int) {
+	ev := gameEvent{Event: "exit", Game: name, At: time.Now().Unix(), Started: started.Unix(), Code: code}
 	done := make(chan struct{})
 	go func() {
 		syncer().NotifyManager(ev)

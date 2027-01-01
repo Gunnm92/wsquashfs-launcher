@@ -656,8 +656,7 @@ func runGame() {
 	// Session et événements (manager) : lancement normal seulement, pas --exec.
 	started, tracked := time.Now(), launch.action == "run"
 	if tracked {
-		writeSession(launch.gameName, started)
-		notifyGameStart(launch.gameName, started)
+		beginSession(launch.gameName, started)
 	}
 	// Fin de partie : restes de Wine arrêtés après EXIT_GRACE, --stop (SIGUSR1).
 	grace := time.Duration(exitGraceSeconds()) * time.Second
@@ -681,9 +680,8 @@ func runGame() {
 		trimNvidiaCache()
 	}
 	if tracked {
-		removeSession(launch.gameName)
-		autoSyncAfterGame(launch.saveKey)
-		notifyGameExit(launch.gameName, started, code)
+		autoSyncAfterGame(launch.saveKey) // avant la fin de session : interrompu ici, le signal la signale encore
+		reportGameEnd(&code)
 	}
 	ui.Rule("")
 	ui.Verdict(code == 0, fmt.Sprintf("Jeu terminé (code : %d)", code))

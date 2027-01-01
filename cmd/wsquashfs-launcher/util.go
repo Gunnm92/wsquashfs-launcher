@@ -28,6 +28,9 @@ func exitNow(code int) {
 		if cleanupHook != nil {
 			cleanupHook()
 		}
+		if signalExiting.Load() {
+			reportGameEnd(nil) // après l'arrêt de Wine : la partie est écrite
+		}
 		os.Exit(code)
 	})
 	select {}

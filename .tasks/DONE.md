@@ -1,5 +1,19 @@
 # Done
 
+## TASK-061: Fin de partie signalée au manager aussi quand le lanceur est arrêté ou tué
+**Priority:** P1 | **Tags:** sync, agent
+**Updated:** 2027-01-01 19:04
+
+Un jeu coupé par un signal (session de streaming fermée) n'envoyait jamais `exit` : le manager le gardait « en jeu » et ne remontait pas sa sauvegarde (TASK-050 du manager).
+
+### Plan
+
+- Signal : `exit` envoyé après l'arrêt de Wine, sans `code`, une seule fois (reportGameEnd).
+- Lanceur tué : l'agent le voit par inotify sur le verrou du jeu et envoie `exit` à sa place (session_watch.go) ; aucune minuterie.
+- Sessions orphelines retirées au démarrage de l'agent.
+- Vérifié : tests Go (-race), lint ; scénarios FUSE par la CI.
+
+---
 ## TASK-060: Cache de shaders NVIDIA : un dossier par jeu, limite relevée à 50 Gio
 **Priority:** P2
 **Updated:** 2026-12-28 23:45

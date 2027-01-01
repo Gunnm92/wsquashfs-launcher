@@ -12,6 +12,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-061 — 2027-01-01
+**What:** Fin de partie signalée au manager aussi quand le lanceur est arrêté par un signal ou tué.
+**Decisions:** Lanceur tué : l'agent le voit par inotify sur le verrou du jeu, sans minuterie ; pas de `code`, donc pas compté comme plantage.
+**Outcome:** À vérifier sur SteamBox en fermant une session Moonlight en jeu.
+
+---
+
 ## TASK-060 — 2026-12-29
 **What:** Cache de shaders NVIDIA rangé par jeu : la limite peut enfin retirer les jeux anciens. `--clean` donne sa taille.
 **Decisions:** 50 Gio et 30 jours au lieu de 20 et 14 (éviter de recalculer pour rien) ; ancien dossier commun supprimé à la main, sans code de reprise.
