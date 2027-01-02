@@ -519,7 +519,8 @@ Sans `WINE`, `PROTON`, `RUNNER`, runner joint ni `--wine` :
   sans vibration en mode XInput ; proton-cachyos et UMU-Proton la gèrent par leur
   SDL, vibration comprise : `PROTON=proton-cachyos` pour un jeu qui en a besoin
   (jamais sous gamescope). **Sous gamescope** (mode jeu du Steam Deck, Big Picture de
-  SteamOS : `GAMESCOPE_WAYLAND_DISPLAY` posée), proton-cachyos pris par défaut
+  SteamOS : `GAMESCOPE_WAYLAND_DISPLAY=gamescope-N`, pas une session Moonshine,
+  qui y met `wayland-N`), proton-cachyos pris par défaut
   est remplacé par GE-Proton, sinon par UMU-Proton : proton-cachyos y pose l'image sur
   une fenêtre enfant que gamescope rejette (écran noir, `waylandres but no win`
   au journal), et couper sa couche WSI délave les couleurs d'un écran HDR.

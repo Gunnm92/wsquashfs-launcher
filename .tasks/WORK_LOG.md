@@ -12,6 +12,13 @@ Top-level trace of completed work and key decisions. One entry per task moved to
 
 ---
 
+## TASK-054 — 2027-01-02
+**What:** Une session Moonshine n'est plus prise pour gamescope : `PROTON_DEFAULT=proton-cachyos` y est respecté.
+**Decisions:** Le nom de l'affichage fait foi (`gamescope-N`, contre `wayland-N` pour Moonshine) ; Steam Deck inchangé.
+**Outcome:** Star Wars Galactic Racer : écran noir sous proton-cachyos, réglé par une surcharge du jeu (GE-Proton).
+
+---
+
 ## TASK-061 — 2027-01-01
 **What:** Fin de partie signalée au manager aussi quand le lanceur est arrêté par un signal ou tué.
 **Decisions:** Lanceur tué : l'agent le voit par inotify sur le verrou du jeu, sans minuterie ; pas de `code`, donc pas compté comme plantage.

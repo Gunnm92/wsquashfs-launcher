@@ -108,6 +108,17 @@ func TestProtonDefaultGamescope(t *testing.T) {
 	}
 }
 
+// TestProtonDefaultMoonshine (TASK-054) : Moonshine pose aussi GAMESCOPE_WAYLAND_DISPLAY
+// (wayland-N) pour Steam, sans être gamescope : Proton-CachyOS choisi reste en place.
+func TestProtonDefaultMoonshine(t *testing.T) {
+	protonRig(t, threeProtons)
+	launch.protonDefault = "proton-cachyos"
+	t.Setenv("GAMESCOPE_WAYLAND_DISPLAY", "wayland-3")
+	if got := filepath.Base(gamescopeProton(findProtonRunner(""))); got != "proton-cachyos-11.0-2-slr" {
+		t.Errorf("Moonshine : %s", got)
+	}
+}
+
 // TestProtonDefaultYieldsToGame : ce que le jeu impose l'emporte (WINE=, PROTON=, runner joint) ;
 // sans rien d'imposé, un jeu seul prend la famille choisie.
 func TestProtonDefaultYieldsToGame(t *testing.T) {

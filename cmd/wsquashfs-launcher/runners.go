@@ -368,9 +368,11 @@ func findProtonRunner(want string) string {
 }
 
 // underGamescope : le jeu est lancé dans une session gamescope (mode jeu du
-// Steam Deck, Big Picture de SteamOS), pas sur un bureau.
+// Steam Deck, Big Picture de SteamOS), pas sur un bureau. gamescope nomme son
+// affichage gamescope-N ; Moonshine pose la même variable pour Steam, avec son
+// propre affichage (wayland-N), et n'a pas le défaut d'image (TASK-054).
 func underGamescope() bool {
-	return os.Getenv("GAMESCOPE_WAYLAND_DISPLAY") != ""
+	return strings.HasPrefix(os.Getenv("GAMESCOPE_WAYLAND_DISPLAY"), "gamescope-")
 }
 
 // gamescopeProton : sous gamescope, Proton-CachyOS pose l'image du jeu sur une

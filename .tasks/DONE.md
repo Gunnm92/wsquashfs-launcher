@@ -1,5 +1,19 @@
 # Done
 
+## TASK-054: Moonshine pris pour gamescope : proton-cachyos remplacé par GE-Proton
+**Priority:** P2
+**Updated:** 2027-01-02 10:20
+
+Dans une session Moonshine avec Steam Big Picture, `GAMESCOPE_WAYLAND_DISPLAY` est posée par Moonshine (`wayland-N`) et `gamescopeProton` (TASK-045) remplace proton-cachyos par GE-Proton. Constaté le 23/12/2026 dans SteamBox avec God of War Ragnarök ; l'image est normale sous proton-cachyos.
+
+### Plan
+
+- Rejetée le 23/12, rouverte le 02/01/2027 : `PROTON_DEFAULT=proton-cachyos` (TASK-057) était ignoré dans Moonshine.
+- `underGamescope` (runners.go) : vrai seulement si `GAMESCOPE_WAYLAND_DISPLAY` commence par `gamescope-` ; Moonshine y met `wayland-N`. Steam Deck inchangé. Test `TestProtonDefaultMoonshine`, README.
+- Effet vérifié dans SteamBox : proton-cachyos est bien pris dans Moonshine.
+- Star Wars Galactic Racer y donne un écran noir (Xid 13) : surcharge du jeu `PROTON=GE-Proton` + `ENV=PROTON_SONY_AUTO_XINPUT=0`, sans cette variable la DualSense est ignorée. Rien à changer dans le lanceur.
+
+---
 ## TASK-061: Fin de partie signalée au manager aussi quand le lanceur est arrêté ou tué
 **Priority:** P1 | **Tags:** sync, agent
 **Updated:** 2027-01-01 19:04

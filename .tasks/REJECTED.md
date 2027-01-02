@@ -1,18 +1,5 @@
 # Rejected
 
-## TASK-054: Moonshine pris pour gamescope : proton-cachyos remplacé par GE-Proton
-**Priority:** P2
-**Updated:** 2026-12-23 17:07
-
-Dans une session Moonshine avec Steam Big Picture, `GAMESCOPE_WAYLAND_DISPLAY` est posée par Moonshine (`wayland-N`) et `gamescopeProton` (TASK-045) remplace proton-cachyos par GE-Proton. Constaté le 23/12/2026 dans SteamBox avec God of War Ragnarök ; l'image est normale sous proton-cachyos.
-
-### Plan
-
-- Rejetée le 23/12 : GE-Proton sous Moonshine convient (God of War y marche, manette comprise) ; correction annulée, jamais commitée.
-- À savoir : un même jeu change de Proton selon le lancement (GE-Proton en Big Picture dans Moonshine, proton-cachyos sur le bureau), sur le même préfixe.
-- Piste : GE-Proton par défaut partout, après essai de la vibration sur un jeu en mode XInput.
-
----
 ## TASK-040: Agent : mettre de côté les sauvegardes avant d'appliquer une poussée du manager
 **Priority:** P0 | **Tags:** agent, sync, sauvegardes
 **Updated:** 2026-12-20 22:09
